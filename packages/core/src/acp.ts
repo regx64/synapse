@@ -48,7 +48,7 @@ export type AcpSessionUpdate =
 
 export interface AcpPermissionRequest {
   sessionId: string;
-  toolCall: { toolCallId: string; title?: string; kind?: string; rawInput?: unknown; locations?: AcpToolCallLocation[] };
+  toolCall: { toolCallId: string; title?: string; kind?: string; rawInput?: unknown; locations?: AcpToolCallLocation[]; content?: { type?: string; path?: string; oldText?: string | null; newText?: string }[] };
   options: { optionId: string; name: string; kind: string }[];
 }
 

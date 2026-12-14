@@ -20,7 +20,7 @@ import { JsonRpcPeer } from "@synapse/protocol";
  *   {"think": "text"}                     agent thought
  *   {"plan": ["a", "b"]}                  plan entries (or {"content": "a", "status": "completed"})
  *   {"write": {"path": "rel", "content": "..."}}
- *   {"edit": {"path": "rel", "find": "x", "replace": "y"}}
+ *   {"edit": {"path": "rel", "find": "x", "replace": "y"}}            ("ask": true: asks permission first, with the diff, like a real agent)
  *   {"ask": {"title": "Run npm test?", "kind": "execute"}}   stops the turn if rejected
  *   {"sleep": 100}
  *   {"run": {"command": "npm test", "title": "Run tests"}}   asks permission like a real agent, then reports
@@ -33,7 +33,7 @@ type Step =
   | { think: string }
   | { plan: (string | { content: string; status?: string })[] }
   | { write: { path: string; content: string } }
-  | { edit: { path: string; find: string; replace: string } }
+  | { edit: { path: string; find: string; replace: string; ask?: boolean } }
   | { ask: { title: string; kind?: string } }
   | { sleep: number }
   | { run: { command: string; title?: string; ask?: boolean } }
@@ -198,6 +198,17 @@ async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpSe
         const current = await peer.request<{ content: string }>("fs/read_text_file", { sessionId, path: abs });
         if (!current.content.includes(step.edit.find)) throw new Error(`text to replace not found in ${rel}`);
         content = current.content.replace(step.edit.find, step.edit.replace);
+        if (step.edit.ask) {
+          const r = await peer.request<{ outcome: { outcome: string; optionId?: string } }>("session/request_permission", {
+            sessionId,
+            toolCall: { toolCallId, title: `Edit ${rel}`, kind: "edit", locations: [{ path: abs }], content: [{ type: "diff", path: abs, oldText: step.edit.find, newText: step.edit.replace }] },
+            options: [
+              { optionId: "allow", name: "Allow", kind: "allow_once" },
+              { optionId: "reject", name: "Reject", kind: "reject_once" },
+            ],
+          });
+          if (r.outcome.outcome !== "selected" || r.outcome.optionId !== "allow") throw new Error("not allowed");
+        }
       }
       await peer.request("fs/write_text_file", { sessionId, path: abs, content });
       update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });

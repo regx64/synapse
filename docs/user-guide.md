@@ -86,6 +86,29 @@ that agent's color.
 | same-file | different parts of one file (information only) |
 | decision | an agent changes code that an accepted decision is pinned to (warning; see [pinning decisions](#pinning-decisions-to-code)) |
 
+### Overlapping edits
+
+Conflicts above are found after the fact. Edits that would collide are also
+stopped before they happen: when an agent goes to change lines that another
+agent has already changed (lines that overlap or touch, in the version both
+started from), Synapse refuses the edit and tells the agent why, who holds
+the lines, and what it can work on instead. Other parts of the same file
+stay free. If the agent comes back to the same lines, you decide (an
+approval card says whose lines it would overlap). When the other agent's
+work is merged, reset or discarded, the waiting agent is told the lines are
+free. Agents that wait for each other's lines are reported.
+
+Lines, not files or functions, because that is what git cannot merge: on
+3,405 pairs of real commits, a line rule stopped 26 edits needlessly and
+missed 2 of 485 collisions, where a file lock stopped 772 for nothing and
+functions alone missed 386 ([experiment E1](experiments.md)).
+
+`"claims"` in `synapse.config.json`: `"refuse"` (default), `"ask"` (you
+always decide), or `"off"` (edits go through; conflicts are still
+reported). Edits are checked when the agent asks permission for them or
+writes through Synapse; an agent that edits files on its own without asking
+is caught by the conflict checks above.
+
 ## Tasks
 
 Tasks have a title, a description, an agent, dependencies, a scope (globs)
