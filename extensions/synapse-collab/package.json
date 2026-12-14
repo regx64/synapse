@@ -15,7 +15,7 @@
   ],
   "main": "./dist/extension.cjs",
   "activationEvents": [
-    "*"
+    "onStartupFinished"
   ],
   "contributes": {
     "viewsContainers": {
