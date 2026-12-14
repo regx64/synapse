@@ -3,6 +3,7 @@ import * as path from "node:path";
 import type { AgentOwnership, FileChange, FileMarker, OwnedSymbol } from "@synapse/protocol";
 import { diffNumstat, diffRaw, git, readBlobs, snapshotWorktree } from "./git.js";
 import type { StateStore } from "./store.js";
+import { similarity } from "./linediff.js";
 import { parseSource, type ParsedFile } from "./symbols.js";
 import { KeyedSerializer, isInside, nowIso, realpathLoose, toPosix } from "./util.js";
 
@@ -20,6 +21,38 @@ export interface FileDetail {
   newParsed: ParsedFile | null;
   /** Names of symbols this agent added or modified in this file. */
   changedSymbols: Set<string>;
+  /** Deleted here and added at this path: the file was moved (findMoves). */
+  movedTo?: string;
+  /** Added here, moved from this path. */
+  movedFrom?: string;
+}
+
+/**
+ * Files moved: a deleted file and an added one with the same content, or at
+ * least half alike (as git's rename detection), paired best match first.
+ * Marks the details in place.
+ */
+export function findMoves(details: Map<string, FileDetail>): void {
+  for (const d of details.values()) d.movedTo = d.movedFrom = undefined;
+  const gone = [...details.values()].filter((d) => d.status === "deleted");
+  const added = [...details.values()].filter((d) => d.status === "added");
+  if (!gone.length || !added.length) return;
+  const pairs: { from: FileDetail; to: FileDetail; score: number }[] = [];
+  for (const from of gone) {
+    for (const to of added) {
+      let score = 0;
+      if (from.oldOid && from.oldOid === to.newOid) score = 2;
+      else if (from.oldText !== null && to.newText !== null && gone.length * added.length <= 400) score = similarity(from.oldText, to.newText);
+      // Same name in another folder first, as git does.
+      if (score >= 0.5) pairs.push({ from, to, score: score + (path.posix.basename(from.path) === path.posix.basename(to.path) ? 0.01 : 0) });
+    }
+  }
+  pairs.sort((a, b) => b.score - a.score);
+  for (const { from, to } of pairs) {
+    if (from.movedTo || to.movedFrom) continue;
+    from.movedTo = to.path;
+    to.movedFrom = from.path;
+  }
 }
 
 /**
@@ -199,6 +232,7 @@ export async function analyzeSnapshot(
       changedSymbols: new Set(symbols.filter((s) => s.change !== "removed").map((s) => s.name)),
     });
   }
+  findMoves(details);
   return { files, details };
 }
 

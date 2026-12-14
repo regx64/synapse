@@ -24,7 +24,8 @@
 //                 one file (synapse-core's addsConflict); files git does not diff
 //                 line by line (binary) go straight to the merge
 //   synapse       exactly what the app runs on an edit: synapse-core's
-//                 editCollides (its own line diff, then git's merge) on each file
+//                 fileCollides on each file (its own line diff, then git's
+//                 merge), following files moved as git's rename detection does
 //
 //   node bench/conflict-replay/replay.mjs <repo dir>... [--pairs 600] [--gap 1] [--out results.json]
 //
@@ -44,7 +45,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { analyzeSnapshot } = await import(path.join(root, "packages/core/dist/src/ownership.js"));
 const { runGit } = await import(path.join(root, "packages/core/dist/src/git.js"));
-const { addsConflict, editCollides } = await import(path.join(root, "packages/core/dist/src/claims.js"));
+const { addsConflict, fileCollides } = await import(path.join(root, "packages/core/dist/src/claims.js"));
 const { detectConflictsChecked } = await import(path.join(root, "packages/core/dist/src/conflicts.js"));
 const { languageFor } = await import(path.join(root, "packages/core/dist/src/symbols.js"));
 
@@ -170,6 +171,7 @@ async function replay(repo) {
     let line = false;
     let merge = false;
     let synapse = false;
+    let movesX;
     for (const f of shared) {
       const fa = aFiles.get(f.path);
       if (!f.parsed || !fa.parsed) unparsed = true;
@@ -181,9 +183,14 @@ async function replay(repo) {
       const touches = touching(ra, rc);
       if (touches) line = true;
       if (!synapse) {
+        // Agent 1's change as seen from the base (for consecutive commits, A -> P), for the files it moved.
+        movesX ??= merges ? da.details : (await analyzeSnapshot(repo, pair.base, pair.x)).details;
         const [tb, tx, ty] = await Promise.all([textAt(repo, pair.base, f.path), textAt(repo, pair.x, f.path), textAt(repo, pair.y, f.path)]);
-        // An edit writes a file; a deleted file goes to git's merge as it is.
-        if (ty === null ? await addsConflict(tb, tx, tb, null) : await editCollides(tb, tx, tb, ty)) synapse = true;
+        const side = async (details, rev, text) => {
+          const d = details.get(f.path);
+          return { before: tb, text, movedTo: d?.movedTo, movedText: d?.movedTo ? await textAt(repo, rev, d.movedTo) : undefined, movedFrom: d?.movedFrom };
+        };
+        if (await fileCollides(tb, await side(dc.details, pair.y, ty), await side(movesX, pair.x, tx))) synapse = true;
       }
       // Binary files have no hunks: only the merge can tell.
       if (!merge && (touches || (!ra.length && !rc.length))) {
@@ -223,9 +230,9 @@ async function replay(repo) {
       if (fixedCode.length) semantic.fixed.push({ merge: pair.merge.slice(0, 12), files: fixedCode.slice(0, 5), signature: sig.map((c) => c.message).slice(0, 2) });
       else if (sig.length) semantic.signatureOnly.push({ merge: pair.merge.slice(0, 12), signature: sig.map((c) => c.message).slice(0, 2) });
     }
-    if (dumpFile && decide["line+merge"] !== collide) {
+    if (dumpFile && decide.synapse !== collide) {
       const diffOf = async (x, y) => (await git(repo, ["diff", "-U1", "--no-color", "--no-renames", x, y, "--", ...shared.map((f) => f.path)])).stdout;
-      dumped.push({ repo: name, pair: pair.id, kind: decide["line+merge"] ? "needless" : "missed", files: shared.map((f) => f.path), diffA: await diffOf(...pair.dx), diffC: await diffOf(...pair.dy) });
+      dumped.push({ repo: name, pair: pair.id, kind: decide.synapse ? "needless" : "missed", files: shared.map((f) => f.path), diffA: await diffOf(...pair.dx), diffC: await diffOf(...pair.dy) });
     }
     for (const r of RULES) {
       const s = score[r];

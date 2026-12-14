@@ -8,17 +8,21 @@
 <meta property="og:title" content="Synapse · 여러 AI 에이전트가 같이 일하는 에디터">
 <meta property="og:description" content="합칠 수 없는 편집만, 쓰기 직전에 멈춥니다. 실제 커밋 7,742쌍에서 git 병합 결과와 7,737번 일치.">
 <meta property="og:image" content="/assets/home.png">
-<meta name="theme-color" content="#0B0B0C">
+<meta name="theme-color" content="#fafafa">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/design-tokens.css">
 <link rel="stylesheet" href="/styles.css">
+<script>document.documentElement.classList.add("js");setTimeout(function(){if(!window.synapseSite)document.documentElement.classList.remove("js")},3000);</script>
 </head>
 <body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 
-<header class="nav">
+<header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="logo" href="#top" aria-label="Synapse 처음으로"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Synapse</a>
     <nav class="links" aria-label="섹션">
@@ -26,52 +30,74 @@
       <a href="#results">측정</a>
       <a href="#features">기능</a>
       <a href="#limits">한계</a>
-      <a href="https://github.com/regx64/synapse">GitHub</a>
     </nav>
+    <div class="nav-actions">
+      <a class="hbtn outline" href="https://github.com/regx64/synapse/blob/main/docs/user-guide.md">설명서</a>
+      <a class="hbtn" href="https://github.com/regx64/synapse">GitHub</a>
+    </div>
   </div>
 </header>
 
-<main id="top">
-  <section class="hero band">
-    <div class="wrap">
-      <p class="kicker">데스크톱 코드 에디터 · Code - OSS 1.147 기반 · 개발 빌드</p>
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-in">
+      <a class="announce" href="#results">실제 커밋 7,742쌍으로 검증한 편집 검사<span aria-hidden="true">›</span></a>
       <h1>여러 AI 에이전트가<br>한 저장소에서 같이 일하는 에디터</h1>
-      <div class="hero-row">
-        <p class="lede">에이전트마다 작업 폴더를 따로 주고, 다른 에이전트의 작업과 합칠 수 없게 될 편집은 쓰기 직전에 멈춥니다. 멈춘 에이전트에게는 이유와 그동안 할 일을 알려줍니다.</p>
-        <div class="btns">
-          <a class="btn pri" href="https://github.com/regx64/synapse">GitHub에서 보기</a>
-          <a class="btn" href="#results">측정 결과</a>
-        </div>
+      <p class="lead">에이전트마다 작업 폴더를 따로 주고, 다른 에이전트의 작업과 합칠 수 없게 될 편집만 쓰기 직전에 멈춥니다. 멈춘 에이전트에게는 이유와 그동안 할 일을 알려줍니다.</p>
+      <div class="pills">
+        <a class="pill pri" href="https://github.com/regx64/synapse">GitHub에서 보기</a>
+        <a class="pill" href="#how">작동 방식</a>
       </div>
-      <figure class="shot">
+
+      <figure class="console" aria-labelledby="console-cap">
+        <div class="console-top"><span class="menu">synapse-core · 편집 검사<span aria-hidden="true">⌄</span></span><span class="live" aria-hidden="true">실시간</span></div>
+        <ol class="log" id="log">
+          <li><span class="who a">Alpha</span><span class="what">src/pricing.ts <em>2행</em> 수정</span><span class="tag">허용</span></li>
+          <li><span class="who b">Beta</span><span class="what">src/pricing.ts <em>14행</em> 수정</span><span class="tag">허용</span><span class="why">같은 파일, 다른 줄</span></li>
+          <li><span class="who b">Beta</span><span class="what">src/pricing.ts <em>2행</em> 수정</span><span class="tag run">git 병합</span><span class="why">맞닿은 줄 → <code>git merge-file</code></span></li>
+          <li class="stop"><span class="who b">Beta</span><span class="what">충돌 1건 생김</span><span class="tag no">거부</span><span class="why">Alpha가 2–2행을 바꾸는 중. 다른 일을 먼저 하세요.</span></li>
+          <li><span class="who b">Beta</span><span class="what">src/cart.ts 로 이동</span><span class="tag">허용</span></li>
+          <li><span class="who a">Alpha</span><span class="what">main에 병합됨</span><span class="tag">알림</span><span class="why">Beta: 2행 이제 고쳐도 됩니다</span></li>
+        </ol>
+        <figcaption id="console-cap">두 에이전트가 같은 파일을 고칠 때. 다른 줄은 통과하고, git이 합칠 수 없는 편집만 멈춥니다.</figcaption>
+      </figure>
+      <ul class="chips" aria-label="연결되는 에이전트">
+        <li>Claude Code</li><li>Codex</li><li>Gemini CLI</li><li>임의의 ACP 명령</li>
+      </ul>
+    </div>
+
+    <div class="wrap">
+      <figure class="shot reveal">
         <img src="/assets/home.png" width="1440" height="900" alt="Synapse 화면. 왼쪽에 에이전트 네 개와 상태, 가운데 홈 탭에 확인이 필요한 일 세 가지(시그니처 충돌, 검토 대기, 패키지 설치 승인), 오른쪽에 선택한 에이전트의 대화.">
       </figure>
     </div>
   </section>
 
-  <section class="band" id="how">
+  <section class="sec" id="how">
     <div class="wrap">
-      <h2>합칠 수 없는 편집만, 쓰기 직전에 멈춥니다</h2>
-      <p class="sub">파일 잠금이 아닙니다. 같은 파일의 다른 부분은 자유롭고, git이 합칠 수 있는 겹침은 통과합니다. 멈추는 것은 나중에 병합이 실패하거나, 합쳐도 실행하면 깨질 편집뿐입니다.</p>
-      <ol class="steps">
-        <li>
-          <span class="n">1</span>
+      <header class="sec-head">
+        <h2>파일 잠금이 아닙니다</h2>
+        <p class="lead">같은 파일의 다른 부분은 자유롭고, git이 합칠 수 있는 겹침은 통과합니다. 멈추는 것은 나중에 병합이 실패하거나, 합쳐도 실행하면 깨질 편집뿐입니다.</p>
+      </header>
+      <ol class="cards">
+        <li class="card reveal">
+          <span class="num">01</span>
           <h3>에이전트마다 자기 작업 폴더</h3>
           <p>같은 시작점에서 각자 git worktree와 브랜치를 받습니다. 서로의 파일을 덮어쓸 수 없고, 무엇을 바꾸는지는 Synapse가 줄과 함수 단위로 추적합니다.</p>
         </li>
-        <li>
-          <span class="n">2</span>
+        <li class="card reveal">
+          <span class="num">02</span>
           <h3>쓰기 직전에 git으로 합쳐 봅니다</h3>
-          <p>바꾸려는 줄이 다른 에이전트가 바꾼 줄과 맞닿으면 그 파일을 git의 3-way 병합으로 실제로 합쳐 보고, 충돌이 새로 생길 때만 멈춥니다. 다른 에이전트가 바꾼 함수 시그니처에 맞지 않는 호출도 멈춥니다.</p>
+          <p>바꾸려는 줄이 다른 에이전트가 바꾼 줄과 맞닿으면 그 파일을 git의 3-way 병합으로 실제로 합쳐 보고, 충돌이 새로 생길 때만 멈춥니다. 파일을 옮긴 경우도 git처럼 따라갑니다. 바뀐 함수 시그니처에 맞지 않는 호출도 멈춥니다.</p>
         </li>
-        <li>
-          <span class="n">3</span>
+        <li class="card reveal">
+          <span class="num">03</span>
           <h3>이유를 알리고, 풀리면 다시 알립니다</h3>
           <p>멈춘 에이전트는 다른 일을 먼저 합니다. 같은 곳으로 다시 오면 사람이 결정합니다. 먼저 고친 쪽 작업이 병합되면 기다리던 에이전트를 최신 코드로 옮기고 이제 고쳐도 된다고 알립니다.</p>
         </li>
       </ol>
 
-      <figure class="diagram" aria-labelledby="arch-cap">
+      <figure class="panel diagram reveal" aria-labelledby="arch-cap">
         <svg viewBox="0 0 760 420" role="img" aria-labelledby="arch-title">
           <title id="arch-title">에이전트는 각자 작업 폴더에서 일하고, 편집마다 synapse-core가 검사합니다</title>
           <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
@@ -95,129 +121,121 @@
     </div>
   </section>
 
-  <section class="band alt" id="results">
+  <section class="sec" id="results">
     <div class="wrap">
-      <h2>실제 커밋 7,742쌍에서 틀린 건 5번</h2>
-      <p class="sub">오픈소스 12개 저장소의 실제 커밋과 병합을 두 에이전트의 작업으로 다시 돌려, 각 규칙의 판단을 git의 실제 병합 결과와 비교했습니다.</p>
-      <div class="figs">
-        <div><b>7,742</b><span>커밋 쌍 (연속 커밋 6,309 · 실제 병렬 브랜치 1,433)</span></div>
-        <div><b>650</b><span>실제로 합쳐지지 않은 쌍</span></div>
-        <div><b>3</b><span>괜히 막은 횟수 (파일 잠금은 1,889)</span></div>
-        <div><b>2</b><span>놓친 충돌, 둘 다 파일 이동</span></div>
-      </div>
+      <header class="sec-head row">
+        <div>
+          <h2 id="results-title">실제 커밋 7,742쌍에서<br>5번 틀렸습니다</h2>
+          <p class="lead">오픈소스 12개 저장소의 실제 커밋과 병합을 두 에이전트의 작업으로 다시 돌려, 각 규칙의 판단을 git의 실제 병합 결과와 비교했습니다. Synapse 규칙은 앱이 편집마다 실제로 돌리는 코드로 쟀습니다.</p>
+        </div>
+        <a class="pill" href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">방법과 원자료</a>
+      </header>
 
-      <figure class="chart" aria-labelledby="chart-cap">
+      <dl class="cols four">
+        <div class="col reveal"><dt>커밋 쌍</dt><dd><b>7,742</b><span>연속 커밋 6,309 · 실제 병렬 브랜치 1,433</span></dd></div>
+        <div class="col reveal"><dt>실제 충돌</dt><dd><b>650</b><span>git이 합치지 못한 쌍</span></dd></div>
+        <div class="col reveal"><dt>괜히 막음</dt><dd><b id="fig-needless">3</b><span>파일 잠금은 1,889번</span></dd></div>
+        <div class="col reveal"><dt>놓친 충돌</dt><dd><b id="fig-missed">2</b><span id="fig-missed-note">둘 다 파일 이동</span></dd></div>
+      </dl>
+
+      <figure class="panel chart reveal" aria-labelledby="chart-cap">
         <div class="chart-head"><span>괜히 막음 <em>git은 합칠 수 있었음</em></span><span></span><span>놓친 충돌</span></div>
         <div class="rows" id="rows"></div>
-        <figcaption id="chart-cap">규칙별로 틀린 횟수, 같은 눈금. Synapse 규칙 = 줄 겹침 + git 병합. 저장소: requests, click, httpx, ky, zod, express, vscode, kubernetes, moby, numpy, spring-boot, git. 방법과 원자료는 <a href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">docs/experiments.md</a>(E1, E4).</figcaption>
+        <figcaption id="chart-cap">규칙별로 틀린 횟수, 같은 눈금. 저장소: requests, click, httpx, ky, zod, express, vscode, kubernetes, moby, numpy, spring-boot, git (E1, E4).</figcaption>
       </figure>
-      <p class="note"><b>시그니처 검사.</b> 7개 저장소의 실제 함수 280개로 만든 사례에서, 바뀐 시그니처에 맞지 않는 호출 430개를 모두 잡았고 문제없는 호출 759개는 하나도 막지 않았습니다. 수신 객체의 타입이 코드에 없는 호출은 100개 중 76개를 잡습니다. 나머지는 같은 이름의 메서드가 여러 타입에 있어 어느 것인지 알 수 없는 경우입니다(E5).</p>
-      <p class="note">이 결과는 Synapse의 판단이 git의 병합과 일치한다는 뜻이지, 에이전트가 일을 더 많이 끝낸다는 뜻은 아닙니다. 그건 아래 <a href="#limits">한계</a>에 적은 실험으로 확인할 일입니다.</p>
+
+      <div class="grid-pricing reveal">
+        <div class="tier intro">
+          <p class="tier-name">시그니처 검사 <span class="badge">E5</span></p>
+          <h3>합쳐져도 깨지는 호출까지</h3>
+          <p>한 에이전트가 함수의 인자를 바꾸고 다른 에이전트가 옛 방식으로 부르면, 텍스트는 깨끗이 합쳐져도 실행하면 깨집니다. 7개 저장소의 실제 함수 280개로 만든 사례에서 측정했습니다.</p>
+        </div>
+        <div class="tier featured"><p class="tier-name">깨지는 호출 감지</p><p class="price">430<small>/430</small></p><p class="tier-note">인자 수가 바뀐 함수, 지운 함수를 부르는 새 호출</p></div>
+        <div class="tier"><p class="tier-name">문제없는 호출을 막음</p><p class="price">0<small>/759</small></p><p class="tier-note">기본값이 생긴 인자, 이미 맞는 호출, 같은 이름의 다른 함수</p></div>
+        <div class="tier"><p class="tier-name">타입이 안 적힌 호출 감지</p><p class="price">76<small>/100</small></p><p class="tier-note">나머지는 같은 이름의 메서드가 여러 타입에 있어 코드만으로는 알 수 없는 경우</p></div>
+      </div>
+
+      <p class="fine">이 결과는 Synapse의 판단이 git의 병합과 일치한다는 뜻이지, 에이전트가 일을 더 많이 끝낸다는 뜻은 아닙니다. 그건 아래 <a href="#limits">한계</a>에 적은 실험으로 확인할 일입니다.</p>
     </div>
   </section>
 
-  <section class="band" id="features">
+  <section class="sec" id="features">
     <div class="wrap">
-      <h2>여럿이 일하는 데 필요한 나머지</h2>
-      <p class="sub">에이전트는 ACP로 연결합니다(Claude Code, Codex, Gemini CLI, 또는 임의의 ACP 명령). 모델 비용은 사용자 본인의 계정으로 냅니다.</p>
-      <div class="feats">
-        <article><h3>실시간 변경과 코멘트</h3><p>에이전트가 고치는 줄을 바로 보고, 줄에 단 코멘트를 그 에이전트에게 보냅니다.</p></article>
-        <article><h3>병합 전 경고</h3><p>같은 함수 수정, 시그니처 변경과 옛 호출, 텍스트 충돌을 병합 전에 알려줍니다.</p></article>
-        <article><h3>함께 테스트, 병합 큐</h3><p>각자 통과해도 합치면 실패하는 조합을 찾고, 테스트를 통과한 작업만 main에 합칩니다.</p></article>
-        <article><h3>지시와 이어받기</h3><p>일하는 중인 에이전트에게 지시를 끼워 넣거나, 하던 일을 다른 에이전트에게 넘깁니다.</p></article>
-        <article><h3>작업, 결정, 인계</h3><p>목표를 작업으로 나누고, 결정을 코드에 고정해 그 코드가 바뀌면 알려줍니다.</p></article>
-        <article><h3>계획 승인과 리뷰어</h3><p>코드를 쓰기 전에 계획을 승인하고, 다른 에이전트에게 검토를 맡깁니다.</p></article>
-        <article><h3>에이전트에겐 영어로</h3><p>한국어로 쓰면 영어로 바꿔 확인 후 보내고, 답은 한국어로 보여줍니다. 내장 모델 또는 Gemini.</p></article>
-        <article><h3>권한과 기록</h3><p>에이전트별로 허용할 명령과 파일을 정하고, 모든 승인과 거부를 기록합니다.</p></article>
-        <article><h3>흑백 화면, 에이전트별 표시</h3><p>기본은 흑백이고, 에이전트마다 색과 아이콘을 직접 정할 수 있습니다. 에디터 전체가 한국어입니다.</p></article>
-      </div>
-      <figure class="shot small">
+      <header class="sec-head">
+        <h2>여럿이 일하는 데 필요한 나머지</h2>
+        <p class="lead">에이전트는 ACP로 연결합니다(Claude Code, Codex, Gemini CLI, 또는 임의의 ACP 명령). 모델 비용은 사용자 본인의 계정으로 냅니다.</p>
+      </header>
+      <ul class="cols three">
+        <li class="col reveal"><h3>실시간 변경과 코멘트</h3><p>에이전트가 고치는 줄을 바로 보고, 줄에 단 코멘트를 그 에이전트에게 보냅니다.</p></li>
+        <li class="col reveal"><h3>병합 전 경고</h3><p>같은 함수 수정, 시그니처 변경과 옛 호출, 텍스트 충돌을 병합 전에 알려줍니다.</p></li>
+        <li class="col reveal"><h3>함께 테스트, 병합 큐</h3><p>각자 통과해도 합치면 실패하는 조합을 찾고, 테스트를 통과한 작업만 main에 합칩니다.</p></li>
+        <li class="col reveal"><h3>지시와 이어받기</h3><p>일하는 중인 에이전트에게 지시를 끼워 넣거나, 하던 일을 다른 에이전트에게 넘깁니다.</p></li>
+        <li class="col reveal"><h3>작업, 결정, 인계</h3><p>목표를 작업으로 나누고, 결정을 코드에 고정해 그 코드가 바뀌면 알려줍니다.</p></li>
+        <li class="col reveal"><h3>계획 승인과 리뷰어</h3><p>코드를 쓰기 전에 계획을 승인하고, 다른 에이전트에게 검토를 맡깁니다.</p></li>
+        <li class="col reveal"><h3>에이전트에겐 영어로</h3><p>한국어로 쓰면 영어로 바꿔 확인 후 보내고, 답은 한국어로 보여줍니다. 내장 모델 또는 Gemini.</p></li>
+        <li class="col reveal"><h3>권한과 기록</h3><p>에이전트별로 허용할 명령과 파일을 정하고, 모든 승인과 거부를 기록합니다.</p></li>
+        <li class="col reveal"><h3>흑백 화면, 에이전트별 표시</h3><p>기본은 흑백이고, 에이전트마다 색과 아이콘을 직접 정할 수 있습니다. 에디터 전체가 한국어입니다.</p></li>
+      </ul>
+      <figure class="shot small reveal">
         <img src="/assets/live-changes.png" width="1440" height="900" loading="lazy" alt="실시간 변경 화면. 에이전트 Alpha가 src/cart.ts와 src/pricing.ts에서 바꾸는 줄이 diff로 보이고, 줄 번호를 눌러 코멘트를 남길 수 있습니다.">
         <figcaption>실시간 변경: 에이전트가 바꾸는 줄을 보고 그 자리에 코멘트를 남깁니다.</figcaption>
       </figure>
     </div>
   </section>
 
-  <section class="band alt">
+  <section class="sec" id="stay">
     <div class="wrap split">
-      <div>
+      <header class="sec-head">
         <h2>대기 모드: 다시 열기 0.37초</h2>
-        <p class="sub tight">설정에서 <code>window.stayRunning</code>을 켜면 마지막 창을 닫아도 앱이 창만 숨긴 채 계속 돕니다. 다시 열면 그 창이 곧바로 나타나고, 에이전트는 그동안에도 일합니다. 대신 닫아 둔 동안에도 메모리를 씁니다.</p>
-      </div>
-      <div class="bars" role="img" aria-label="일반 시작 2.94초, 대기 중 다시 열기 0.37초">
-        <div><div class="lab"><span>일반 시작 (홈 화면까지)</span><span class="mono">2.94초</span></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
-        <div><div class="lab"><span>대기 중 다시 열기</span><span class="mono strong">0.37초</span></div><div class="track"><div class="fill hi" style="width:12.6%"></div></div></div>
-        <p class="note">Linux 빌드, GPU 없는 4코어 클라우드 환경, 5회 중앙값 (실험 E3).</p>
+        <p class="lead">설정에서 <code>window.stayRunning</code>을 켜면 마지막 창을 닫아도 앱이 창만 숨긴 채 계속 돕니다. 다시 열면 그 창이 곧바로 나타나고, 에이전트는 그동안에도 일합니다. 대신 닫아 둔 동안에도 메모리를 씁니다.</p>
+      </header>
+      <div class="panel bars reveal" role="img" aria-label="일반 시작 2.94초, 대기 중 다시 열기 0.37초">
+        <div><div class="lab"><span>일반 시작 (홈 화면까지)</span><span class="mono">2.94초</span></div><div class="track"><div class="fill" style="--w:1"></div></div></div>
+        <div><div class="lab"><span>대기 중 다시 열기</span><span class="mono strong">0.37초</span></div><div class="track"><div class="fill hi" style="--w:0.126"></div></div></div>
+        <p class="fine">Linux 빌드, GPU 없는 4코어 클라우드 환경, 5회 중앙값 (실험 E3).</p>
       </div>
     </div>
   </section>
 
-  <section class="band" id="limits">
-    <div class="wrap split">
-      <div>
+  <section class="sec" id="limits">
+    <div class="wrap">
+      <header class="sec-head">
         <h2>아직 확인하지 못한 것</h2>
-        <p class="sub tight">개발 빌드 단계입니다. 서명된 릴리스는 아직 없습니다.</p>
+        <p class="lead">개발 빌드 단계입니다. 서명된 릴리스는 아직 없습니다.</p>
+      </header>
+      <ol class="faq">
+        <li class="reveal">실제 에이전트로 "일을 더 잘 끝낸다"는 증거는 아직 없습니다. 두 Gemini 에이전트 실험은 방식마다 3회뿐이었고, 그중 2회가 무료 키의 사용량 한도로 끊겼습니다.</li>
+        <li class="reveal">실제 작업 턴을 돌려 본 에이전트는 Gemini CLI입니다. Claude Code와 Codex는 연결까지만 확인했습니다.</li>
+        <li class="reveal">타입이나 동작이 어긋나는 문제는 시그니처 검사가 아니라 합친 상태의 테스트에 맡깁니다.</li>
+        <li class="reveal">대기 모드는 Linux에서만 측정했습니다.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap cta-in reveal">
+      <h2>코드와 실험 원자료는<br>모두 공개돼 있습니다</h2>
+      <p class="lead">설치 방법, 설정, 실험을 다시 돌리는 명령까지 저장소에 있습니다.</p>
+      <div class="pills">
+        <a class="pill pri lg" href="https://github.com/regx64/synapse">GitHub에서 보기</a>
+        <a class="pill lg" href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">실험 방법과 결과</a>
       </div>
-      <ul class="limits">
-        <li>실제 에이전트로 "일을 더 잘 끝낸다"는 증거는 아직 없습니다. 두 Gemini 에이전트 실험은 방식마다 3회뿐이었고, 그중 2회가 무료 키의 사용량 한도로 끊겼습니다.</li>
-        <li>실제 작업 턴을 돌려 본 에이전트는 Gemini CLI입니다. Claude Code와 Codex는 연결까지만 확인했습니다.</li>
-        <li>타입이나 동작이 어긋나는 문제는 시그니처 검사가 아니라 합친 상태의 테스트에 맡깁니다.</li>
-        <li>대기 모드는 Linux에서만 측정했습니다.</li>
-      </ul>
     </div>
   </section>
 </main>
 
-<footer class="band foot">
+<footer class="foot">
   <div class="wrap foot-in">
-    <span>Synapse · Code - OSS 1.147 기반 데스크톱 앱 · 비영리 프로젝트</span>
-    <a href="https://github.com/regx64/synapse">github.com/regx64/synapse</a>
+    <span class="logo small"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Synapse</span>
+    <span>Code - OSS 1.147 기반 데스크톱 앱 · 비영리 프로젝트</span>
+    <nav class="foot-links" aria-label="문서">
+      <a href="https://github.com/regx64/synapse/blob/main/docs/user-guide.md">설명서<span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">실험<span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/regx64/synapse">GitHub<span aria-hidden="true">↗</span></a>
+    </nav>
   </div>
 </footer>
 
-<script>
-{
-  const rules = [
-    { name: "파일 단위", needless: 1889, missed: 0 },
-    { name: "함수 + 파일", needless: 1548, missed: 57 },
-    { name: "함수 단위", needless: 179, missed: 513 },
-    { name: "줄 + 함수", needless: 209, missed: 2 },
-    { name: "줄 단위", needless: 51, missed: 2 },
-    { name: "Synapse 규칙", needless: 3, missed: 2, us: true },
-  ];
-  const max = Math.max(...rules.map((r) => Math.max(r.needless, r.missed)));
-  // The longest bar takes 72% of its column, leaving room for its number beside it.
-  const pct = (v) => (v / max) * 72;
-  const fmt = (v) => v.toLocaleString("ko-KR");
-  const rows = document.getElementById("rows");
-  for (const r of rules) {
-    const row = document.createElement("div");
-    row.className = "row" + (r.us ? " us" : "");
-    const left = document.createElement("div");
-    left.className = "l";
-    const lv = document.createElement("span");
-    lv.className = "v";
-    lv.textContent = fmt(r.needless);
-    const lb = document.createElement("span");
-    lb.className = "b";
-    lb.style.width = pct(r.needless) + "%";
-    left.append(lv, lb);
-    const name = document.createElement("div");
-    name.className = "name";
-    name.textContent = r.name;
-    const right = document.createElement("div");
-    right.className = "r";
-    const rb = document.createElement("span");
-    rb.className = "b";
-    rb.style.width = pct(r.missed) + "%";
-    const rv = document.createElement("span");
-    rv.className = "v";
-    rv.textContent = fmt(r.missed);
-    right.append(rb, rv);
-    row.append(left, name, right);
-    rows.append(row);
-  }
-}
-</script>
+<script src="/site.js" defer></script>
 </body>
 </html>
