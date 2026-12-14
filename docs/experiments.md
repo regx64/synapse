@@ -235,6 +235,7 @@ merges pull requests that merge cleanly).
 | line | 43 | 15 | 0 |
 | line+symbol | 114 | 86 | 0 |
 | **line+merge** | **28** | **0** | **0** |
+| synapse (the app's own check) | 28 | 0 | 0 |
 
 - The ranking is the same as in E1 at this scale: a file lock stops
   hundreds of edits for nothing; symbols alone miss most collisions; Synapse's
@@ -251,6 +252,10 @@ merges pull requests that merge cleanly).
   wrote count; calls through an object are not attributed to a method other
   types also define; moves within a package are not removals), the same 32
   merges give **0** alarms.
+- Rerun with the code after E5's fixes (bare calls, receiver types,
+  imports, same-file ambiguity): still **0** signature alarms on all 1,433
+  merges, and the app's own edit-time check matches *line+merge* on both
+  replays.
 
 **Limits.** No ground truth for code that merges cleanly and still breaks:
 GitHub merge commits never differ from git's merge, and the 3 hand-edited
