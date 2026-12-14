@@ -182,8 +182,8 @@ async function replay(repo) {
       if (touches) line = true;
       if (!synapse) {
         const [tb, tx, ty] = await Promise.all([textAt(repo, pair.base, f.path), textAt(repo, pair.x, f.path), textAt(repo, pair.y, f.path)]);
-        // An edit writes a file; one that deletes it is written as empty here.
-        if (await editCollides(tb, tx, tb, ty ?? "")) synapse = true;
+        // An edit writes a file; a deleted file goes to git's merge as it is.
+        if (ty === null ? await addsConflict(tb, tx, tb, null) : await editCollides(tb, tx, tb, ty)) synapse = true;
       }
       // Binary files have no hunks: only the merge can tell.
       if (!merge && (touches || (!ra.length && !rc.length))) {

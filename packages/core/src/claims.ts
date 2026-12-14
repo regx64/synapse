@@ -366,7 +366,10 @@ export async function editCollides(base: string | null, theirs: string | null, b
   let hit: [number, number] | undefined;
   if (editHunks && theirHunks && beforeFromBase) {
     const editRanges = oldRanges(editHunks).map(([s, e]) => mapToBase(s, e, beforeFromBase));
-    hit = touching(editRanges, oldRanges(theirHunks));
+    // Git can align ambiguous lines (blank lines, closing braces) a line or two
+    // differently from this diff, so changes up to 3 lines apart go to git too;
+    // git's merge, not this distance, decides (experiment E1).
+    hit = touching(editRanges, oldRanges(theirHunks), 3);
     if (!hit) return undefined;
   }
   if (!(await addsConflict(base, theirs, before, after))) return undefined;

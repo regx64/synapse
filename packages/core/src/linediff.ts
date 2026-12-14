@@ -127,7 +127,7 @@ export function toOld(line: number, hunks: Hunk[]): [number, number] {
 }
 
 /** Ranges that overlap or touch (git refuses to merge changes on adjacent lines too). */
-export function touching(a: [number, number][], b: [number, number][]): [number, number] | undefined {
-  for (const [s1, e1] of a) for (const [s2, e2] of b) if (s1 <= e2 + 1 && s2 <= e1 + 1) return [Math.max(1, Math.floor(Math.min(s1, s2))), Math.ceil(Math.max(e1, e2))];
+export function touching(a: [number, number][], b: [number, number][], gap = 1): [number, number] | undefined {
+  for (const [s1, e1] of a) for (const [s2, e2] of b) if (s1 <= e2 + gap && s2 <= e1 + gap) return [Math.max(1, Math.floor(Math.min(s1, s2))), Math.ceil(Math.max(e1, e2))];
   return undefined;
 }
