@@ -68,6 +68,12 @@ Per repository, the line rule stopped needlessly 7 (requests), 6 (click),
   are files moved to another folder, where git's rename detection decides;
   an agent's edit writes a file's content and never renames one, so this
   does not come up at edit time.
+- The check the app runs at each edit (`editCollides` in `claims.ts`) was
+  replayed as well, as rule *synapse*: 484 stopped, 1 needless, 2 missed,
+  the same as *line+merge*. Two fixes got it there: Synapse's own line diff
+  and git's can line up a change differently, so changes up to 3 lines apart
+  now go to git's merge (2 collisions were missed at 1 line); and a file the
+  other agent deleted goes straight to the merge.
 - How much this helps live depends on how often two agents make the same
   change, which in this replay comes mostly from history that undoes
   itself. The merge only runs when lines touch (about one pair in
