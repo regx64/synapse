@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { SynapseCore } from "../src/index.js";
+import { addsConflict, conflicts } from "../src/claims.js";
 import { SHOP, gitOut, makeRepo, waitFor } from "../src/testing.js";
 
 const LINE2 = "return total - (total * percent) / 100;";
@@ -86,6 +87,42 @@ test("claims off: overlapping edits go through (conflicts are still reported)", 
     await core.refreshOwnership();
     const conflicts = core.store.getConflicts();
     assert.ok(conflicts.some((c) => c.kind === "text-conflict" || c.kind === "same-symbol"));
+  } finally {
+    await core.close();
+  }
+});
+
+test("git's three-way merge decides: the same change, or one a line away, is free", async () => {
+  const base = "a\nb\nc\nd\ne\n";
+  const theirs = "a\nB\nc\nd\ne\n";
+  assert.equal(await conflicts(base, theirs, theirs), 0, "the same change");
+  assert.equal(await conflicts(base, theirs, "a\nb\nC\nd\ne\n"), 1, "the next line: git does not merge it");
+  assert.equal(await conflicts(base, theirs, "a\nb\nc\nD\ne\n"), 0, "one unchanged line between");
+  assert.equal(await conflicts(base, theirs, "a\nX\nc\nd\ne\n"), 1, "the same line, changed differently");
+  assert.equal(await conflicts(base, null, theirs), 1, "deleted on one side, changed on the other");
+  assert.equal(await conflicts(null, "x\n", "x\n"), 0, "the same new file on both sides");
+  assert.equal(await conflicts("\0png", "\0png2", "\0png3"), 1, "binary: no line merge");
+  // A worktree checked out with CRLF (Windows) against LF in git: still only line 2 differs.
+  const crlf = (t: string) => t.replace(/\n/g, "\r\n");
+  assert.equal(await conflicts(base, theirs, crlf("a\nb\nc\nD\ne\n")), 0);
+  assert.equal(await addsConflict(base, theirs, crlf(base), crlf("a\nX\nc\nd\ne\n")), true);
+  // A conflict the person already allowed is not counted again for the next edit.
+  const allowed = "a\nX\nc\nd\ne\n";
+  assert.equal(await addsConflict(base, theirs, allowed, "a\nX\nc\nd\nE\n"), false);
+  assert.equal(await addsConflict(base, theirs, base, allowed), true);
+});
+
+test("an agent making the same change as another is not stopped", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    const beta = await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });
+    const fixed = "return Math.max(0, total - (total * percent) / 100);";
+    await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: fixed } }]);
+    await core.refreshOwnership();
+    const b = await turn(core, "beta", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: fixed } }]);
+    assert.doesNotMatch(b.lastMessage ?? "", /stopped/);
+    assert.match(fs.readFileSync(path.join(beta.worktree.path, "src/pricing.ts"), "utf8"), /Math\.max/);
   } finally {
     await core.close();
   }

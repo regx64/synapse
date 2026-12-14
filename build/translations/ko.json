@@ -2439,6 +2439,12 @@
     "en": "Return to {0}",
     "text": "{0}(으)로 돌아가기"
    }
+  },
+  "vs/workbench/electron-browser/desktop.contribution": {
+   "stayRunning": {
+    "en": "Keep the app running after its last window is closed, with that window hidden, so opening the app again shows it at once with agents still working. Uses memory while the window is closed (about as much as an open window). Quit the app to stop it.",
+    "text": "마지막 창을 닫아도 앱을 끄지 않고 창만 숨겨 둡니다. 앱을 다시 열면 그 창이 바로 나타나고, 에이전트는 그동안에도 계속 일합니다. 창을 닫아 둔 동안에도 메모리를 씁니다(창을 열어 둘 때와 비슷한 양). 완전히 끄려면 앱을 종료하세요."
+   }
   }
  }
 }

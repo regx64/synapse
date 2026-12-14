@@ -1,18 +1,22 @@
 import * as fsp from "node:fs/promises";
+import * as os from "node:os";
 import * as path from "node:path";
 import type { AgentState } from "@synapse/protocol";
-import { showFile } from "./git.js";
+import { runGit, showFile } from "./git.js";
 import { diffLines, oldRanges, toOld, touching, type Hunk } from "./linediff.js";
 import type { OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
 
 /**
  * Edits that would collide are stopped before they happen. An agent's edit
- * is refused when it changes lines that another agent has already changed
- * in its own worktree (lines that overlap or touch, in the base version of
- * the file): exactly the edits git would not merge (experiment E1 in
- * docs/experiments.md). An agent holds the lines it changed until its work
- * is merged, reset or discarded; nothing else needs releasing.
+ * is refused when git could not merge it with what another agent has
+ * already changed in its own worktree. Cheap first: only an edit whose
+ * lines overlap or touch the other agent's changed lines (in the base
+ * version of the file) can collide; those are then merged for real with
+ * git's own three-way merge, and refused only when the edit adds a
+ * conflict (experiment E1 in docs/experiments.md). An agent holds the lines
+ * it changed until its work is merged, reset or discarded; nothing else
+ * needs releasing.
  */
 
 export type ClaimMode = "refuse" | "ask" | "off";
@@ -75,7 +79,9 @@ export class ClaimService {
       const theirs = diffLines(d.oldText ?? "", d.newText ?? "");
       if (!theirs?.length) continue;
       const hit = touching(editRanges, oldRanges(theirs));
-      if (hit) return { holder: other.id, path: rel, lines: hit, taskId: other.currentTaskId };
+      if (!hit) continue;
+      // Touching lines often merge all the same (the same change on both sides, a line added next to a changed one).
+      if (await addsConflict(base, d.newText, edit.before, edit.after)) return { holder: other.id, path: rel, lines: hit, taskId: other.currentTaskId };
     }
     return undefined;
   }
@@ -222,3 +228,38 @@ export async function proposedEdit(
 }
 
 const toPosix = (p: string) => p.split(path.sep).join("/");
+
+/**
+ * Whether git's three-way merge of `theirs` with `after` has more conflicts
+ * than its merge with `before` (the same file before the edit): the edit
+ * adds a conflict. Text null is no file. Conflicts that were there before
+ * (an overlap the person allowed) do not count again.
+ */
+export async function addsConflict(base: string | null, theirs: string | null, before: string | null, after: string | null): Promise<boolean> {
+  const n = await conflicts(base, theirs, after);
+  if (n === 0) return false;
+  return n > (await conflicts(base, theirs, before));
+}
+
+/** Conflicts git's three-way merge finds between two versions of a file made from `base` (text null: no file). */
+export async function conflicts(base: string | null, ours: string | null, theirs: string | null): Promise<number> {
+  // Line endings as git stores them: a worktree checked out with CRLF (Windows) is not a change of every line.
+  [base, ours, theirs] = [base, ours, theirs].map((t) => t?.replace(/\r\n/g, "\n") ?? null);
+  if (ours === theirs || ours === base) return 0;
+  if (theirs === base) return 0;
+  // A file one side deleted and the other changed, or one git does not merge line by line.
+  if (ours === null || theirs === null) return 1;
+  if ([base, ours, theirs].some((t) => t?.includes("\0"))) return 1;
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), "synapse-merge-"));
+  try {
+    const files = ["ours", "base", "theirs"].map((f) => path.join(dir, f));
+    await Promise.all([fsp.writeFile(files[0], ours), fsp.writeFile(files[1], base ?? ""), fsp.writeFile(files[2], theirs)]);
+    // Exit code: the number of conflicts (negative on error).
+    const r = await runGit(dir, ["merge-file", "-q", "-p", ...files]);
+    return r.code === null || r.code < 0 || r.code > 127 ? 1 : r.code;
+  } catch {
+    return 1;
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}

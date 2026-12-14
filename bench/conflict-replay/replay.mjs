@@ -20,6 +20,9 @@
 //   symbol+file   symbol, and files it cannot parse refuse as file
 //   line          changed lines overlap or touch (in A's version of the file)
 //   line+symbol   line, or both change a symbol
+//   line+merge    what Synapse does: line, confirmed by git's three-way merge of
+//                 that one file (synapse-core's addsConflict); files git does not
+//                 diff line by line (binary) go straight to the merge
 //
 //   node bench/conflict-replay/replay.mjs <repo dir>... [--pairs 600] [--gap 1] [--out results.json]
 //
@@ -31,6 +34,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { analyzeSnapshot } = await import(path.join(root, "packages/core/dist/src/ownership.js"));
 const { runGit } = await import(path.join(root, "packages/core/dist/src/git.js"));
+const { addsConflict } = await import(path.join(root, "packages/core/dist/src/claims.js"));
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -44,13 +48,16 @@ const maxPairs = Number(opt("pairs", "600"));
 /** How close two changes may be before they count as touching: 1 = adjacent lines touch (git's rule), 0 = only overlap. */
 const gap = Number(opt("gap", "1"));
 const outFile = opt("out", undefined);
+/** Write every pair the line+merge rule gets wrong, with both diffs, to this file. */
+const dumpFile = opt("dump", undefined);
+const dumped = [];
 const repos = args;
 if (!repos.length) {
   console.error("usage: node bench/conflict-replay/replay.mjs <repo dir>... [--pairs 600] [--out results.json]");
   process.exit(2);
 }
 
-const RULES = ["file", "symbol", "symbol+file", "line", "line+symbol"];
+const RULES = ["file", "symbol", "symbol+file", "line", "line+symbol", "line+merge"];
 const git = async (cwd, a) => {
   const r = await runGit(cwd, a);
   return r;
@@ -66,6 +73,12 @@ async function hunks(cwd, from, to, file, side) {
     out.push(count === 0 ? [start + 0.5, start + 0.5] : [start, start + count - 1]);
   }
   return out;
+}
+
+/** A file's text at a commit (null: not there). Binary content stays as is, NUL bytes included. */
+async function textAt(cwd, rev, file) {
+  const r = await git(cwd, ["cat-file", "-p", `${rev}:${file}`]);
+  return r.code === 0 ? r.stdout : null;
 }
 
 /** Ranges that overlap or touch (git conflicts on adjacent changes too). */
@@ -103,6 +116,7 @@ async function replay(repo) {
     let symbol = false;
     let unparsed = false;
     let line = false;
+    let merge = false;
     for (const f of shared) {
       const fa = aFiles.get(f.path);
       if (!f.parsed || !fa.parsed) unparsed = true;
@@ -110,15 +124,25 @@ async function replay(repo) {
         const names = new Set(fa.symbols.map((s) => s.name));
         if (f.symbols.some((s) => names.has(s.name))) symbol = true;
       }
-      if (!line) {
-        const [ra, rc] = await Promise.all([hunks(repo, p, a, f.path, "new"), hunks(repo, a, c, f.path, "old")]);
-        if (touching(ra, rc)) line = true;
+      const [ra, rc] = await Promise.all([hunks(repo, p, a, f.path, "new"), hunks(repo, a, c, f.path, "old")]);
+      const touches = touching(ra, rc);
+      if (touches) line = true;
+      // Binary files have no hunks: only the merge can tell.
+      if (!merge && (touches || (!ra.length && !rc.length))) {
+        const [tp, ta, tc] = await Promise.all([textAt(repo, p, f.path), textAt(repo, a, f.path), textAt(repo, c, f.path)]);
+        // Truth merges P and C from base A: agent 1 holds A→P, agent 2 edits A into C.
+        if (await addsConflict(ta, tp, ta, tc)) merge = true;
       }
     }
     decide.symbol = symbol;
     decide["symbol+file"] = symbol || unparsed;
     decide.line = line;
     decide["line+symbol"] = line || symbol;
+    decide["line+merge"] = merge;
+    if (dumpFile && decide["line+merge"] !== collide) {
+      const diffOf = async (x, y) => (await git(repo, ["diff", "-U1", "--no-color", "--no-renames", x, y, "--", ...shared.map((f) => f.path)])).stdout;
+      dumped.push({ repo: name, a, c, kind: decide["line+merge"] ? "needless" : "missed", files: shared.map((f) => f.path), diffA: await diffOf(p, a), diffC: await diffOf(a, c) });
+    }
     for (const r of RULES) {
       const s = score[r];
       if (decide[r]) s.refused++;
@@ -151,4 +175,5 @@ for (const r of results) {
 }
 console.log(`all: ${total.pairs} pairs, ${total.sharedFile} share a file, ${total.collide} collide`);
 for (const rule of RULES) console.log(`  ${rule.padEnd(12)} refused ${String(total.score[rule].refused).padStart(5)}  needless ${String(total.score[rule].needless).padStart(5)}  missed ${String(total.score[rule].missed).padStart(4)}`);
+if (dumpFile) fs.writeFileSync(dumpFile, JSON.stringify(dumped, null, 1) + "\n");
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ repos: results, total, rules: RULES, maxPairs }, null, 2) + "\n");

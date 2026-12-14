@@ -30,6 +30,11 @@
           "refused": 127,
           "needless": 9,
           "missed": 1
+        },
+        "line+merge": {
+          "refused": 119,
+          "needless": 0,
+          "missed": 0
         }
       },
       "examples": {
@@ -79,7 +84,7 @@
           ]
         }
       },
-      "seconds": 13
+      "seconds": 23
     },
     {
       "name": "click",
@@ -111,6 +116,11 @@
           "refused": 129,
           "needless": 17,
           "missed": 0
+        },
+        "line+merge": {
+          "refused": 112,
+          "needless": 1,
+          "missed": 1
         }
       },
       "examples": {
@@ -119,6 +129,9 @@
             "831c8f0948 fed9049f7a",
             "19fd4d6e18 831c8f0948",
             "2468b70997 c5cced7b30"
+          ],
+          "line+merge": [
+            "777260815d 0a3b97020d"
           ],
           "symbol+file": [
             "ebcc7cbe57 6fe4a8d6c3",
@@ -151,10 +164,13 @@
             "6c4a77ba24 bb7be1f6a9",
             "0a3b97020d 4a758f5c38",
             "b8f5744820 c9633645dd"
+          ],
+          "line+merge": [
+            "0a3b97020d 4a758f5c38"
           ]
         }
       },
-      "seconds": 14
+      "seconds": 23
     },
     {
       "name": "httpx",
@@ -185,6 +201,11 @@
         "line+symbol": {
           "refused": 46,
           "needless": 4,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 42,
+          "needless": 0,
           "missed": 0
         }
       },
@@ -227,7 +248,7 @@
           ]
         }
       },
-      "seconds": 18
+      "seconds": 25
     },
     {
       "name": "ky",
@@ -258,6 +279,11 @@
         "line+symbol": {
           "refused": 94,
           "needless": 38,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 56,
+          "needless": 0,
           "missed": 0
         }
       },
@@ -300,7 +326,7 @@
           ]
         }
       },
-      "seconds": 29
+      "seconds": 44
     },
     {
       "name": "zod",
@@ -332,6 +358,11 @@
           "refused": 54,
           "needless": 21,
           "missed": 1
+        },
+        "line+merge": {
+          "refused": 34,
+          "needless": 0,
+          "missed": 0
         }
       },
       "examples": {
@@ -381,7 +412,7 @@
           ]
         }
       },
-      "seconds": 41
+      "seconds": 65
     },
     {
       "name": "express",
@@ -413,6 +444,11 @@
           "refused": 124,
           "needless": 2,
           "missed": 0
+        },
+        "line+merge": {
+          "refused": 121,
+          "needless": 0,
+          "missed": 1
         }
       },
       "examples": {
@@ -426,6 +462,9 @@
             "98c85eb0dd 3910323d09",
             "78e50547f1 509ebb1aff",
             "dcc4eaabe8 78e50547f1"
+          ],
+          "line+merge": [
+            "0bb00e1906 4a2175dfc9"
           ]
         },
         "needless": {
@@ -452,7 +491,7 @@
           ]
         }
       },
-      "seconds": 23
+      "seconds": 47
     }
   ],
   "total": {
@@ -484,6 +523,11 @@
         "refused": 574,
         "needless": 91,
         "missed": 2
+      },
+      "line+merge": {
+        "refused": 484,
+        "needless": 1,
+        "missed": 2
       }
     }
   },
@@ -492,7 +536,8 @@
     "symbol",
     "symbol+file",
     "line",
-    "line+symbol"
+    "line+symbol",
+    "line+merge"
   ],
   "maxPairs": 600
 }
