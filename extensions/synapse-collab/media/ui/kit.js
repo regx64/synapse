@@ -297,8 +297,26 @@
       }, 0),
     );
     return (force = false) => {
-      if (!force && typing()) {
-        pending = true;
+      if (typing()) {
+        // A field with an id can be put back as it was (text, cursor, focus); others wait for the person to leave them.
+        const a = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (document.activeElement);
+        if (!force || !a.id) {
+          pending = true;
+          return;
+        }
+        const { id, value, selectionStart, selectionEnd } = a;
+        pending = false;
+        render();
+        const b = /** @type {HTMLInputElement | HTMLTextAreaElement | null} */ (document.getElementById(id));
+        if (b) {
+          if (b.value !== value) b.value = value;
+          b.focus();
+          try {
+            b.setSelectionRange(selectionStart, selectionEnd);
+          } catch {
+            // not a text field
+          }
+        }
         return;
       }
       pending = false;

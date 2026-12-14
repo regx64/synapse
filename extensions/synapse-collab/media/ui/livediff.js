@@ -187,7 +187,7 @@
   }
 
   const update = guardedRender(root, render);
-  useTranslation(post, () => update());
+  useTranslation(post, () => update(true));
   window.addEventListener("message", (e) => {
     if (e.data?.type === "data") {
       data = e.data;

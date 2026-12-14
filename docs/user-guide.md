@@ -330,6 +330,30 @@ Synapse collects no telemetry and sends nothing about you. Crash reports of
 the core stay in `~/.synapse-ide/crash-reports/`. Details:
 [privacy and data flow](privacy-and-data-flow.md).
 
+## Agents work in English
+
+When the editor is in another language (Korean, for example), Synapse talks
+to agents in English: English costs agents fewer tokens than most other
+languages, and it is the language they work best in. You keep working in
+your own language:
+
+- What you write to agents (messages and guidance, tasks, plan feedback and
+  edits, goals, comments on lines, decisions, messages) is translated to
+  English first. A dialog shows the English; change it if needed, then
+  **Send in English**, or **Send as I wrote it**.
+- What agents write (their conversation, plans, proposed tasks, review
+  comments, messages, task titles) shows in your language. **Show original**
+  switches to the agent's own words. Your own messages show as you wrote
+  them.
+
+The built-in translator runs on your computer (a 1.8 GB model, downloaded
+once when you first need it; no key, works offline). For better
+translations, set `synapse.translation.engine` to `gemini` and run
+**Synapse: Set Gemini API Key for Translation** (a free key from Google AI
+Studio works); the text is then sent to Google. Turn either direction off
+with `synapse.translation.agentsInEnglish` and
+`synapse.translation.showTranslated`.
+
 ## Keyboard
 
 | Keys (Windows/Linux · macOS) | Does |

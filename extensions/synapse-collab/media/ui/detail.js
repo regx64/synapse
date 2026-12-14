@@ -343,7 +343,7 @@
   }
 
   const update = guardedRender(root, render);
-  useTranslation(post, () => update());
+  useTranslation(post, () => update(true));
   window.addEventListener("message", (e) => {
     const d = e.data;
     if (d?.type === "state") {

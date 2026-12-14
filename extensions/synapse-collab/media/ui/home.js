@@ -690,7 +690,7 @@
   }
 
   const update = guardedRender(root, render);
-  useTranslation((m) => vscode.postMessage(m), () => update());
+  useTranslation((m) => vscode.postMessage(m), () => update(true));
   window.addEventListener("message", (e) => {
     if (e.data?.type === "state") {
       msg = e.data;
