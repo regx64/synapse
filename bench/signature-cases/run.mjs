@@ -14,6 +14,8 @@
 //   fine   fits      agent 1 adds a required parameter; agent 2 already passes it
 //   fine   decoy     agent 2 calls its own function of the same name, not agent 1's
 //   fine   decoy-m   (methods) agent 2 calls a method of that name on its own class, typed as such
+//   break  untyped   (methods; TS, JS, Python) like required, but the receiver's type is not written
+//                    down (`def f(obj): obj.m()`): found only when no other type has a method of that name
 //
 // Each case goes through synapse-core's detectConflictsChecked, the function
 // the app runs at edit time (claims.ts) and after each turn (core.ts).
@@ -118,13 +120,22 @@ const argsOf = (n) => Array.from({ length: n }, () => "0").join(", ");
  * A new file next to the definition that calls it (or, for a decoy, its own
  * function of the same name). Undefined when the language or symbol does not fit.
  */
-function probe(lang, defPath, defText, sym, n, decoy, decoyMethod) {
+function probe(lang, defPath, defText, sym, n, decoy, decoyMethod, untyped) {
   const dir = path.posix.dirname(defPath);
   const base = path.posix.basename(defPath).replace(/\.[^.]+$/, "");
   const isMethod = sym.kind === "method";
   const cls = isMethod ? sym.name.slice(0, sym.name.lastIndexOf(".")).split(".").pop() : undefined;
   const name = sym.shortName;
   const call = isMethod ? undefined : `${name}(${argsOf(n)})`;
+  if (untyped) {
+    if (!isMethod) return undefined;
+    if (lang === "ts" || lang === "javascript") {
+      const ext = lang === "ts" ? ".ts" : ".js";
+      return { file: path.posix.join(dir, `synapse_probe${ext}`), text: `import "./${base}";\n\nexport function synapseProbe(obj${lang === "ts" ? ": any" : ""}) {\n  return obj.${name}(${argsOf(n)});\n}\n` };
+    }
+    if (lang === "python") return { file: path.posix.join(dir, "synapse_probe.py"), text: `from . import ${base}  # noqa: F401\n\n\ndef synapse_probe(obj):\n    return obj.${name}(${argsOf(n)})\n` };
+    return undefined;
+  }
   if (decoyMethod) {
     if (!isMethod) return undefined;
     if (lang === "ts" || lang === "javascript") {
@@ -212,8 +223,8 @@ async function detect(repo, rev, defPath, oldText, newText, probeFile) {
   return conflicts.filter((c) => c.kind === "signature-change");
 }
 
-const KINDS = ["required", "removed", "optional", "fits", "decoy", "decoy-m"];
-const TRUTH = { required: true, removed: true, optional: false, fits: false, decoy: false, "decoy-m": false };
+const KINDS = ["required", "removed", "optional", "fits", "decoy", "decoy-m", "untyped"];
+const TRUTH = { required: true, removed: true, optional: false, fits: false, decoy: false, "decoy-m": false, untyped: true };
 const dumped = [];
 
 async function run(repo) {
@@ -247,17 +258,18 @@ async function run(repo) {
     for (const kind of KINDS) {
       let newText;
       let n = c.n;
-      if (kind === "required" || kind === "fits") newText = withParam(c.text, c.parens, "req");
+      if (kind === "required" || kind === "fits" || kind === "untyped") newText = withParam(c.text, c.parens, "req");
       else if (kind === "optional") newText = PARAM[lang].opt ? withParam(c.text, c.parens, "opt") : undefined;
       else if (kind === "removed") newText = withoutSymbol(c.text, c.sym);
       else newText = withParam(c.text, c.parens, "req");
       if (newText === undefined) continue;
       if (kind === "fits") n = c.n + 1;
-      const pf = probe(lang, c.path, c.text, c.sym, n, kind === "decoy", kind === "decoy-m");
+      const pf = probe(lang, c.path, c.text, c.sym, n, kind === "decoy", kind === "decoy-m", kind === "untyped");
       if (!pf) continue;
       const found = await detect(repo, rev, c.path, c.text, newText, pf);
       if (!found) continue;
-      const flagged = found.some((f) => f.symbol === c.sym.name);
+      // An overloaded function is reported under one of its declarations (`name~2`).
+      const flagged = found.some((f) => f.symbol?.replace(/~\d+$/, "") === c.sym.name);
       score[kind].cases++;
       if (flagged) score[kind].flagged++;
       if (flagged !== TRUTH[kind] && dumped.length < 400) dumped.push({ repo: name, kind, lang, path: c.path, symbol: c.sym.name, params: c.sym.params, flagged, found: found.map((f) => f.message), probe: pf.text, def: c.sym.signature });
@@ -265,6 +277,7 @@ async function run(repo) {
   }
   const tp = score.required.flagged + score.removed.flagged;
   const fn = score.required.cases - score.required.flagged + (score.removed.cases - score.removed.flagged);
+  // Breaks with an unwritten receiver type are reported apart: how often the name alone is enough.
   const fp = score.optional.flagged + score.fits.flagged + score.decoy.flagged + score["decoy-m"].flagged;
   return { name, candidates: cands.length, functions: picked.length, score, tp, fn, fp };
 }
@@ -273,16 +286,19 @@ const results = [];
 for (const repo of repos) {
   const r = await run(path.resolve(repo));
   results.push(r);
-  console.log(`${r.name}: ${r.functions} functions (of ${r.candidates})  caught ${r.tp}/${r.tp + r.fn} breaks, ${r.fp} false alarms`);
+  console.log(`${r.name}: ${r.functions} functions (of ${r.candidates})  caught ${r.tp}/${r.tp + r.fn} breaks, ${r.fp} false alarms; untyped receiver ${r.score.untyped.flagged}/${r.score.untyped.cases}`);
   for (const k of KINDS) console.log(`  ${k.padEnd(9)} ${String(r.score[k].flagged).padStart(4)} flagged of ${String(r.score[k].cases).padStart(4)}`);
 }
-const t = { tp: 0, fn: 0, fp: 0, fine: 0 };
+const t = { tp: 0, fn: 0, fp: 0, fine: 0, untyped: 0, untypedCases: 0 };
 for (const r of results) {
   t.tp += r.tp;
   t.fn += r.fn;
   t.fp += r.fp;
+  t.untyped += r.score.untyped.flagged;
+  t.untypedCases += r.score.untyped.cases;
   t.fine += r.score.optional.cases + r.score.fits.cases + r.score.decoy.cases + r.score["decoy-m"].cases;
 }
+console.log(`all: untyped receivers caught ${t.untyped}/${t.untypedCases}`);
 console.log(`all: caught ${t.tp}/${t.tp + t.fn} breaks (recall ${((100 * t.tp) / Math.max(1, t.tp + t.fn)).toFixed(1)}%), false alarms ${t.fp}/${t.fine} fine cases (precision ${((100 * t.tp) / Math.max(1, t.tp + t.fp)).toFixed(1)}%)`);
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ repos: results, total: t, perRepo, maxFiles }, null, 2) + "\n");
 if (dumpFile) fs.writeFileSync(dumpFile, JSON.stringify(dumped, null, 1) + "\n");
