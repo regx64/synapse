@@ -76,7 +76,7 @@
           ]
         }
       },
-      "seconds": 346
+      "seconds": 298
     },
     {
       "name": "kubernetes",
@@ -152,7 +152,7 @@
           ]
         }
       },
-      "seconds": 58
+      "seconds": 90
     },
     {
       "name": "moby",
@@ -192,8 +192,8 @@
           "missed": 0
         },
         "synapse": {
-          "refused": 42,
-          "needless": 1,
+          "refused": 41,
+          "needless": 0,
           "missed": 0
         }
       },
@@ -238,13 +238,10 @@
           ],
           "line+merge": [
             "04bcdf9030 b4ea31e1de"
-          ],
-          "synapse": [
-            "04bcdf9030 b4ea31e1de"
           ]
         }
       },
-      "seconds": 50
+      "seconds": 27
     },
     {
       "name": "numpy",
@@ -310,7 +307,7 @@
           ]
         }
       },
-      "seconds": 154
+      "seconds": 98
     },
     {
       "name": "spring-boot",
@@ -389,7 +386,7 @@
           ]
         }
       },
-      "seconds": 120
+      "seconds": 85
     },
     {
       "name": "git",
@@ -429,8 +426,8 @@
           "missed": 0
         },
         "synapse": {
-          "refused": 42,
-          "needless": 1,
+          "refused": 41,
+          "needless": 0,
           "missed": 0
         }
       },
@@ -465,13 +462,10 @@
           ],
           "line+merge": [
             "9c8ce7397b 5f95c9f850"
-          ],
-          "synapse": [
-            "9c8ce7397b 5f95c9f850"
           ]
         }
       },
-      "seconds": 119
+      "seconds": 59
     }
   ],
   "total": {
@@ -511,8 +505,8 @@
         "missed": 0
       },
       "synapse": {
-        "refused": 139,
-        "needless": 2,
+        "refused": 137,
+        "needless": 0,
         "missed": 0
       }
     }

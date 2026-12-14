@@ -90,7 +90,7 @@
           ]
         }
       },
-      "seconds": 47
+      "seconds": 72
     },
     {
       "name": "click",
@@ -131,8 +131,8 @@
         },
         "synapse": {
           "refused": 112,
-          "needless": 1,
-          "missed": 1
+          "needless": 0,
+          "missed": 0
         }
       },
       "examples": {
@@ -143,9 +143,6 @@
             "2468b70997 c5cced7b30"
           ],
           "line+merge": [
-            "777260815d 0a3b97020d"
-          ],
-          "synapse": [
             "777260815d 0a3b97020d"
           ],
           "symbol+file": [
@@ -182,13 +179,10 @@
           ],
           "line+merge": [
             "0a3b97020d 4a758f5c38"
-          ],
-          "synapse": [
-            "0a3b97020d 4a758f5c38"
           ]
         }
       },
-      "seconds": 44
+      "seconds": 34
     },
     {
       "name": "httpx",
@@ -272,7 +266,7 @@
           ]
         }
       },
-      "seconds": 49
+      "seconds": 44
     },
     {
       "name": "ky",
@@ -356,7 +350,7 @@
           ]
         }
       },
-      "seconds": 91
+      "seconds": 67
     },
     {
       "name": "zod",
@@ -448,7 +442,7 @@
           ]
         }
       },
-      "seconds": 113
+      "seconds": 78
     },
     {
       "name": "express",
@@ -488,9 +482,9 @@
           "missed": 1
         },
         "synapse": {
-          "refused": 121,
+          "refused": 122,
           "needless": 0,
-          "missed": 1
+          "missed": 0
         }
       },
       "examples": {
@@ -506,9 +500,6 @@
             "dcc4eaabe8 78e50547f1"
           ],
           "line+merge": [
-            "0bb00e1906 4a2175dfc9"
-          ],
-          "synapse": [
             "0bb00e1906 4a2175dfc9"
           ]
         },
@@ -536,7 +527,7 @@
           ]
         }
       },
-      "seconds": 100
+      "seconds": 71
     }
   ],
   "total": {
@@ -576,9 +567,9 @@
         "missed": 2
       },
       "synapse": {
-        "refused": 484,
-        "needless": 1,
-        "missed": 2
+        "refused": 485,
+        "needless": 0,
+        "missed": 0
       }
     }
   },

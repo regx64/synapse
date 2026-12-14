@@ -45,7 +45,8 @@ and JavaScript. Raw results: `bench/conflict-replay/results-e1.json`.
 | symbol+file | 1,007 | 567 | 45 |
 | line | 509 | 26 | 2 |
 | line+symbol | 574 | 91 | 2 |
-| **line+merge** | **484** | **1** | **2** |
+| line+merge | 484 | 1 | 2 |
+| **synapse** (the app's own check) | **485** | **0** | **0** |
 
 Per repository, the line rule stopped needlessly 7 (requests), 6 (click),
 1 (httpx), 1 (ky), 9 (zod), 2 (express) times and missed 1 (requests) and 1
@@ -65,15 +66,20 @@ Per repository, the line rule stopped needlessly 7 (requests), 6 (click),
   to a changed line in a way git still merges. Its 2 misses were images
   (no lines to compare).
 - *line+merge* gets all of those right. What is left (1 needless, 2 missed)
-  are files moved to another folder, where git's rename detection decides;
-  an agent's edit writes a file's content and never renames one, so this
-  does not come up at edit time.
-- The check the app runs at each edit (`editCollides` in `claims.ts`) was
-  replayed as well, as rule *synapse*: 484 stopped, 1 needless, 2 missed,
-  the same as *line+merge*. Two fixes got it there: Synapse's own line diff
-  and git's can line up a change differently, so changes up to 3 lines apart
-  now go to git's merge (2 collisions were missed at 1 line); and a file the
-  other agent deleted goes straight to the merge.
+  are files moved to another folder, where git's rename detection decides:
+  one side moved a file the other deleted (git: conflict; per path, both
+  sides deleted it), or one side moved a file the other changed (git carries
+  the change to the new place; per path, it was changed and deleted).
+- *synapse* is the check the app runs at each edit (`fileCollides` in
+  `claims.ts`), replayed as it is: **485 stopped, 0 needless, 0 missed**. It
+  is *line+merge* plus what got it there: Synapse's own line diff and git's
+  can line up a change differently, so changes up to 3 lines apart go to
+  git's merge (2 collisions were missed at 1 line); a file the other agent
+  deleted goes straight to the merge; and files moved are followed as git
+  does (a deleted file and an added one at least half alike are one file
+  moved; a change to a file the other agent moved is merged where they moved
+  it; moved by one and deleted, or moved to two places, by the other is a
+  conflict).
 - How much this helps live depends on how often two agents make the same
   change, which in this replay comes mostly from history that undoes
   itself. The merge only runs when lines touch (about one pair in
@@ -220,8 +226,8 @@ spring-projects/spring-boot (`cdbfc33cddc8`, Java), git/git
 | symbol+file | 761 | 636 | 12 |
 | line | 147 | 10 | 0 |
 | line+symbol | 169 | 32 | 0 |
-| **line+merge** | **139** | **2** | **0** |
-| synapse (the app's own check) | 139 | 2 | 0 |
+| line+merge | 139 | 2 | 0 |
+| **synapse** (the app's own check) | **137** | **0** | **0** |
 
 **Results, merges.** 1,433 merges; 451 change a common file; 28 collide (23
 in git, 5 in spring-boot: the projects that merge by hand; GitHub only
@@ -238,9 +244,10 @@ merges pull requests that merge cleanly).
 | synapse (the app's own check) | 28 | 0 | 0 |
 
 - The ranking is the same as in E1 at this scale: a file lock stops
-  hundreds of edits for nothing; symbols alone miss most collisions; Synapse's
-  rule is right on all but 2 of 4,337 pairs, and both are files moved to
-  another folder (git's rename detection decides), as in E1.
+  hundreds of edits for nothing; symbols alone miss most collisions;
+  *line+merge* is right on all but 2 of 4,337 pairs, both files moved to
+  another folder, as in E1. The app's own check, which follows moves, is
+  right on all of them.
 - The signature rule fired on 32 merges that went in cleanly (11 vscode,
   18 kubernetes, 3 moby). The ones looked at by hand were all false alarms,
   of three kinds: a call that was already in the base file counted as new

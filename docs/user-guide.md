@@ -122,10 +122,11 @@ reported.
 Lines, not files or functions, because that is what git cannot merge; and
 when lines only touch, git's own three-way merge of the file has the last
 word (the same change on both sides, or a line added next to a changed
-one, goes through). On 3,405 pairs of real commits this stopped 1 edit
-needlessly and missed 2 of 485 collisions (both files moved to another
-folder, which an edit never does), where lines alone stopped 26 needlessly,
-a file lock 772, and functions alone missed 386
+one, goes through). A file another agent moved is followed as git does: an
+edit to it is merged where they moved it, and deleting it (or moving it
+elsewhere) is a conflict. On 3,405 pairs of real commits this stopped all
+485 collisions and nothing else, where lines alone stopped 26 needlessly, a
+file lock 772, and functions alone missed 386
 ([experiment E1](experiments.md)).
 
 Code can merge cleanly and still break, so calls are checked too. When one
