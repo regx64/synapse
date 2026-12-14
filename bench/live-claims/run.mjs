@@ -11,7 +11,7 @@
 // many edits were stopped, how many times the person was asked, and how long
 // it took.
 //
-//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off] [--out results.json]
+//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off] [--pause 150] [--out results.json]
 //
 // Needs `npm run build`, Gemini CLI on PATH, and a Gemini API key the
 // environment supplies (GEMINI_API_KEY, or a proxy that adds it).
@@ -131,9 +131,19 @@ async function run(mode, i) {
 }
 
 const results = [];
+const pause = Number(opt("pause", "150")) * 1000;
+const quotaHit = (r) => r.notes.some((n) => /exceeded your current quota|RESOURCE_EXHAUSTED|rate limit/i.test(n));
 for (let i = 1; i <= runs; i++) {
   for (const mode of modes) {
-    const r = await run(mode, i);
+    // Free keys have per-minute limits: rest between runs, and run again once when a run hit them.
+    await sleep(pause);
+    let r = await run(mode, i);
+    if (quotaHit(r)) {
+      console.log(`run ${mode} ${i} hit the quota; again after a rest`);
+      await sleep(pause * 2);
+      r = await run(mode, i);
+      r.retried = true;
+    }
     results.push(r);
     console.log(JSON.stringify(r));
     if (outFile) fs.writeFileSync(outFile, JSON.stringify(results, null, 2) + "\n");
