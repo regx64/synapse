@@ -185,7 +185,7 @@
       // A task's turn whose task is over: nothing current.
       return { title: "" };
     }
-    if (turn && turn.prompt) return { title: turn.prompt.split("\n")[0].slice(0, 120) };
+    if (turn && turn.prompt) return { title: trText(turn.prompt, 1500).split("\n")[0].slice(0, 120) };
     return { title: "" };
   }
   /** The last line of an agent's message worth showing, as plain text: code blocks and Markdown marks left out. @param {string} [message] */

@@ -23,6 +23,8 @@ export async function handleTranslation(m: Msg, webview: vscode.Webview, transla
   if (m.type === "translateView") {
     const texts = ((m.texts ?? []) as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 200);
     const items = translator.cached(texts);
+    // What is known shows at once; the rest as each is translated.
+    if (Object.keys(items).length) void webview.postMessage({ type: "translated", items });
     const rest = texts.filter((t) => items[t] === undefined);
     const done = new Set<string>();
     await translator.toPerson(rest, (text, translated) => {
@@ -30,8 +32,9 @@ export async function handleTranslation(m: Msg, webview: vscode.Webview, transla
       void webview.postMessage({ type: "translated", items: { [text]: translated } });
     });
     // What was not translated (already in the person's language, or no translator yet) shows as it is.
-    for (const t of rest) if (!done.has(t)) items[t] = t;
-    void webview.postMessage({ type: "translated", items });
+    const unchanged: Record<string, string> = {};
+    for (const t of rest) if (!done.has(t)) unchanged[t] = t;
+    if (Object.keys(unchanged).length) void webview.postMessage({ type: "translated", items: unchanged });
     return true;
   }
   const originals = m.originals as Record<string, string> | undefined;
