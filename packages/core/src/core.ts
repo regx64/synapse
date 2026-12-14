@@ -248,8 +248,9 @@ export class SynapseCore {
     if (!o) return { action: "allow" };
     const holder = this.store.getAgent(o.holder)?.name ?? o.holder;
     const me = this.store.getAgent(agentId)?.name ?? agentId;
-    if (this.claims.decide(agentId, o) === "ask") return { action: "ask", note: `Overlaps ${holder}'s lines ${o.lines[0]}–${o.lines[1]} of ${o.path}` };
-    this.log(`claims: stopped ${me}'s edit to ${o.path} (${holder} is changing lines ${o.lines[0]}–${o.lines[1]})`);
+    const what = o.calls ? `${holder}'s ${o.calls.signatureOwner === o.holder ? "change to" : "calls to"} \`${o.calls.symbol}\`` : `${holder}'s lines ${o.lines[0]}–${o.lines[1]} of ${o.path}`;
+    if (this.claims.decide(agentId, o) === "ask") return { action: "ask", note: o.calls ? `Breaks with ${what}` : `Overlaps ${what}` };
+    this.log(`claims: stopped ${me}'s edit to ${edit.path} (${o.calls ? `it does not fit ${what}` : `${holder} is changing lines ${o.lines[0]}–${o.lines[1]}`})`);
     const cycle = this.claims.deadlock();
     if (cycle) this.log(`warning: ${cycle.map((id) => this.store.getAgent(id)?.name ?? id).join(" and ")} are each waiting for lines the other is changing. Let one of them finish, or reset one.`);
     return { action: "refuse", message: this.claims.explain(o) };
@@ -267,7 +268,12 @@ export class SynapseCore {
   private releaseClaims(): void {
     for (const { agentId, overlap } of this.claims.released()) {
       const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
-      this.toMove.set(agentId, `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`);
+      this.toMove.set(
+        agentId,
+        overlap.calls
+          ? `${holder}'s work, which your edit to \`${overlap.calls.symbol}\` would have broken with, is merged or set aside now. Look at \`${overlap.calls.symbol}\` in ${overlap.path} as it is now, then go on.`
+          : `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`,
+      );
       void this.moveAndTell(agentId);
     }
   }

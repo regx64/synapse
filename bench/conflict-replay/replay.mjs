@@ -26,6 +26,14 @@
 //
 //   node bench/conflict-replay/replay.mjs <repo dir>... [--pairs 600] [--gap 1] [--out results.json]
 //
+// --merges replays merge commits instead (experiment E4): each joins two real
+// branches, replayed as two agents from their merge base (pairs with several
+// merge bases are left out; so are those where a side changes more than
+// --max-files files, default 400). For merges git made cleanly, it also
+// records whether the merge commit differs from git's merge, i.e. someone
+// fixed something by hand while merging, and whether Synapse's
+// signature-change rule fires.
+//
 // Needs `npm run build` (it uses synapse-core's parser and git helpers).
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -35,6 +43,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const { analyzeSnapshot } = await import(path.join(root, "packages/core/dist/src/ownership.js"));
 const { runGit } = await import(path.join(root, "packages/core/dist/src/git.js"));
 const { addsConflict } = await import(path.join(root, "packages/core/dist/src/claims.js"));
+const { detectConflicts } = await import(path.join(root, "packages/core/dist/src/conflicts.js"));
+const { languageFor } = await import(path.join(root, "packages/core/dist/src/symbols.js"));
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -48,6 +58,11 @@ const maxPairs = Number(opt("pairs", "600"));
 /** How close two changes may be before they count as touching: 1 = adjacent lines touch (git's rule), 0 = only overlap. */
 const gap = Number(opt("gap", "1"));
 const outFile = opt("out", undefined);
+/** Replay merge commits (two real branches from their merge base) instead of consecutive commits. */
+const merges = args.includes("--merges");
+if (merges) args.splice(args.indexOf("--merges"), 1);
+/** Pairs where either side changes more files than this are skipped (and counted). */
+const maxFiles = Number(opt("max-files", merges ? "400" : "Infinity"));
 /** Write every pair the line+merge rule gets wrong, with both diffs, to this file. */
 const dumpFile = opt("dump", undefined);
 const dumped = [];
@@ -84,31 +99,61 @@ async function textAt(cwd, rev, file) {
 /** Ranges that overlap or touch (git conflicts on adjacent changes too). */
 const touching = (a, b) => a.some(([s1, e1]) => b.some(([s2, e2]) => s1 <= e2 + gap && s2 <= e1 + gap));
 
-async function replay(repo) {
-  const name = path.basename(repo);
+/** Pairs of changes to replay, each as two agents' work from one base. */
+async function pairsOf(repo) {
+  const pairs = [];
+  if (merges) {
+    // Real parallel work: each merge commit on the first-parent history joins
+    // two branches. Agent 1 makes the first parent's changes since the merge
+    // base, agent 2 the second parent's.
+    const list = (await git(repo, ["rev-list", "--first-parent", "--merges", "--parents", "-n", String(maxPairs), "HEAD"])).stdout.trim().split("\n").map((l) => l.split(" "));
+    for (const [m, x, y, ...more] of list) {
+      if (!y || more.length) continue; // octopus merges
+      const mb = await git(repo, ["merge-base", "--all", x, y]);
+      const bases = mb.stdout.trim().split("\n").filter(Boolean);
+      if (mb.code !== 0 || bases.length !== 1) continue; // no base, or several (criss-cross)
+      const b = bases[0];
+      pairs.push({ id: m, base: b, x, y, hx: [b, x, "old"], hy: [b, y, "old"], dx: [b, x], dy: [b, y], truth: ["merge-tree", "--write-tree", "--no-messages", "--merge-base", b, x, y], merge: m });
+    }
+    return pairs;
+  }
   const list = (await git(repo, ["rev-list", "--first-parent", "--no-merges", "--parents", "HEAD"])).stdout.trim().split("\n").map((l) => l.split(" "));
   // Consecutive commits whose parent chain is linear: C's parent is A, A's parent is P.
   const byId = new Map(list.map(([c, ...ps]) => [c, ps]));
-  const pairs = [];
   for (const [c, ...ps] of list) {
     if (ps.length !== 1) continue;
     const a = ps[0];
     const aps = byId.get(a);
     if (!aps || aps.length !== 1) continue;
-    pairs.push({ p: aps[0], a, c });
+    const p = aps[0];
+    // In A's version of the files: agent 1 holds A->P (A's change, seen from A), agent 2 edits A into C.
+    pairs.push({ id: `${a} ${c}`, base: a, x: p, y: c, hx: [p, a, "new"], hy: [a, c, "old"], dx: [p, a], dy: [a, c], truth: ["merge-tree", "--write-tree", "--no-messages", "--merge-base", a, p, c] });
     if (pairs.length >= maxPairs) break;
   }
-  const counts = { pairs: 0, sharedFile: 0, collide: 0 };
+  return pairs;
+}
+
+async function replay(repo) {
+  const name = path.basename(repo);
+  const pairs = await pairsOf(repo);
+  const counts = { pairs: 0, sharedFile: 0, collide: 0, skippedLarge: 0 };
   const score = Object.fromEntries(RULES.map((r) => [r, { refused: 0, needless: 0, missed: 0 }]));
   const examples = { missed: {}, needless: {} };
-  for (const { p, a, c } of pairs) {
-    const [da, dc] = await Promise.all([analyzeSnapshot(repo, p, a), analyzeSnapshot(repo, a, c)]);
+  // Merges only: clean as text, and still fixed by hand in the merge commit (the result differs from git's merge).
+  const semantic = { clean: 0, fixedInMerge: 0, fixedInMergeCode: 0, signature: 0, signatureAndFixed: 0, fixed: [], signatureOnly: [] };
+  for (const pair of pairs) {
+    const [nx, ny] = await Promise.all([pair.dx, pair.dy].map(async ([f, t]) => (await git(repo, ["diff", "--name-only", "--no-renames", f, t])).stdout.split("\n").filter(Boolean).length));
+    if (nx > maxFiles || ny > maxFiles) {
+      counts.skippedLarge++;
+      continue;
+    }
+    const [da, dc] = await Promise.all([analyzeSnapshot(repo, ...pair.dx), analyzeSnapshot(repo, ...pair.dy)]);
+    const truthRun = await git(repo, pair.truth);
+    if (truthRun.code > 1) continue; // git could not judge
     counts.pairs++;
+    const collide = truthRun.code === 1;
     const aFiles = new Map(da.files.map((f) => [f.path, f]));
     const shared = dc.files.filter((f) => aFiles.has(f.path));
-    const truthRun = await git(repo, ["merge-tree", "--write-tree", "--no-messages", "--merge-base", a, p, c]);
-    const collide = truthRun.code === 1;
-    if (truthRun.code > 1) continue; // git could not judge
     if (collide) counts.collide++;
     if (shared.length) counts.sharedFile++;
     const decide = {};
@@ -124,14 +169,13 @@ async function replay(repo) {
         const names = new Set(fa.symbols.map((s) => s.name));
         if (f.symbols.some((s) => names.has(s.name))) symbol = true;
       }
-      const [ra, rc] = await Promise.all([hunks(repo, p, a, f.path, "new"), hunks(repo, a, c, f.path, "old")]);
+      const [ra, rc] = await Promise.all([hunks(repo, pair.hx[0], pair.hx[1], f.path, pair.hx[2]), hunks(repo, pair.hy[0], pair.hy[1], f.path, pair.hy[2])]);
       const touches = touching(ra, rc);
       if (touches) line = true;
       // Binary files have no hunks: only the merge can tell.
       if (!merge && (touches || (!ra.length && !rc.length))) {
-        const [tp, ta, tc] = await Promise.all([textAt(repo, p, f.path), textAt(repo, a, f.path), textAt(repo, c, f.path)]);
-        // Truth merges P and C from base A: agent 1 holds A→P, agent 2 edits A into C.
-        if (await addsConflict(ta, tp, ta, tc)) merge = true;
+        const [tb, tx, ty] = await Promise.all([textAt(repo, pair.base, f.path), textAt(repo, pair.x, f.path), textAt(repo, pair.y, f.path)]);
+        if (await addsConflict(tb, tx, tb, ty)) merge = true;
       }
     }
     decide.symbol = symbol;
@@ -139,24 +183,43 @@ async function replay(repo) {
     decide.line = line;
     decide["line+symbol"] = line || symbol;
     decide["line+merge"] = merge;
+    if (merges && !collide) {
+      // Synapse's signature-change rule, both ways.
+      const sig = detectConflicts({
+        agents: [{ id: "x", name: "x" }, { id: "y", name: "y" }],
+        ownership: [{ agentId: "x", files: da.files }, { agentId: "y", files: dc.files }],
+        details: (id) => (id === "x" ? da.details : dc.details),
+        textConflicts: new Map(),
+      }).filter((c) => c.kind === "signature-change");
+      const tree = truthRun.stdout.split("\n")[0].trim();
+      const fixedFiles = (await git(repo, ["diff", "--name-only", "--no-renames", tree, pair.merge])).stdout.split("\n").filter(Boolean);
+      const fixedCode = fixedFiles.filter((p) => languageFor(p));
+      semantic.clean++;
+      if (fixedFiles.length) semantic.fixedInMerge++;
+      if (fixedCode.length) semantic.fixedInMergeCode++;
+      if (sig.length) semantic.signature++;
+      if (sig.length && fixedCode.length) semantic.signatureAndFixed++;
+      if (fixedCode.length) semantic.fixed.push({ merge: pair.merge.slice(0, 12), files: fixedCode.slice(0, 5), signature: sig.map((c) => c.message).slice(0, 2) });
+      else if (sig.length) semantic.signatureOnly.push({ merge: pair.merge.slice(0, 12), signature: sig.map((c) => c.message).slice(0, 2) });
+    }
     if (dumpFile && decide["line+merge"] !== collide) {
       const diffOf = async (x, y) => (await git(repo, ["diff", "-U1", "--no-color", "--no-renames", x, y, "--", ...shared.map((f) => f.path)])).stdout;
-      dumped.push({ repo: name, a, c, kind: decide["line+merge"] ? "needless" : "missed", files: shared.map((f) => f.path), diffA: await diffOf(p, a), diffC: await diffOf(a, c) });
+      dumped.push({ repo: name, pair: pair.id, kind: decide["line+merge"] ? "needless" : "missed", files: shared.map((f) => f.path), diffA: await diffOf(...pair.dx), diffC: await diffOf(...pair.dy) });
     }
     for (const r of RULES) {
       const s = score[r];
       if (decide[r]) s.refused++;
       if (decide[r] && !collide) {
         s.needless++;
-        (examples.needless[r] ??= []).length < 3 && examples.needless[r].push(`${a.slice(0, 10)} ${c.slice(0, 10)}`);
+        (examples.needless[r] ??= []).length < 3 && examples.needless[r].push(pair.id.split(" ").map((x) => x.slice(0, 10)).join(" "));
       }
       if (!decide[r] && collide) {
         s.missed++;
-        (examples.missed[r] ??= []).length < 3 && examples.missed[r].push(`${a.slice(0, 10)} ${c.slice(0, 10)}`);
+        (examples.missed[r] ??= []).length < 3 && examples.missed[r].push(pair.id.split(" ").map((x) => x.slice(0, 10)).join(" "));
       }
     }
   }
-  return { name, ...counts, score, examples };
+  return { name, ...counts, score, examples, ...(merges ? { semantic } : {}) };
 }
 
 const results = [];
@@ -165,12 +228,16 @@ for (const repo of repos) {
   const r = await replay(path.resolve(repo));
   r.seconds = Math.round((Date.now() - t0) / 1000);
   results.push(r);
-  console.log(`${r.name}: ${r.pairs} pairs, ${r.sharedFile} share a file, ${r.collide} collide (${r.seconds}s)`);
+  console.log(`${r.name}: ${r.pairs} pairs, ${r.sharedFile} share a file, ${r.collide} collide${r.skippedLarge ? `, ${r.skippedLarge} skipped (over ${maxFiles} files)` : ""} (${r.seconds}s)`);
   for (const rule of RULES) console.log(`  ${rule.padEnd(12)} refused ${String(r.score[rule].refused).padStart(5)}  needless ${String(r.score[rule].needless).padStart(5)}  missed ${String(r.score[rule].missed).padStart(4)}`);
+  if (r.semantic) {
+    const m = r.semantic;
+    console.log(`  clean merges ${m.clean}: changed by hand in the merge ${m.fixedInMerge} (code ${m.fixedInMergeCode}); signature rule fires ${m.signature}, of them changed by hand ${m.signatureAndFixed}`);
+  }
 }
-const total = { pairs: 0, sharedFile: 0, collide: 0, score: Object.fromEntries(RULES.map((r) => [r, { refused: 0, needless: 0, missed: 0 }])) };
+const total = { pairs: 0, sharedFile: 0, collide: 0, skippedLarge: 0, score: Object.fromEntries(RULES.map((r) => [r, { refused: 0, needless: 0, missed: 0 }])) };
 for (const r of results) {
-  for (const k of ["pairs", "sharedFile", "collide"]) total[k] += r[k];
+  for (const k of ["pairs", "sharedFile", "collide", "skippedLarge"]) total[k] += r[k];
   for (const rule of RULES) for (const k of ["refused", "needless", "missed"]) total.score[rule][k] += r.score[rule][k];
 }
 console.log(`all: ${total.pairs} pairs, ${total.sharedFile} share a file, ${total.collide} collide`);

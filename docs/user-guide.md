@@ -118,6 +118,16 @@ folder, which an edit never does), where lines alone stopped 26 needlessly,
 a file lock 772, and functions alone missed 386
 ([experiment E1](experiments.md)).
 
+Code can merge cleanly and still break, so calls are checked too. When one
+agent has changed a function's signature (or removed it), an edit by another
+agent that adds a call which no longer fits is stopped, and the agent is told
+the new signature; a call that fits the new signature goes through. The other
+way round, an edit that changes the signature of a function another agent's
+new code calls is stopped, and the agent is told where those calls are and to
+keep the old calls working (a new parameter with a default) or leave the
+signature for now. These are the same cases as the signature-change conflict
+above, caught before the code is written.
+
 `"claims"` in `synapse.config.json`: `"refuse"` (default), `"ask"` (you
 always decide), or `"off"` (edits go through; conflicts are still
 reported). Edits are checked when the agent asks permission for them or

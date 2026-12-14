@@ -1,11 +1,13 @@
 import * as fsp from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { AgentState } from "@synapse/protocol";
+import type { AgentOwnership, AgentState, Conflict, FileChange } from "@synapse/protocol";
+import { detectConflicts } from "./conflicts.js";
 import { runGit, showFile } from "./git.js";
 import { diffLines, oldRanges, toOld, touching, type Hunk } from "./linediff.js";
-import type { OwnershipService } from "./ownership.js";
+import { diffSymbols, type FileDetail, type OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
+import { languageFor, parseSource } from "./symbols.js";
 
 /**
  * Edits that would collide are stopped before they happen. An agent's edit
@@ -17,6 +19,12 @@ import type { StateStore } from "./store.js";
  * conflict (experiment E1 in docs/experiments.md). An agent holds the lines
  * it changed until its work is merged, reset or discarded; nothing else
  * needs releasing.
+ *
+ * Code that merges cleanly can still break: an edit is also refused when it
+ * adds a call that does not fit a signature another agent changed (or a call
+ * to a function another agent removed), or changes the signature of a
+ * function another agent's new code calls. The same rule as the
+ * signature-change conflict (conflicts.ts), checked before the edit is made.
  */
 
 export type ClaimMode = "refuse" | "ask" | "off";
@@ -28,6 +36,17 @@ export interface Overlap {
   lines: [number, number];
   /** The holder's task, when it has one. */
   taskId?: string;
+  /** Not lines but a function: a signature one agent changed and the other's code calls. */
+  calls?: {
+    symbol: string;
+    /** Whose change to the signature: the editing agent's or the holder's. */
+    signatureOwner: string;
+    oldSignature?: string;
+    newSignature?: string;
+    removed: boolean;
+    /** Where the calls that do not fit are, "path:line". */
+    sites: string[];
+  };
 }
 
 /** An edit, as far as it can be worked out from what the agent sends. */
@@ -61,6 +80,11 @@ export class ClaimService {
     const me = this.store.getAgent(agentId);
     if (!me) return undefined;
     const rel = toPosix(edit.path);
+    return (await this.checkLines(me, rel, edit)) ?? (await this.checkCalls(me, rel, edit));
+  }
+
+  private async checkLines(me: AgentState, rel: string, edit: ProposedEdit): Promise<Overlap | undefined> {
+    const agentId = me.id;
     const others = this.store.listAgents().filter((a) => a.id !== agentId && this.ownership.detailsFor(a.id).has(rel));
     if (!others.length) return undefined;
     const base = await this.baseText(me, rel);
@@ -87,13 +111,72 @@ export class ClaimService {
   }
 
   /**
+   * Whether the edit adds a signature-change conflict: the conflicts found
+   * with the edit made, against those found without it.
+   */
+  private async checkCalls(me: AgentState, rel: string, edit: ProposedEdit): Promise<Overlap | undefined> {
+    if (!languageFor(rel)) return undefined;
+    const others = this.store.listAgents().filter((a) => a.id !== me.id && (this.store.getOwnership(a.id)?.files.length ?? 0) > 0);
+    if (!others.length) return undefined;
+    const base = await this.baseText(me, rel);
+    if (base === undefined) return undefined;
+    const [oldParsed, newParsed] = await Promise.all([base === null ? null : parseSource(rel, base).catch(() => null), parseSource(rel, edit.after).catch(() => null)]);
+    if (!newParsed || (base !== null && !oldParsed)) return undefined;
+    const symbols = diffSymbols(oldParsed, newParsed);
+    const status: FileChange["status"] = base === null ? "added" : "modified";
+    const mine = this.ownership.detailsFor(me.id);
+    const myOwn: AgentOwnership = this.store.getOwnership(me.id) ?? { agentId: me.id, files: [], snapshot: "", updatedAt: "" };
+    const withEdit: AgentOwnership = { ...myOwn, files: [...myOwn.files.filter((f) => f.path !== rel), { path: rel, status, parsed: true, symbols, linesAdded: 0, linesRemoved: 0 }] };
+    const detailsWithEdit = new Map(mine);
+    const detail: FileDetail = {
+      path: rel,
+      status,
+      oldText: base,
+      newText: edit.after,
+      oldParsed,
+      newParsed,
+      changedSymbols: new Set(symbols.filter((x) => x.change !== "removed").map((x) => x.name)),
+    };
+    detailsWithEdit.set(rel, detail);
+    const othersOwn = others.map((a) => this.store.getOwnership(a.id)!);
+    const found = (own: AgentOwnership, details: Map<string, FileDetail>): Conflict[] =>
+      detectConflicts({
+        agents: [me, ...others],
+        ownership: [own, ...othersOwn],
+        details: (id) => (id === me.id ? details : this.ownership.detailsFor(id)),
+        textConflicts: new Map(),
+      }).filter((c) => c.kind === "signature-change" && c.agents.includes(me.id));
+    const before = new Set(found(myOwn, mine).map((c) => c.id));
+    const added = found(withEdit, detailsWithEdit).find((c) => !before.has(c.id));
+    if (!added) return undefined;
+    const holder = added.agents.find((id) => id !== me.id)!;
+    const sites = (added.callSites ?? []).map((c) => `${c.path}:${c.line + 1}`);
+    const firstSite = added.callSites?.find((c) => c.path === rel) ?? added.callSites?.[0];
+    const line = firstSite ? firstSite.line + 1 : 1;
+    return {
+      holder,
+      path: added.path ?? rel,
+      lines: [line, line],
+      taskId: this.store.getAgent(holder)?.currentTaskId,
+      calls: {
+        symbol: added.symbol ?? "?",
+        signatureOwner: added.signature?.owner ?? holder,
+        oldSignature: added.signature?.old,
+        newSignature: added.signature?.new,
+        removed: /removed `/.test(added.message),
+        sites,
+      },
+    };
+  }
+
+  /**
    * What to do about an overlap: refuse the first time (the agent is told
    * why and can work elsewhere); when the agent comes back to the same
    * lines, the person decides. With mode "ask", the person always decides.
    */
   decide(agentId: string, o: Overlap): "refuse" | "ask" {
     if (this.mode() === "ask") return "ask";
-    const key = `${o.holder}|${o.path}|${o.lines[0]}-${o.lines[1]}`;
+    const key = o.calls ? `${o.holder}|${o.path}|fn:${o.calls.symbol}` : `${o.holder}|${o.path}|${o.lines[0]}-${o.lines[1]}`;
     const seen = this.told.get(agentId) ?? new Set<string>();
     if (seen.has(key)) return "ask";
     seen.add(key);
@@ -108,6 +191,7 @@ export class ClaimService {
     const name = holder?.name ?? o.holder;
     const task = o.taskId ? this.store.getTask(o.taskId) : undefined;
     const free = this.freeFiles(o.holder);
+    if (o.calls) return this.explainCalls(o, name, task ? ` (task ${task.id} "${task.title}")` : "");
     return [
       `Synapse stopped your edit to ${o.path}: ${name} is changing lines ${o.lines[0]}–${o.lines[1]} of that file${task ? ` (task ${task.id} "${task.title}")` : ""}, and the two changes would not merge.`,
       "Leave those lines alone for now: work on other parts of your task first. Synapse tells you when the lines are free.",
@@ -118,10 +202,41 @@ export class ClaimService {
       .join("\n");
   }
 
+  private explainCalls(o: Overlap, name: string, task: string): string {
+    const c = o.calls!;
+    const sig = (s?: string) => (s ? `\`${s}\`` : "?");
+    const theirs = c.signatureOwner === o.holder;
+    const what = c.removed ? `removes \`${c.symbol}\`` : `changes the signature of \`${c.symbol}\` from ${sig(c.oldSignature)} to ${sig(c.newSignature)}`;
+    const where = c.sites.slice(0, 3).join(", ") + (c.sites.length > 3 ? ", …" : "");
+    if (theirs) {
+      return [
+        `Synapse stopped your edit: ${name}${task} ${what} in ${o.path}, and your edit calls it in a way that will not work once both changes are merged (${where}).`,
+        c.removed
+          ? "Do not call it for now; work on other parts of your task first. Synapse tells you when that work is merged."
+          : `Call it as the new signature ${sig(c.newSignature)} expects, or leave that call until ${name}'s work is merged; Synapse tells you when it is.`,
+        "If your task cannot be done without it, say so and stop; the person decides.",
+      ].join("\n");
+    }
+    return [
+      `Synapse stopped your edit to ${o.path}: it ${what}, and ${name}${task} has new code that calls it (${where}). The two changes would merge as text and still break.`,
+      "Keep the old way of calling it working (for example, a new parameter with a default), or leave the signature alone for now. Synapse tells you when that work is merged.",
+      "If your task cannot be done without it, say so and stop; the person decides.",
+    ].join("\n");
+  }
+
   /** Waits for lines that are free again, to tell the waiting agents (called after ownership changes). */
   released(): { agentId: string; overlap: Overlap }[] {
     const out: { agentId: string; overlap: Overlap }[] = [];
     for (const [agentId, o] of this.waits) {
+      if (o.calls) {
+        // Free when the holder's work is merged, reset or discarded.
+        if (!(this.store.getOwnership(o.holder)?.files.length ?? 0)) {
+          this.waits.delete(agentId);
+          this.told.get(agentId)?.forEach((k) => k.startsWith(`${o.holder}|`) && this.told.get(agentId)!.delete(k));
+          out.push({ agentId, overlap: o });
+        }
+        continue;
+      }
       const d = this.ownership.detailsFor(o.holder).get(o.path);
       const holder = this.store.getAgent(o.holder);
       const theirs = d && holder ? diffLines(d.oldText ?? "", d.newText ?? "") : [];
