@@ -243,6 +243,11 @@ export function refersTo(
     }
   }
 
+  // A method is only reached through an object or class (`x.m()`, `this.m()`, `Cls.m()`); a bare
+  // `m()` in another file is a function of that name, never the method. Except Java's static
+  // imports (`import static pkg.Cls.m;` or `.*`), which bring a static method in by its bare name.
+  if (isMethod && !call.member && !(fam === "java" && (binding ? resolves(binding) : wildcard()))) return false;
+
   // A method, or a call through an object: the calling file must be able to see the definition.
   if (call.member || isMethod) {
     if ((fam === "go" || fam === "java") && sameDir) return true;
