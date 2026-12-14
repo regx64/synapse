@@ -60,6 +60,7 @@ const ALLOWED_COMMANDS = new Set([
   "synapse.showFiles",
   "synapse.showAgents",
   "synapse.editPolicy",
+  "synapse.agentAppearance",
   "synapse.enableTeam",
   "synapse.reviewAgent",
   "workbench.action.openSettings",

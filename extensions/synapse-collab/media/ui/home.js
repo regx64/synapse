@@ -207,7 +207,7 @@
       h("div", { class: "grow col tight" }, [
         h("div", { class: "strong" }, [alertTitle(a, state)]),
         ap && ap.detail ? h("code", { class: "code-block clamp" }, [approvalText(ap)]) : a.detail ? h("div", { class: "small fg2 clamp" }, [alertDetail(a, state)]) : null,
-        agent ? h("div", { class: "row tiny muted" }, [dot(agent.color, "sm"), agent.name, a.at ? ` · ${ago(a.at)}` : ""]) : null,
+        agent ? h("div", { class: "row tiny muted" }, [dot(agent, "sm"), agent.name, a.at ? ` · ${ago(a.at)}` : ""]) : null,
       ]),
       h("div", { class: "row wrap actions" }, alertActions(a, state, ap)),
     ]);
@@ -229,7 +229,7 @@
           return h("div", { class: "col tight trow" }, [
             h("div", { class: "row" }, [
               h("span", { class: `pill ${cls}` }, [t(`queue.${e.status}`)]),
-              dot(colorOf(state, e.agentId), "sm"),
+              dot(agentOf(state, e.agentId) || colorOf(state, e.agentId), "sm"),
               h("span", { class: "strong" }, [nameOf(state, e.agentId)]),
               h("span", { class: "ell grow fg2" }, [task ? trText(task.title) : ""]),
               e.status === "failed" ? button(t("queue.retry"), () => post("queueRetry", { id: e.id }), "sm") : null,
@@ -320,7 +320,7 @@
       "button",
       { class: "card agent-card", "aria-current": String(a.id === msg.selected), onclick: () => post("select", { id: a.id, show: "detail" }), oncontextmenu: (e) => (e.preventDefault(), cmd("synapse.agentMenu", a.id)) },
       [
-        h("span", { class: "row" }, [dot(a.color), h("span", { class: "strong" }, [a.name]), h("span", { class: "tiny muted ell" }, [a.agentInfo?.name || a.preset || ""]), h("span", { class: "spacer" }), statusEl(st)]),
+        h("span", { class: "row" }, [dot(a), h("span", { class: "strong" }, [a.name]), h("span", { class: "tiny muted ell" }, [a.agentInfo?.name || a.preset || ""]), h("span", { class: "spacer" }), statusEl(st)]),
         h("span", { class: "ell" }, [title || h("span", { class: "muted" }, [t("agents.noTask")])]),
         plan.total ? h("span", { class: "row" }, [h("span", { class: "tiny muted" }, [t("plan")]), progress(plan.done, plan.total, a.color)]) : null,
         last ? h("span", { class: "small fg2 ell" }, [last.slice(0, 160)]) : null,
@@ -347,7 +347,7 @@
           h("div", { class: "row trow" }, [
             taskPill(x),
             h("span", { class: "ell grow" }, [trText(x.title)]),
-            h("span", { class: "row tiny fg2" }, [x.agentId ? [dot(colorOf(state, x.agentId), "sm"), nameOf(state, x.agentId)] : t("tasks.unassigned")]),
+            h("span", { class: "row tiny fg2" }, [x.agentId ? [dot(agentOf(state, x.agentId) || colorOf(state, x.agentId), "sm"), nameOf(state, x.agentId)] : t("tasks.unassigned")]),
           ]),
         ),
       ),
@@ -380,7 +380,7 @@
       for (const a of p.agents) {
         card.append(
           h("div", { class: "row small indent2" }, [
-            dot(a.color, "sm"),
+            dot(a, "sm"),
             h("span", { class: "ell grow fg2" }, [`${a.name.replace(/ \([^)]*\)$/, "")}${a.task ? ` · ${a.task}` : ""}`]),
             a.claimedBy ? h("span", { class: "tiny muted" }, [t("team.continuedBy", a.claimedBy)]) : null,
             team.role === "editor" && a.files.length && !a.claimedBy ? h("button", { class: "link", onclick: () => cmd("synapse.teamAdopt", a.id) }, [t("team.continue")]) : null,
@@ -446,7 +446,7 @@
   }
 
   function goalCard(g, state) {
-    const head = h("div", { class: "row" }, [dot(colorOf(state, g.agentId), "sm"), h("span", { class: "strong grow ell" }, [g.goal]), h("button", { class: "link", onclick: () => post("discardGoal", { id: g.id }) }, [t("goal.discard")])]);
+    const head = h("div", { class: "row" }, [dot(agentOf(state, g.agentId) || colorOf(state, g.agentId), "sm"), h("span", { class: "strong grow ell" }, [g.goal]), h("button", { class: "link", onclick: () => post("discardGoal", { id: g.id }) }, [t("goal.discard")])]);
     if (g.status === "splitting") return h("div", { class: "card card-pad col" }, [head, h("div", { class: "row small muted" }, [h("span", { class: "dot sm pulse", style: { background: "var(--sy-working)" } }), t("goal.splitting", nameOf(state, g.agentId))])]);
     if (g.status === "failed") return h("div", { class: "card card-pad col" }, [head, h("div", { class: "small error-text" }, [t("goal.failed", g.error || "")])]);
     const rows = g.tasks.map((x) => {
@@ -541,7 +541,7 @@
         h("div", { class: "card card-pad col tight" }, [
           h("div", { class: "row" }, [taskPill(x), h("span", { class: "strong ell grow" }, [`${x.id} · ${trText(x.title)}`]), x.autoStart ? h("span", { class: "tag", title: t("task.autoHint") }, [t("task.auto")]) : null]),
           h("div", { class: "row tiny fg2 wrap" }, [
-            x.agentId ? [dot(colorOf(state, x.agentId), "sm"), nameOf(state, x.agentId)] : t("tasks.unassigned"),
+            x.agentId ? [dot(agentOf(state, x.agentId) || colorOf(state, x.agentId), "sm"), nameOf(state, x.agentId)] : t("tasks.unassigned"),
             x.dependsOn.length ? ` · ${t("task.after", x.dependsOn.join(", "))}` : "",
             x.scope.length ? ` · ${t("task.scopeIs", x.scope.join(", "))}` : "",
           ]),
@@ -646,7 +646,7 @@
     for (const m of list.slice(0, 100)) {
       page.append(
         h("div", { class: "card card-pad col tight" }, [
-          h("div", { class: "row" }, [h("span", { class: "pill" }, [t(`msg.kind.${m.kind}`)]), dot(colorOf(state, m.from), "sm"), h("span", { class: "strong" }, [`${nameOf(state, m.from)} → ${nameOf(state, m.to)}`]), h("span", { class: "spacer" }), h("span", { class: `tiny ${m.status === "held" ? "st-needs" : "muted"}` }, [t(`msg.${m.status}`)])]),
+          h("div", { class: "row" }, [h("span", { class: "pill" }, [t(`msg.kind.${m.kind}`)]), dot(agentOf(state, m.from) || colorOf(state, m.from), "sm"), h("span", { class: "strong" }, [`${nameOf(state, m.from)} → ${nameOf(state, m.to)}`]), h("span", { class: "spacer" }), h("span", { class: `tiny ${m.status === "held" ? "st-needs" : "muted"}` }, [t(`msg.${m.status}`)])]),
           h("div", {}, [trText(m.subject)]),
           m.body ? h("div", { class: "small pre fg2" }, [trText(m.body)]) : null,
           m.files.length ? h("div", { class: "tiny muted mono" }, [m.files.join(", ")]) : null,
@@ -680,7 +680,7 @@
           .slice(0, 150)
           .map((e) =>
             h("div", { class: "row trow small" }, [
-              dot(colorOf(state, e.agentId), "sm"),
+              dot(agentOf(state, e.agentId) || colorOf(state, e.agentId), "sm"),
               h("span", { class: "mono tiny muted" }, [e.at.slice(11, 19)]),
               h("span", { class: `pill ${e.outcome === "denied" ? "error" : e.outcome === "ran-unasked" ? "needs" : ""}` }, [t(`audit.${e.outcome}`)]),
               h("span", { class: "tiny muted" }, [t("audit.by", e.by)]),

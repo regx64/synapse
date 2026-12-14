@@ -27,7 +27,7 @@
     for (const f of diff.files) for (const hk of f.hunks) for (const l of hk.lines) l.t === "+" ? add++ : l.t === "-" ? del++ : 0;
     const page = h("div", { class: "page col" }, [
       h("div", { class: "row wrap" }, [
-        dot(agent.color, "lg"),
+        dot(agent, "lg"),
         h("h1", {}, [t("live.title", agent.name)]),
         agent.working ? h("span", { class: "tiny muted row" }, [h("span", { class: "dot sm pulse", style: { background: "var(--sy-working)" } }), t("live.updated", ago(diff.updatedAt))]) : h("span", { class: "tiny muted" }, [t("live.updated", ago(diff.updatedAt))]),
         h("span", { class: "spacer" }),

@@ -71,6 +71,16 @@ checkout is never written by agents. `synapse agent reset <id>` throws an
 agent's changes away; `synapse agent remove <id>` deletes its worktree and
 branch.
 
+
+### Colors and icons
+
+Agents are told apart in greys by default. To give one a color or an
+icon, open its menu (⋯ in the agent panel) and choose **Color and
+icon…**: pick a color (or type any `#rrggbb`) and a mark (dot, circle,
+square, triangle, diamond, hexagon, star, bolt, heart, leaf, moon, flag).
+The mark shows wherever the agent's dot did. **Default** puts the grey
+back. Over the API: `agents.setAppearance`.
+
 ## Ownership and conflicts
 
 Synapse parses changed files with tree-sitter (TypeScript, JavaScript,

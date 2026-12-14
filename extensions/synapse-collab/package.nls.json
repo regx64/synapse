@@ -21,6 +21,7 @@
   "cmd.resetAgent": "Reset Agent Worktree to Base",
   "cmd.agentMenu": "Agent Actions…",
   "cmd.editPolicy": "Edit Agent Permission Policy",
+  "cmd.agentAppearance": "Change Agent Color and Icon",
   "cmd.newTask": "New Task…",
   "cmd.initConfig": "Create synapse.config.json",
   "cmd.pinDecision": "Pin a Decision Here…",

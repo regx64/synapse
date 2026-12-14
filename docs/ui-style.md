@@ -1,6 +1,6 @@
 # Synapse UI style
 
-The redesign decided in November 2026. Mockups:
+The redesign decided in November 2026; colours made black and white in December 2026. Mockups:
 the "Synapse UI 시안" canvas (Main, Narrow and Style boards).
 
 ## Layout
@@ -21,8 +21,10 @@ column hides itself (`synapse.autoHideAgentColumn`).
 
 ## Colors
 
-Dark, neutral accent; color is only for agents and status. Every Synapse
-webview reads theme variables, so other themes work too. Synapse Dark
+Dark and black and white: greys carry the hierarchy, and colour is kept
+for conflicts and errors (red) and for code itself (syntax highlighting,
+diff and git decorations). Every Synapse webview reads theme variables,
+so other themes work too. Synapse Dark
 (`extensions/synapse-collab/themes`) sets:
 
 | Token | Value |
@@ -36,12 +38,18 @@ webview reads theme variables, so other themes work too. Synapse Dark
 | text | `#EDEDEF`, `#D4D4D8`, `#A1A1AA`, `#8B8B94`, `#80808A` (lowest, 4.8:1) |
 | primary button | `#FAFAFA` on `#0B0B0C` |
 
-Status: working `#E4E4E7` (pulsing dot), needs you `#F2B84B`, ready for
-review `#6EE7A0`, conflict/error `#F87171`, idle `#A1A1AA`. Status always
-has a word next to its color.
+Status, brightest for what needs the person: needs you `#FFFFFF` (count
+badge white on black), ready for review `#D4D4D8`, working `#A1A1AA`
+(pulsing dot), idle `#80808A`, conflict/error `#F87171`. Status always has
+a word next to it, so it never depends on the shade alone.
 
-Agents: coral `#FF7A66`, mint `#3DDBB4`, blue `#5B9DFF` (the icon's), then
-violet `#B08CFF`, pink `#F59EBB` and four more (`AGENT_COLORS` in core).
+Agents: greys of different brightness by default, neighbours differing
+most: `#F4F4F5`, `#A1A1AA`, `#D4D4D8`, `#8B8B94`, then four more
+(`AGENT_COLORS` in core). The person can give any agent a colour and a
+mark (dot, circle, square, triangle, diamond, hexagon, star, bolt, heart,
+leaf, moon, flag; `AGENT_ICONS` in the protocol), drawn wherever the
+agent's dot is. Agents are also told apart by name everywhere. Agents
+saved before this (state version 1) get their grey once, on load.
 
 ## Type
 

@@ -144,7 +144,44 @@
       options.map((o) => h("button", { "aria-pressed": String(o.id === current), onclick: () => onpick(o.id) }, [o.label])),
     );
   }
-  const dot = (color, cls = "") => h("span", { class: `dot ${cls}`.trim(), style: { background: color }, "aria-hidden": "true" });
+  // Marks a person can give an agent (AGENT_ICONS in the protocol), filled in the agent's color.
+  /** @type {Record<string, string>} */
+  const MARKS = {
+    circle: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z",
+    square: "M5 5h14v14H5Z",
+    triangle: "M12 3.5 21.5 20h-19Z",
+    diamond: "M12 2.5 21.5 12 12 21.5 2.5 12Z",
+    hexagon: "M12 2.5 20.5 7.25v9.5L12 21.5l-8.5-4.75v-9.5Z",
+    star: "m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9Z",
+    bolt: "M13.5 2 4 14h7l-1.5 8L19 10h-7Z",
+    heart: "M12 20.5S3 15.6 3 9.5A4.75 4.75 0 0 1 12 7a4.75 4.75 0 0 1 9 2.5c0 6.1-9 11-9 11Z",
+    leaf: "M20.5 3.5C10 3.5 3.5 9 3.5 20.5c11.5 0 17-6.5 17-17Z",
+    moon: "M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z",
+    flag: "M5 21.5V3h13l-2.5 4.5L18 12H7v9.5Z",
+  };
+  /**
+   * An agent's mark: its icon if the person gave it one, else a dot, in its
+   * color. Takes the agent (or just a color).
+   */
+  const dot = (agent, cls = "") => {
+    const color = typeof agent === "string" ? agent : agent?.color || "var(--sy-idle)";
+    const d = typeof agent === "object" && agent ? MARKS[agent.icon] : undefined;
+    if (!d) return h("span", { class: `dot ${cls}`.trim(), style: { background: color }, "aria-hidden": "true" });
+    const ns = "http://www.w3.org/2000/svg";
+    const size = /\blg\b/.test(cls) ? 13 : /\bsm\b/.test(cls) ? 10 : 11;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", `mark ${cls}`.trim());
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.color = color;
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "currentColor");
+    svg.appendChild(path);
+    return svg;
+  };
 
   /**
    * How an agent reads to the person: working, needs you (waiting for an

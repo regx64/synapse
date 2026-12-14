@@ -119,6 +119,7 @@ button.card[aria-current="true"] { border-color: var(--sy-fg2); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
 .dot.sm { width: 6px; height: 6px; }
 .dot.lg { width: 10px; height: 10px; }
+.mark { flex: none; display: inline-block; vertical-align: -1px; }
 .status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; }
 .st-working { color: var(--sy-working); }
 .st-needs, .st-plan { color: var(--sy-needs); }
@@ -135,7 +136,7 @@ button.card[aria-current="true"] { border-color: var(--sy-fg2); }
 .tag { font-size: 11px; padding: 0 6px; line-height: 17px; border: 1px solid var(--sy-input-line); border-radius: 4px; color: var(--sy-fg2); white-space: nowrap; }
 .filest { font-family: var(--sy-mono); font-size: 10.5px; padding: 0 5px; line-height: 16px; border-radius: 3px; background: var(--sy-raised); color: var(--sy-fg2); }
 .add { color: var(--sy-review); }
-.del { color: var(--sy-error); }
+.del { color: var(--sy-muted); }
 
 /* Progress */
 .bar { flex: 1; height: 3px; border-radius: 2px; background: var(--sy-line); overflow: hidden; min-width: 24px; }
