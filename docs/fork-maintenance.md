@@ -133,7 +133,27 @@ services (Microsoft account sign-in, the three MIT Microsoft debugger
 extensions bundled from GitHub releases), help links to Microsoft's
 documentation (they work; point them at Synapse documentation once it
 exists), and the Copilot URLs in `product.json`, unreachable with AI features
-off. Translations from language packs are not rewritten.
+off. Translations from the built-in language packs get the same rewrite.
+
+## Translations of the editor
+
+The Korean UI is the Korean language pack (Microsoft's MIT translations, from
+Open VSX, pinned in `build/language-packs.json`) plus Synapse's own
+translations of the strings the pack lacks (`build/translations/ko.json`),
+merged into the pack at build time; the pack's translation wins where both
+have one. Synapse's own UI (the extension) is translated in the extension.
+
+After an upstream sync or a pack update:
+
+1. Pin the newest pack on Open VSX (a pack newer than the editor works; its
+   engine requirement is set to the editor's version at build time).
+2. Build, then list what is still English:
+   `node build/translations.mjs --missing <built app> --out missing.json`.
+   It also lists Synapse translations whose English has changed.
+3. Translate those into `build/translations/ko.json` (keep `{0}`, `[[…]]`,
+   `&&`, backticks and line breaks; `build/test/translations.test.mjs`
+   checks). Strings for features Synapse hides can wait, but translating
+   them keeps settings search Korean.
 
 ## Extensions: Open VSX, not the Visual Studio Marketplace
 

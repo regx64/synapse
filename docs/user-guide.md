@@ -32,8 +32,8 @@ it shows as a drawer over the editor area until the window is wide again or
 you close it (`synapse.autoHideAgentColumn` turns both off). The theme is **Synapse Dark**; the
 workbench uses Pretendard and editors JetBrains Mono (both ship with
 Synapse; `synapse.workbenchFont` turns the workbench font off). Synapse
-follows the editor's language: English or Korean (the Korean language pack
-is built in). When the window is in the background, approvals, agent errors
+follows the editor's language: English or Korean (Korean is built in, the
+whole editor included). When the window is in the background, approvals, agent errors
 and finished work become desktop notifications (`synapse.notifications.*`).
 
 ## Overview
