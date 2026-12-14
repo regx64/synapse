@@ -20,7 +20,7 @@ const BUILTIN: PresetInfo[] = [
     name: "Claude",
     command: "npx",
     args: ["-y", "@agentclientprotocol/claude-agent-acp@0.109.1"],
-    color: "#ff7a66",
+    color: "#f4f4f5",
     notes: "Claude through its ACP adapter (built on the Claude Agent SDK). Needs your own ANTHROPIC_API_KEY, or Amazon Bedrock / Google Vertex AI credentials.",
     // Anthropic does not allow third-party tools built on the Agent SDK to
     // offer Claude.ai (subscription) login; they must use API keys.
@@ -35,7 +35,7 @@ const BUILTIN: PresetInfo[] = [
     name: "Codex",
     command: "npx",
     args: ["-y", "@agentclientprotocol/codex-acp@2.9.0"],
-    color: "#3ddbb4",
+    color: "#a1a1aa",
     notes: "Codex through its ACP adapter. Uses OPENAI_API_KEY (or CODEX_API_KEY), or the sign-in you made with Codex's own CLI; Synapse never handles it.",
   },
   {
@@ -45,7 +45,7 @@ const BUILTIN: PresetInfo[] = [
     // --skip-trust: the agent works in its own Synapse worktree, under Synapse's policy;
     // without it, Gemini CLI (0.73+) refuses to run in a folder it was not told to trust.
     args: ["--acp", "--skip-trust"],
-    color: "#5b9dff",
+    color: "#d4d4d8",
     notes: "Gemini CLI in ACP mode (needs `gemini` 0.73 or later on PATH). Uses GEMINI_API_KEY (free from Google AI Studio) or the Google sign-in you made with Gemini CLI. Not part of the MVP: a third agent is out of scope until G2.",
   },
 ];
@@ -70,7 +70,7 @@ function mockPreset(): PresetInfo | undefined {
     name: "Mock",
     command: process.execPath,
     args: [main],
-    color: "#b08cff",
+    color: "#8b8b94",
     notes: "Scripted ACP agent for tests and demos. Replays steps; never calls a model.",
   };
 }

@@ -493,30 +493,30 @@
         "id": "synapse.statusWorking",
         "description": "%color.statusWorking%",
         "defaults": {
-          "dark": "#E4E4E7",
-          "light": "#3F3F46",
-          "highContrast": "#FFFFFF",
-          "highContrastLight": "#000000"
+          "dark": "#A1A1AA",
+          "light": "#52525B",
+          "highContrast": "#D4D4D8",
+          "highContrastLight": "#3F3F46"
         }
       },
       {
         "id": "synapse.statusNeedsYou",
         "description": "%color.statusNeedsYou%",
         "defaults": {
-          "dark": "#F2B84B",
-          "light": "#9A5B00",
-          "highContrast": "#FFD166",
-          "highContrastLight": "#7A4700"
+          "dark": "#FFFFFF",
+          "light": "#09090B",
+          "highContrast": "#FFFFFF",
+          "highContrastLight": "#000000"
         }
       },
       {
         "id": "synapse.statusReview",
         "description": "%color.statusReview%",
         "defaults": {
-          "dark": "#6EE7A0",
-          "light": "#15803D",
-          "highContrast": "#7CFFB2",
-          "highContrastLight": "#0B5D2B"
+          "dark": "#D4D4D8",
+          "light": "#3F3F46",
+          "highContrast": "#E4E4E7",
+          "highContrastLight": "#27272A"
         }
       },
       {
@@ -533,7 +533,7 @@
         "id": "synapse.statusIdle",
         "description": "%color.statusIdle%",
         "defaults": {
-          "dark": "#A1A1AA",
+          "dark": "#80808A",
           "light": "#5F5F69",
           "highContrast": "#FFFFFF",
           "highContrastLight": "#000000"

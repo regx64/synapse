@@ -87,7 +87,19 @@ export class KeyedSerializer {
 }
 
 /** Agent colors: the Synapse icon's coral, mint and blue first, then violet, pink and four more. */
-export const AGENT_COLORS = ["#ff7a66", "#3ddbb4", "#5b9dff", "#b08cff", "#f59ebb", "#d9c38a", "#7dd3fc", "#c4e17f"];
+/**
+ * Agents are told apart in greys of different brightness (the UI is black
+ * and white; colour is kept for conflicts and errors). Neighbours in the
+ * list differ most, so the first agents are easy to tell apart.
+ */
+export const AGENT_COLORS = ["#f4f4f5", "#a1a1aa", "#d4d4d8", "#8b8b94", "#e4e4e7", "#9c9ca6", "#c4c4cc", "#b4b4bc"];
+
+/** The colours agents had before the UI went black and white, mapped to their grey by position. */
+const OLD_AGENT_COLORS = ["#ff7a66", "#3ddbb4", "#5b9dff", "#b08cff", "#f59ebb", "#d9c38a", "#7dd3fc", "#c4e17f"];
+export const migrateAgentColor = (c: string): string => {
+  const i = OLD_AGENT_COLORS.indexOf(c.toLowerCase());
+  return i < 0 ? c : AGENT_COLORS[i]!;
+};
 
 export const AGENT_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 

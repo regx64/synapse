@@ -309,11 +309,11 @@
   "synapse.raisedBackground": "#1C1C20",
   "synapse.mutedForeground": "#8B8B94",
   "synapse.subtleForeground": "#80808A",
-  "synapse.statusWorking": "#E4E4E7",
-  "synapse.statusNeedsYou": "#F2B84B",
-  "synapse.statusReview": "#6EE7A0",
+  "synapse.statusWorking": "#A1A1AA",
+  "synapse.statusNeedsYou": "#FFFFFF",
+  "synapse.statusReview": "#D4D4D8",
   "synapse.statusError": "#F87171",
-  "synapse.statusIdle": "#A1A1AA"
+  "synapse.statusIdle": "#80808A"
  },
  "semanticTokenColors": {
   "parameter": "#D4D4D8",

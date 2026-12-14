@@ -22,7 +22,7 @@ import type {
 } from "@synapse/protocol";
 import { CORE_API_VERSION } from "@synapse/protocol";
 import { computeAlerts } from "./alerts.js";
-import { debounce, nowIso } from "./util.js";
+import { debounce, migrateAgentColor, nowIso } from "./util.js";
 
 const BACKLOG_LIMIT = 2000;
 
@@ -391,7 +391,7 @@ export class StateStore extends EventEmitter {
     if (!this.stateFile || !fs.existsSync(this.stateFile)) return;
     const data = JSON.parse(fs.readFileSync(this.stateFile, "utf8")) as PersistedState;
     for (const a of data.agents ?? []) {
-      this.agents.set(a.id, { ...a, status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy() });
+      this.agents.set(a.id, { ...a, color: migrateAgentColor(a.color), status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy() });
     }
     for (const r of data.reviews ?? []) this.reviews.set(r.id, r);
     this.conflicts = data.conflicts ?? [];
