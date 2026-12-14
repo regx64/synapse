@@ -188,10 +188,12 @@
     if (turn && turn.prompt) return { title: turn.prompt.split("\n")[0].slice(0, 120) };
     return { title: "" };
   }
-  /** The last line of an agent's message worth showing: code blocks left out. @param {string} [message] */
+  /** The last line of an agent's message worth showing, as plain text: code blocks and Markdown marks left out. @param {string} [message] */
   function lastLine(message) {
     const text = (message || "").replace(/```[\s\S]*?(```|$)/g, "\n").trim();
-    return text.split("\n").map((x) => x.trim()).filter(Boolean).pop() || "";
+    const last = text.split("\n").map((x) => x.trim()).filter(Boolean).pop() || "";
+    // A one-line preview: Markdown marks read as noise there.
+    return last.replace(/^(#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s*)/, "").replace(/\*\*|__|`/g, "").trim();
   }
   /** A permission option's label: the agent's own name for it, localized for the standard kinds. */
   function optionLabel(o) {
