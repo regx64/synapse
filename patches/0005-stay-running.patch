@@ -1,0 +1,136 @@
+diff --git a/src/vs/code/electron-main/app.ts b/src/vs/code/electron-main/app.ts
+index c2091164..35ff67b9 100644
+--- a/src/vs/code/electron-main/app.ts
++++ b/src/vs/code/electron-main/app.ts
+@@ -105,7 +105,7 @@ import { WebviewMainService } from '../../platform/webview/electron-main/webview
+ import { AgentsWindowOpenSource, ChatSessionToOpen, extractChatSessionToOpen, isFolderToOpen, isWorkspaceToOpen, IWindowOpenable, parseExternalAgentsWindowNewSessionLinkUri } from '../../platform/window/common/window.js';
+ import { FolderLocationsMainService, IFolderLocationsMainService } from '../../platform/windows/electron-main/folderLocationsMainService.js';
+ import { getAllWindowsExcludingOffscreen, isHiddenWindowMode, IWindowsMainService, OpenContext } from '../../platform/windows/electron-main/windows.js';
+-import { ICodeWindow } from '../../platform/window/electron-main/window.js';
++import { FocusMode, ICodeWindow } from '../../platform/window/electron-main/window.js';
+ import { WindowsMainService } from '../../platform/windows/electron-main/windowsMainService.js';
+ import { ActiveWindowManager } from '../../platform/windows/node/windowTracker.js';
+ import { hasWorkspaceFileExtension } from '../../platform/workspace/common/workspace.js';
+@@ -566,6 +566,14 @@ export class CodeApplication extends Disposable {
+ 			// Hidden windows never count as visible, and a new window
+ 			// would inherit the extension test arguments.
+ 			if (!hasVisibleWindows && !isHiddenWindowMode(this.environmentMainService)) {
++
++				// Synapse: a window kept running in the background (window.stayRunning) comes back at once
++				const kept = this.windowsMainService?.getWindows().find(window => window.win && !window.win.isVisible());
++				if (kept) {
++					kept.focus({ mode: FocusMode.Force });
++					return;
++				}
++
+ 				await this.windowsMainService?.openEmptyWindow({ context: OpenContext.DOCK });
+ 			}
+ 		});
+diff --git a/src/vs/platform/launch/electron-main/launchMainService.ts b/src/vs/platform/launch/electron-main/launchMainService.ts
+index 4fe6a02d..07180bb3 100644
+--- a/src/vs/platform/launch/electron-main/launchMainService.ts
++++ b/src/vs/platform/launch/electron-main/launchMainService.ts
+@@ -160,6 +160,11 @@ export class LaunchMainService implements ILaunchMainService {
+ 				openNewWindow = true;
+ 			}
+ 
++			// Synapse: a window kept running in the background (window.stayRunning) comes back at once
++			else if (this.windowsMainService.getWindows().some(window => window.win && !window.win.isVisible() && window.keepsRunningOnClose)) {
++				openNewWindow = false;
++			}
++
+ 			// Force reuse window
+ 			else if (args['reuse-window']) {
+ 				openNewWindow = false;
+diff --git a/src/vs/platform/lifecycle/electron-main/lifecycleMainService.ts b/src/vs/platform/lifecycle/electron-main/lifecycleMainService.ts
+index f039180c..0b51f27c 100644
+--- a/src/vs/platform/lifecycle/electron-main/lifecycleMainService.ts
++++ b/src/vs/platform/lifecycle/electron-main/lifecycleMainService.ts
+@@ -437,6 +437,17 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
+ 				return;
+ 			}
+ 
++			// Synapse: stay running (window.stayRunning). The last window hides
++			// instead of closing, with its workbench, extensions and agents still
++			// running; launching the app again shows it at once. Quitting closes
++			// it as usual.
++			if (!this._quitRequested && window.keepsRunningOnClose?.()) {
++				this.trace(`Lifecycle#window.on('close') - window ID ${window.id} hidden, stays running`);
++				e.preventDefault();
++				win.hide();
++				return;
++			}
++
+ 			this.trace(`Lifecycle#window.on('close') - window ID ${window.id}`);
+ 
+ 			// Otherwise prevent unload and handle it from window
+diff --git a/src/vs/platform/window/electron-main/window.ts b/src/vs/platform/window/electron-main/window.ts
+index 0fdf2680..1e02c7ea 100644
+--- a/src/vs/platform/window/electron-main/window.ts
++++ b/src/vs/platform/window/electron-main/window.ts
+@@ -73,6 +73,12 @@ export interface ICodeWindow extends IBaseWindow {
+ 	readonly isExtensionTestHost: boolean;
+ 
+ 	readonly isReady: boolean;
++
++	/**
++	 * Synapse: whether closing this window should hide it and keep the app
++	 * running instead (`window.stayRunning`, and only for the last window).
++	 */
++	keepsRunningOnClose?(): boolean;
+ 	ready(): Promise<ICodeWindow>;
+ 	setReady(): void;
+ 
+diff --git a/src/vs/platform/windows/electron-main/windowImpl.ts b/src/vs/platform/windows/electron-main/windowImpl.ts
+index 6ef6ecad..0752ceaa 100644
+--- a/src/vs/platform/windows/electron-main/windowImpl.ts
++++ b/src/vs/platform/windows/electron-main/windowImpl.ts
+@@ -503,12 +503,31 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
+ 		this.notifyFocusDisposable.clear();
+ 	}
+ 
++	keepsRunningOnClose(): boolean {
++		const win = this.win;
++		if (!win || isHiddenWindowMode(this.environmentMainService) || this.isExtensionDevelopmentHost || this.isExtensionTestHost) {
++			return false;
++		}
++
++		if (this.configurationService.getValue<boolean>('window.stayRunning') !== true) {
++			return false;
++		}
++
++		// Only the last window stays: others close as usual
++		return !getAllWindowsExcludingOffscreen().some(other => other !== win && other.isVisible());
++	}
++
+ 	private doFocusWindow() {
+ 		const win = this.win;
+ 		if (!win) {
+ 			return;
+ 		}
+ 
++		// A window kept running in the background (window.stayRunning) comes back
++		if (!win.isVisible()) {
++			win.show();
++		}
++
+ 		if (win.isMinimized()) {
+ 			win.restore();
+ 		}
+diff --git a/src/vs/workbench/electron-browser/desktop.contribution.ts b/src/vs/workbench/electron-browser/desktop.contribution.ts
+index 0580fa6a..e789e60d 100644
+--- a/src/vs/workbench/electron-browser/desktop.contribution.ts
++++ b/src/vs/workbench/electron-browser/desktop.contribution.ts
+@@ -228,6 +228,12 @@ import product from '../../platform/product/common/product.js';
+ 				'scope': ConfigurationScope.APPLICATION,
+ 				'description': localize('newWindowDimensions', "Controls the dimensions of opening a new window when at least one window is already opened. Note that this setting does not have an impact on the first window that is opened. The first window will always restore the size and location as you left it before closing.")
+ 			},
++			'window.stayRunning': {
++				'type': 'boolean',
++				'default': false,
++				'scope': ConfigurationScope.APPLICATION,
++				'markdownDescription': localize('stayRunning', "Keep the app running after its last window is closed, with that window hidden, so opening the app again shows it at once with agents still working. Uses memory while the window is closed (about as much as an open window). Quit the app to stop it.")
++			},
+ 			'window.closeWhenEmpty': {
+ 				'type': 'boolean',
+ 				'default': false,

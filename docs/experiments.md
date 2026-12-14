@@ -159,5 +159,22 @@ speed drifted between sessions by more than the effects measured.
 - What did change: while the core starts, the views draw the state from the
   last session and say "Starting Synapse…" instead of "not running".
 
-**Not tried yet.** Keeping the app running in the background after its last
-window closes, which makes reopening almost immediate at the cost of memory.
+**Staying running.** Since the editor's own start is most of the time,
+Synapse can skip it: with `window.stayRunning` on (patch 0005), closing the
+last window hides it and the app keeps running. `startup-bench.mjs
+--reopen` closes the window that way, launches the app again as a launcher
+does, and records when the window is back on screen; the same app built
+with the patch applied by hand, measured right after a normal warm-start
+run on the same machine:
+
+| | Median of 5 |
+| --- | ---: |
+| Warm start, home tab drawn (stay running off) | 2.94 s |
+| Launched again while running hidden, window back on screen | 0.37 s |
+| Memory of the app's processes while closed | 1,669 MB (open: 1,665 MB) |
+
+- Of the 0.37 s, almost all is the second launch starting up only to hand
+  its request to the running app; clicking the dock icon on macOS skips
+  that.
+- The memory does not go down while the window is hidden: it is the cost
+  of the mode, which is why it is off by default.

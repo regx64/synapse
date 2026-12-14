@@ -392,6 +392,16 @@ Studio works); the text is then sent to Google. Turn either direction off
 with `synapse.translation.agentsInEnglish` and
 `synapse.translation.showTranslated`.
 
+## Staying running in the background
+
+Starting the editor takes a few seconds. To skip that, turn on **Stay
+running** (`window.stayRunning` in Settings): closing the last window then
+hides it instead of quitting, and opening Synapse again shows the same
+window at once (about 0.4 s in [experiment E3](experiments.md), against
+about 3 s for a start). Agents keep working while the window is closed, and
+desktop notifications still come. The app uses as much memory while closed
+as while open. To stop it, quit the app (File > Exit, or Quit on macOS).
+
 ## Keyboard
 
 | Keys (Windows/Linux · macOS) | Does |

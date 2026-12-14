@@ -8,7 +8,12 @@
 // synapse-core serving the repository (.synapse/core.json), and the home tab
 // drawn. The first run uses a fresh profile (first start); the others reuse it
 // (warm start). Medians are printed. On Linux without a display: xvfb-run -a.
-import { execFileSync } from "node:child_process";
+//
+//   --reopen   with window.stayRunning on: start once, then each run closes the
+//              window (it stays running, hidden) and launches the app again, the
+//              way a launcher does; records when the window is back on screen,
+//              and the app's memory while it waits.
+import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -24,6 +29,7 @@ if (!appRoot) {
   process.exit(2);
 }
 const runs = Number(opt("runs", "5"));
+const reopen = args.includes("--reopen");
 const exe = executableOf(path.resolve(dir));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "synapse-startup-")));
@@ -36,14 +42,19 @@ git("-c", "user.email=bench@example.com", "-c", "user.name=bench", "add", "-A");
 git("-c", "user.email=bench@example.com", "-c", "user.name=bench", "commit", "-qm", "init");
 const user = path.join(tmp, "user");
 fs.mkdirSync(path.join(user, "User"), { recursive: true });
-fs.writeFileSync(path.join(user, "User", "settings.json"), JSON.stringify({ "workbench.tips.enabled": false, "security.workspace.trust.enabled": false }));
+fs.writeFileSync(path.join(user, "User", "settings.json"), JSON.stringify({ "workbench.tips.enabled": false, "security.workspace.trust.enabled": false, ...(reopen ? { "window.stayRunning": true } : {}) }));
+const launchArgs = [`--user-data-dir=${user}`, `--extensions-dir=${path.join(tmp, "ext")}`, "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--disable-gpu", ...(process.platform === "linux" ? ["--no-sandbox"] : [])];
+if (reopen) {
+  await reopenBench();
+  process.exit(0);
+}
 
 const results = [];
 for (let i = 0; i < runs; i++) {
   const t0 = Date.now();
   const app = await electron.launch({
     executablePath: exe,
-    args: [repo, `--user-data-dir=${user}`, `--extensions-dir=${path.join(tmp, "ext")}`, "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--disable-gpu", ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
+    args: [repo, ...launchArgs],
     timeout: 120_000,
   });
   const r = { run: i + 1, first: i === 0 };
@@ -90,6 +101,51 @@ const summary = Object.fromEntries(["window", "workbench", "core", "home"].map((
 console.log(`warm start, median of ${warm.length}: window ${summary.window} ms, workbench ${summary.workbench} ms, core ${summary.core} ms, home ${summary.home} ms`);
 const out = opt("out", undefined);
 if (out) fs.writeFileSync(out, JSON.stringify({ runs: results, warm: summary }, null, 2) + "\n");
+
+async function reopenBench() {
+  const app = await electron.launch({ executablePath: exe, args: [repo, ...launchArgs], timeout: 120_000 });
+  const mb = async () => Math.round((await app.evaluate(({ app }) => app.getAppMetrics().reduce((n, m) => n + m.memory.workingSetSize, 0))) / 1024);
+  const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.webContents.isOffscreen()).map((w) => w.isVisible()));
+  const out = [];
+  try {
+    const page = await app.firstWindow();
+    await page.waitForSelector(".monaco-workbench", { timeout: 60_000 });
+    for (let k = 0; k < 3000; k++) {
+      if ((await Promise.all(page.frames().map((f) => f.locator("#root h1").count().catch(() => 0)))).some(Boolean)) break;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    const open = await mb();
+    for (let i = 0; i < runs; i++) {
+      // Close the window as the close button does.
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isVisible())?.close());
+      for (let k = 0; k < 500 && (await visible()).some(Boolean); k++) await new Promise((res) => setTimeout(res, 10));
+      const states = await visible();
+      if (states.length === 0 || states.some(Boolean)) throw new Error(`the window did not stay running hidden: ${JSON.stringify(states)}`);
+      await new Promise((res) => setTimeout(res, 2000));
+      const waiting = await mb();
+      // Launch the app again, as a launcher or desktop icon does (no folder).
+      const t0 = Date.now();
+      const second = spawn(exe, launchArgs, { stdio: "ignore" });
+      let shown;
+      for (let k = 0; k < 3000 && shown === undefined; k++) {
+        if ((await visible()).some(Boolean)) shown = Date.now() - t0;
+        else await new Promise((res) => setTimeout(res, 5));
+      }
+      const handedOver = await new Promise((res) => second.on("exit", () => res(Date.now() - t0)));
+      out.push({ run: i + 1, shown, secondInstanceExited: handedOver, memoryOpenMB: open, memoryWaitingMB: waiting });
+      console.log(`run ${i + 1}: window back on screen ${shown} ms (second launch exited at ${handedOver} ms); memory while closed ${waiting} MB (open: ${open} MB)`);
+      await new Promise((res) => setTimeout(res, 500));
+    }
+  } finally {
+    await app.evaluate(({ app }) => app.quit()).catch(() => {});
+    await app.close().catch(() => {});
+  }
+  const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const summary = { shown: median(out.map((r) => r.shown)), memoryWaitingMB: median(out.map((r) => r.memoryWaitingMB)), memoryOpenMB: out[0]?.memoryOpenMB };
+  console.log(`reopen, median of ${out.length}: window back on screen ${summary.shown} ms; memory while closed ${summary.memoryWaitingMB} MB`);
+  const file = opt("out", undefined);
+  if (file) fs.writeFileSync(file, JSON.stringify({ reopen: out, summary }, null, 2) + "\n");
+}
 
 function executableOf(folder) {
   if (process.platform === "darwin") {

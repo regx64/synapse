@@ -25,6 +25,12 @@
       "owner": "@regx64",
       "reason": "Synapse ships Korean. Code - OSS only uses language packs a user installs (they are registered in the user's languagepacks.json at install time), so a pack built into the app would be ignored. The patch also reads out/synapse-languagepacks.json, written at build time, for languages no installed pack covers.",
       "since": "1.147.0"
+    },
+    {
+      "file": "0005-stay-running.patch",
+      "owner": "@regx64",
+      "reason": "Opening the editor takes seconds however it is tuned (experiment E3), so Synapse can keep running in the background instead: with window.stayRunning, closing the last window hides it, and launching the app again (or clicking the dock icon) shows it at once with the workbench, extensions and agents still running. Window lifecycle is in the main process, outside the extension API. Off by default; quitting closes it as before.",
+      "since": "1.147.0"
     }
   ]
 }
