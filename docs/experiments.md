@@ -259,3 +259,77 @@ Run it again:
 node bench/conflict-replay/replay.mjs <clone>... --pairs 600
 node bench/conflict-replay/replay.mjs <clone>... --merges --pairs 300 --max-files 1000
 ```
+
+## E5: does the signature rule catch real breaks, and only those?
+
+**Question.** E4 showed the signature rule (one agent changes or removes a
+function, another writes a call that no longer fits) stopped firing for
+nothing, but had no breaks to catch. How many real breaks does it catch, and
+does it still stay quiet on calls that are fine?
+
+**Method.** `bench/signature-cases/run.mjs`. From each repository, 40
+functions and methods with a fixed number of parameters are sampled from up
+to 900 source files. For each, two agents start from the same commit: agent
+1 changes the definition, agent 2 adds a new file next to it that calls it.
+The right answer is known by construction, at the level of argument counts:
+
+| Case | Agent 1 | Agent 2 | Right answer |
+| --- | --- | --- | --- |
+| required | adds a required parameter | calls with the old count | stop |
+| removed | removes the function | calls it | stop |
+| optional | adds a parameter with a default (TS, JS, Python) | calls with the old count | allow |
+| fits | adds a required parameter | already passes it | allow |
+| decoy | changes the function | calls its own function of that name | allow |
+| decoy-m | changes the method | calls a method of that name on its own class, typed | allow |
+| untyped | adds a required parameter to a method | calls it on an object whose type is not written (`def f(obj): obj.m()`) | stop |
+
+Each case goes through `detectConflictsChecked`, the function the app runs
+at edit time and after each turn.
+
+**Data.** The E1 clones of zod, ky, requests, httpx and click, and the E4
+clones of moby and spring-boot (TypeScript, Python, Go, Java). 280 functions
+sampled; 215 could be called from a new file next to them (in TypeScript,
+only exported functions and classes). Raw results:
+`bench/signature-cases/results-e5.json`.
+
+**Results.**
+
+| Case | Cases | Stopped |
+| --- | ---: | ---: |
+| required | 215 | **215** |
+| removed | 215 | **215** |
+| optional | 136 | **0** |
+| fits | 215 | **0** |
+| decoy | 240 | **0** |
+| decoy-m | 168 | **0** |
+| untyped | 100 | 83 |
+
+- All 430 breaks with a typed or direct call are caught, and none of the 759
+  fine calls is stopped.
+- Before the fixes below, the first run caught 339 of 430, and a later one
+  stopped 20 fine calls. The fixes:
+  a call without an object (`pipe(0)`) was matched to a method of that name
+  (only Java's static imports can do that); the receiver's type was not read
+  when written in the code (`new Cls()`, a parameter or variable declared
+  with the type, a cast); a side-effect import (`import "./x"`) and Python's
+  `from . import module` did not make a module's names visible to the file.
+- Of the untyped calls, 83 of 100 are caught: those whose method name no
+  other type defines. The 17 left (`pipe`, `default`, `close`, `run`,
+  `convert`, `to_info_dict`, test methods repeated across test classes) are
+  names other types also define, in another file or the same one; without
+  the receiver's type the call could be any of them, and stopping it would
+  bring back the false alarms E4 removed. Those are left to the tests run on
+  the combined work.
+
+**Limits.** Truth is by argument count: a call with the right count and the
+wrong types, or a change in behaviour, is not a case here. The calls are
+written into a new file; a call added inside an existing function goes
+through the same matching. Go and Java have no untyped case (receivers are
+always typed there); Rust and plain C are not covered.
+
+Run it again:
+
+```
+npm run build
+node bench/signature-cases/run.mjs <clone>... --per-repo 40 --files 900 --out results.json
+```
