@@ -16,7 +16,7 @@ import { loadConfig, type SynapseConfig } from "./config.js";
 import { detectDecisionConflicts } from "./anchors.js";
 import { CommentService } from "./comments.js";
 import { TeamService } from "./team.js";
-import { computeTextConflicts, detectConflicts } from "./conflicts.js";
+import { computeTextConflicts, detectConflictsChecked } from "./conflicts.js";
 import { currentBranch, ensureLocalExclude, repoRootOf, revParse } from "./git.js";
 import { OwnershipService } from "./ownership.js";
 import { listPresets } from "./presets.js";
@@ -248,8 +248,9 @@ export class SynapseCore {
     if (!o) return { action: "allow" };
     const holder = this.store.getAgent(o.holder)?.name ?? o.holder;
     const me = this.store.getAgent(agentId)?.name ?? agentId;
-    if (this.claims.decide(agentId, o) === "ask") return { action: "ask", note: `Overlaps ${holder}'s lines ${o.lines[0]}–${o.lines[1]} of ${o.path}` };
-    this.log(`claims: stopped ${me}'s edit to ${o.path} (${holder} is changing lines ${o.lines[0]}–${o.lines[1]})`);
+    const what = o.calls ? `${holder}'s ${o.calls.signatureOwner === o.holder ? "change to" : "calls to"} \`${o.calls.symbol}\`` : `${holder}'s lines ${o.lines[0]}–${o.lines[1]} of ${o.path}`;
+    if (this.claims.decide(agentId, o) === "ask") return { action: "ask", note: o.calls ? `Breaks with ${what}` : `Overlaps ${what}` };
+    this.log(`claims: stopped ${me}'s edit to ${edit.path} (${o.calls ? `it does not fit ${what}` : `${holder} is changing lines ${o.lines[0]}–${o.lines[1]}`})`);
     const cycle = this.claims.deadlock();
     if (cycle) this.log(`warning: ${cycle.map((id) => this.store.getAgent(id)?.name ?? id).join(" and ")} are each waiting for lines the other is changing. Let one of them finish, or reset one.`);
     return { action: "refuse", message: this.claims.explain(o) };
@@ -267,7 +268,12 @@ export class SynapseCore {
   private releaseClaims(): void {
     for (const { agentId, overlap } of this.claims.released()) {
       const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
-      this.toMove.set(agentId, `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`);
+      this.toMove.set(
+        agentId,
+        overlap.calls
+          ? `${holder}'s work, which your edit to \`${overlap.calls.symbol}\` would have broken with, is merged or set aside now. Look at \`${overlap.calls.symbol}\` in ${overlap.path} as it is now, then go on.`
+          : `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`,
+      );
       void this.moveAndTell(agentId);
     }
   }
@@ -299,6 +305,9 @@ export class SynapseCore {
     return this.store.allOwnership().filter((o) => ids.includes(o.agentId));
   }
 
+  /** Method names defined by more than one type, per base (conflicts.ts findAmbiguousMethods). */
+  private readonly ambiguityCache = new Map<string, boolean>();
+
   async checkConflicts(): Promise<Conflict[]> {
     await this.conflictSerializer.run("conflicts", async () => {
       const local = this.store.listAgents();
@@ -308,12 +317,19 @@ export class SynapseCore {
       const ownership = [...this.store.allOwnership(), ...peers.map((p) => p.ownership)];
       const textConflicts = await computeTextConflicts(this.repoRoot, ownership);
       const mine = new Set(local.map((a) => a.id));
-      const conflicts = detectConflicts({
-        agents: [...local, ...peers.map((p) => p.agent as AgentState)],
-        ownership,
-        details: (id) => peerDetails.get(id) ?? this.ownership.detailsFor(id),
-        textConflicts,
-      }).filter((c) => c.agents.some((a) => mine.has(a)));
+      const conflicts = (
+        await detectConflictsChecked(
+          {
+            agents: [...local, ...peers.map((p) => p.agent as AgentState)],
+            ownership,
+            details: (id) => peerDetails.get(id) ?? this.ownership.detailsFor(id),
+            textConflicts,
+          },
+          this.repoRoot,
+          this.store.baseRef,
+          this.ambiguityCache,
+        )
+      ).filter((c) => c.agents.some((a) => mine.has(a)));
       await this.collab.checkDecisionAnchors().catch((e: Error) => this.log(`decision anchor check failed: ${e.message}`));
       conflicts.push(...detectDecisionConflicts(this.store.listDecisions(), this.store.listAgents(), ownership));
       conflicts.push(...this.combinedTests.conflicts().filter((c) => c.agents.some((a) => mine.has(a))));

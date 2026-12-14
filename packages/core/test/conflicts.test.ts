@@ -173,3 +173,65 @@ test("call matching follows imports: aliases count, unrelated same-name function
     await core.close();
   }
 });
+
+const sigConflicts = (core: SynapseCore) => core.store.getConflicts().filter((c) => c.kind === "signature-change");
+
+test("a call that was already there is not the other agent's new call, even in a function it changed", async () => {
+  const { core, a, b } = await setup();
+  try {
+    write(a.worktree.path, "src/pricing.ts", SHOP["src/pricing.ts"].replace("percent: number): number", "percent: number, cap: number): number"));
+    write(a.worktree.path, "src/cart.ts", SHOP["src/cart.ts"].replace("applyDiscount(this.total(), percent)", "applyDiscount(this.total(), percent, 50)"));
+    // Beta changes Cart.summary elsewhere; the old call line is untouched, and the merge takes Alpha's version of it.
+    write(b.worktree.path, "src/cart.ts", SHOP["src/cart.ts"].replace("  summary(percent: number): string {\n", "  summary(percent: number): string {\n    if (percent < 0) percent = 0;\n"));
+    await core.refreshOwnership();
+    assert.deepEqual(sigConflicts(core), []);
+  } finally {
+    await core.close();
+  }
+});
+
+test("a Go function moved to another file of its package is not removed", async () => {
+  const files = {
+    "go.mod": "module shop\n\ngo 1.22\n",
+    "util.go": "package shop\n\nfunc Helper(a int) int {\n\treturn a + 1\n}\n",
+    "main.go": "package shop\n\nfunc Run() int {\n\treturn 0\n}\n",
+  };
+  const repo = makeRepo(files);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    const b = await core.agents.add({ preset: "mock", id: "beta", name: "Beta" });
+    write(a.worktree.path, "util.go", "package shop\n");
+    write(a.worktree.path, "helper.go", "package shop\n\nfunc Helper(a int) int {\n\treturn a + 1\n}\n");
+    write(b.worktree.path, "main.go", "package shop\n\nfunc Run() int {\n\treturn Helper(1)\n}\n");
+    await core.refreshOwnership();
+    assert.deepEqual(sigConflicts(core), []);
+    // Removed for real: flagged.
+    write(a.worktree.path, "helper.go", "package shop\n");
+    await core.refreshOwnership();
+    assert.equal(sigConflicts(core).length, 1);
+  } finally {
+    await core.close();
+  }
+});
+
+test("a method name other types define too: calls through an object are not attributed to it", async () => {
+  const files = {
+    "src/a.ts": "export class Engine {\n  stop(): void {}\n}\n",
+    "src/b.ts": "export class Timer {\n  stop(): void {}\n}\n",
+    "src/use.ts": 'import { Engine } from "./a";\nimport { Timer } from "./b";\n\nexport function run(e: Engine, t: Timer): void {}\n',
+    "package.json": '{ "name": "x", "private": true }\n',
+  };
+  const repo = makeRepo(files);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    const b = await core.agents.add({ preset: "mock", id: "beta", name: "Beta" });
+    write(a.worktree.path, "src/a.ts", "export class Engine {\n  stop(force: boolean): void {}\n}\n");
+    write(b.worktree.path, "src/use.ts", files["src/use.ts"].replace("t: Timer): void {}", "t: Timer): void {\n  t.stop();\n}"));
+    await core.refreshOwnership();
+    assert.deepEqual(sigConflicts(core), [], "t.stop() may be Timer's");
+  } finally {
+    await core.close();
+  }
+});

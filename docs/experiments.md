@@ -178,3 +178,84 @@ run on the same machine:
   that.
 - The memory does not go down while the window is hidden: it is the cost
   of the mode, which is why it is off by default.
+
+## E4: large repositories, and real parallel branches
+
+**Question.** Do E1's results hold on large codebases, and on branches that
+really were developed side by side rather than consecutive commits? And how
+often does the signature rule (one agent changes a function's signature,
+the other calls it) fire for nothing?
+
+**Data.** Six large repositories, cloned on 2026-12-14: microsoft/vscode
+(`9e3d39123a1e`, TypeScript), kubernetes/kubernetes (`b63bb470f728`, Go),
+moby/moby (`b006e92f1dfd`, Go), numpy/numpy (`e3e07bf9b504`, Python and C),
+spring-projects/spring-boot (`cdbfc33cddc8`, Java), git/git
+(`effcdde351a5`, C). Raw results: `bench/conflict-replay/results-e4-*.json`.
+
+**Method.** Two replays with `bench/conflict-replay/replay.mjs`:
+
+- *Consecutive commits*, as in E1: the latest 600 pairs where the
+  first-parent history is linear (fewer in kubernetes and moby, whose
+  history is mostly merges).
+- *Merges* (`--merges`): the latest 300 merge commits on the first-parent
+  history, each replayed as two agents from the merge base: one makes the
+  first parent's changes, the other the second parent's. Ground truth is
+  git's merge of the two parents. Left out: merges with several merge bases,
+  and those where a side changes more than 1,000 files (350 of them, 249 in
+  spring-boot, whose forward merges from maintenance branches are large).
+
+**Results, consecutive commits.** 2,904 pairs; 831 change a common file;
+137 collide.
+
+| Rule | Stopped | Needless | Missed |
+| --- | ---: | ---: | ---: |
+| file | 831 | 694 | 0 |
+| symbol | 60 | 23 | 100 |
+| symbol+file | 761 | 636 | 12 |
+| line | 147 | 10 | 0 |
+| line+symbol | 169 | 32 | 0 |
+| **line+merge** | **139** | **2** | **0** |
+
+**Results, merges.** 1,433 merges; 451 change a common file; 28 collide (23
+in git, 5 in spring-boot: the projects that merge by hand; GitHub only
+merges pull requests that merge cleanly).
+
+| Rule | Stopped | Needless | Missed |
+| --- | ---: | ---: | ---: |
+| file | 451 | 423 | 0 |
+| symbol | 80 | 79 | 27 |
+| symbol+file | 373 | 345 | 0 |
+| line | 43 | 15 | 0 |
+| line+symbol | 114 | 86 | 0 |
+| **line+merge** | **28** | **0** | **0** |
+
+- The ranking is the same as in E1 at this scale: a file lock stops
+  hundreds of edits for nothing; symbols alone miss most collisions; Synapse's
+  rule is right on all but 2 of 4,337 pairs, and both are files moved to
+  another folder (git's rename detection decides), as in E1.
+- The signature rule fired on 32 merges that went in cleanly (11 vscode,
+  18 kubernetes, 3 moby). The ones looked at by hand were all false alarms,
+  of three kinds: a call that was already in the base file counted as new
+  because the function around it changed (the other side had updated that
+  call, and the merge keeps its version); a removed or changed method with a
+  common name (`Error`, `Stop`, `Name`, `DeepCopyInto`, `_register`)
+  matched calls on other types; and a Go function moved to another file of
+  its package counted as removed. After fixing those (only calls the agent
+  wrote count; calls through an object are not attributed to a method other
+  types also define; moves within a package are not removals), the same 32
+  merges give **0** alarms.
+
+**Limits.** No ground truth for code that merges cleanly and still breaks:
+GitHub merge commits never differ from git's merge, and the 3 hand-edited
+clean merges (spring-boot) changed no code. So E4 shows the signature rule
+stopped firing for nothing, not how many real breaks it catches; the cases
+it is for are covered by tests (`claims.test.ts`, `conflicts.test.ts`), and
+breaks that need types or behaviour to see are left to the tests run on the
+combined work.
+
+Run it again:
+
+```
+node bench/conflict-replay/replay.mjs <clone>... --pairs 600
+node bench/conflict-replay/replay.mjs <clone>... --merges --pairs 300 --max-files 1000
+```

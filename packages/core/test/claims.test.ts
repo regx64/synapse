@@ -127,3 +127,42 @@ test("an agent making the same change as another is not stopped", async () => {
     await core.close();
   }
 });
+
+const SUMMARY = "  summary(percent: number): string {";
+const HALF = '  half(): string {\n    return formatPrice(applyDiscount(this.total(), 50));\n  }\n\n';
+
+test("a new call that does not fit a signature another agent changed is stopped; one that fits goes through", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    const beta = await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });
+    await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: "applyDiscount(total: number, percent: number)", replace: "applyDiscount(total: number, percent: number, cap: number)" } }]);
+    await core.refreshOwnership();
+    // Another file, no lines in common: only the call breaks.
+    let b = await turn(core, "beta", [{ edit: { path: "src/cart.ts", find: SUMMARY, replace: HALF + SUMMARY } }]);
+    assert.match(b.lastMessage ?? "", /Synapse stopped your edit: Alpha changes the signature of `applyDiscount` from .* to `\(total: number, percent: number, cap: number\) : number`/);
+    assert.doesNotMatch(fs.readFileSync(path.join(beta.worktree.path, "src/cart.ts"), "utf8"), /half\(\)/);
+    b = await turn(core, "beta", [{ edit: { path: "src/cart.ts", find: SUMMARY, replace: HALF.replace("50)", "50, 100)") + SUMMARY } }]);
+    assert.doesNotMatch(b.lastMessage ?? "", /stopped/);
+    assert.match(fs.readFileSync(path.join(beta.worktree.path, "src/cart.ts"), "utf8"), /applyDiscount\(this\.total\(\), 50, 100\)/);
+  } finally {
+    await core.close();
+  }
+});
+
+test("changing a signature another agent's new code calls is stopped; a compatible change goes through", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    const alpha = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });
+    await turn(core, "beta", [{ edit: { path: "src/cart.ts", find: SUMMARY, replace: HALF + SUMMARY } }]);
+    await core.refreshOwnership();
+    let a = await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: "applyDiscount(total: number, percent: number)", replace: "applyDiscount(total: number, percent: number, cap: number)" } }]);
+    assert.match(a.lastMessage ?? "", /Synapse stopped your edit to src\/pricing\.ts: it changes the signature of `applyDiscount`.*Beta has new code that calls it \(src\/cart\.ts:\d+\)/);
+    a = await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: "applyDiscount(total: number, percent: number)", replace: "applyDiscount(total: number, percent: number, cap = Infinity)" } }]);
+    assert.doesNotMatch(a.lastMessage ?? "", /stopped/);
+    assert.match(fs.readFileSync(path.join(alpha.worktree.path, "src/pricing.ts"), "utf8"), /cap = Infinity/);
+  } finally {
+    await core.close();
+  }
+});

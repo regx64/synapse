@@ -1,0 +1,489 @@
+{
+  "repos": [
+    {
+      "name": "vscode",
+      "pairs": 600,
+      "sharedFile": 29,
+      "collide": 5,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 29,
+          "needless": 24,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 15,
+          "needless": 12,
+          "missed": 2
+        },
+        "symbol+file": {
+          "refused": 19,
+          "needless": 15,
+          "missed": 1
+        },
+        "line": {
+          "refused": 5,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 17,
+          "needless": 12,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 5,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "4902d213a3 c7aacae906",
+            "592fe365d0 0be40a6f35"
+          ],
+          "symbol+file": [
+            "4902d213a3 c7aacae906"
+          ]
+        },
+        "needless": {
+          "file": [
+            "86cb8036e2 469102559f",
+            "b761d86e2c 86cb8036e2",
+            "4360490b26 09a475e510"
+          ],
+          "symbol": [
+            "b761d86e2c 86cb8036e2",
+            "400b8c25ef 4360490b26",
+            "60bef720f8 0dd53e41f0"
+          ],
+          "symbol+file": [
+            "b761d86e2c 86cb8036e2",
+            "400b8c25ef 4360490b26",
+            "60bef720f8 0dd53e41f0"
+          ],
+          "line+symbol": [
+            "b761d86e2c 86cb8036e2",
+            "400b8c25ef 4360490b26",
+            "60bef720f8 0dd53e41f0"
+          ]
+        }
+      },
+      "seconds": 299
+    },
+    {
+      "name": "kubernetes",
+      "pairs": 265,
+      "sharedFile": 24,
+      "collide": 18,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 24,
+          "needless": 6,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 18
+        },
+        "symbol+file": {
+          "refused": 20,
+          "needless": 4,
+          "missed": 2
+        },
+        "line": {
+          "refused": 19,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 19,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 18,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "ad18954259 ed5dd38dcd",
+            "0153febd9f 4cc1abf247",
+            "64d3282ec6 4c72cfa135"
+          ],
+          "symbol+file": [
+            "0f57858a14 6ea8606c59",
+            "82f8bdac06 be15e84e83"
+          ]
+        },
+        "needless": {
+          "file": [
+            "83bb5d5705 5c7491bf08",
+            "1caf9a150b 5826868586",
+            "ac8d8c07cb b964e5644e"
+          ],
+          "symbol+file": [
+            "ac8d8c07cb b964e5644e",
+            "74ede76428 7afd4ef71b",
+            "0e1dac2b88 39ee257a25"
+          ],
+          "line": [
+            "74ede76428 7afd4ef71b"
+          ],
+          "line+symbol": [
+            "74ede76428 7afd4ef71b"
+          ]
+        }
+      },
+      "seconds": 44
+    },
+    {
+      "name": "moby",
+      "pairs": 239,
+      "sharedFile": 100,
+      "collide": 41,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 100,
+          "needless": 59,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 32,
+          "needless": 11,
+          "missed": 20
+        },
+        "symbol+file": {
+          "refused": 53,
+          "needless": 20,
+          "missed": 8
+        },
+        "line": {
+          "refused": 44,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 54,
+          "needless": 13,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 42,
+          "needless": 1,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "ce43f4af1c 5714f0a74e",
+            "14265d9a18 5799806414",
+            "ed56b6a905 b45143da9b"
+          ],
+          "symbol+file": [
+            "ed56b6a905 b45143da9b",
+            "cfeed391d7 ad1e8a9b0f",
+            "f2dc079c05 45a8bba15e"
+          ]
+        },
+        "needless": {
+          "file": [
+            "02ce193f9f 7661845b29",
+            "14d9f04e89 0d078b6581",
+            "5fb6d6e47c 6a9fb81c57"
+          ],
+          "symbol": [
+            "02ce193f9f 7661845b29",
+            "5fb6d6e47c 6a9fb81c57",
+            "5252ab697c 7efde5eb83"
+          ],
+          "symbol+file": [
+            "02ce193f9f 7661845b29",
+            "5fb6d6e47c 6a9fb81c57",
+            "5714f0a74e 6745bdd0b3"
+          ],
+          "line+symbol": [
+            "02ce193f9f 7661845b29",
+            "5fb6d6e47c 6a9fb81c57",
+            "6e486b638b b6a5e604ab"
+          ],
+          "line": [
+            "6e486b638b b6a5e604ab",
+            "04bcdf9030 b4ea31e1de",
+            "f0c08b57ab f958bdba8a"
+          ],
+          "line+merge": [
+            "04bcdf9030 b4ea31e1de"
+          ]
+        }
+      },
+      "seconds": 39
+    },
+    {
+      "name": "numpy",
+      "pairs": 600,
+      "sharedFile": 96,
+      "collide": 10,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 96,
+          "needless": 86,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 1,
+          "needless": 0,
+          "missed": 9
+        },
+        "symbol+file": {
+          "refused": 89,
+          "needless": 79,
+          "missed": 0
+        },
+        "line": {
+          "refused": 10,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 10,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 10,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "7afeaae06e df2ad655ce",
+            "51481d2184 ae71bc6ba0",
+            "611ca47ecd 913b6b4cff"
+          ]
+        },
+        "needless": {
+          "file": [
+            "2927986d62 67a9e98852",
+            "34265b217a f14ff1a5b6",
+            "41eca08861 46778ff2ea"
+          ],
+          "symbol+file": [
+            "34265b217a f14ff1a5b6",
+            "e59ba8986b 5ac3ef3e0b",
+            "ec070d4fc7 77d5713832"
+          ]
+        }
+      },
+      "seconds": 122
+    },
+    {
+      "name": "spring-boot",
+      "pairs": 600,
+      "sharedFile": 436,
+      "collide": 22,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 436,
+          "needless": 414,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 12,
+          "needless": 0,
+          "missed": 10
+        },
+        "symbol+file": {
+          "refused": 434,
+          "needless": 413,
+          "missed": 1
+        },
+        "line": {
+          "refused": 25,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 25,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 22,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "81c2f6e336 e9f1e4ebb1",
+            "1bdd294b7f 2a6196ba3c",
+            "0e0618c8d6 ba412f7292"
+          ],
+          "symbol+file": [
+            "0e0618c8d6 ba412f7292"
+          ]
+        },
+        "needless": {
+          "file": [
+            "793fbcd652 175f5c23a8",
+            "9d41df122a 43dff62cab",
+            "4d78f3fa27 9d41df122a"
+          ],
+          "symbol+file": [
+            "793fbcd652 175f5c23a8",
+            "9d41df122a 43dff62cab",
+            "4d78f3fa27 9d41df122a"
+          ],
+          "line": [
+            "53099aec33 a26ff99296",
+            "3c9af65613 5c88b4453d",
+            "23e671f1cd 255626f29e"
+          ],
+          "line+symbol": [
+            "53099aec33 a26ff99296",
+            "3c9af65613 5c88b4453d",
+            "23e671f1cd 255626f29e"
+          ]
+        }
+      },
+      "seconds": 85
+    },
+    {
+      "name": "git",
+      "pairs": 600,
+      "sharedFile": 146,
+      "collide": 41,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 146,
+          "needless": 105,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 41
+        },
+        "symbol+file": {
+          "refused": 146,
+          "needless": 105,
+          "missed": 0
+        },
+        "line": {
+          "refused": 44,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 44,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 42,
+          "needless": 1,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "7264e61d87 a3d1f391d3",
+            "fbe8d3079d 46afc2ba91",
+            "89bece5c8c 7747e12d71"
+          ]
+        },
+        "needless": {
+          "file": [
+            "3bc0341126 0f8e75abeb",
+            "d38352cd43 3bc0341126",
+            "6375b40aea 7a403c3ee5"
+          ],
+          "symbol+file": [
+            "3bc0341126 0f8e75abeb",
+            "d38352cd43 3bc0341126",
+            "6375b40aea 7a403c3ee5"
+          ],
+          "line": [
+            "9c8ce7397b 5f95c9f850",
+            "2a4037d0a7 b15aa973b2",
+            "07514c83c2 4e10cf9a17"
+          ],
+          "line+symbol": [
+            "9c8ce7397b 5f95c9f850",
+            "2a4037d0a7 b15aa973b2",
+            "07514c83c2 4e10cf9a17"
+          ],
+          "line+merge": [
+            "9c8ce7397b 5f95c9f850"
+          ]
+        }
+      },
+      "seconds": 69
+    }
+  ],
+  "total": {
+    "pairs": 2904,
+    "sharedFile": 831,
+    "collide": 137,
+    "skippedLarge": 0,
+    "score": {
+      "file": {
+        "refused": 831,
+        "needless": 694,
+        "missed": 0
+      },
+      "symbol": {
+        "refused": 60,
+        "needless": 23,
+        "missed": 100
+      },
+      "symbol+file": {
+        "refused": 761,
+        "needless": 636,
+        "missed": 12
+      },
+      "line": {
+        "refused": 147,
+        "needless": 10,
+        "missed": 0
+      },
+      "line+symbol": {
+        "refused": 169,
+        "needless": 32,
+        "missed": 0
+      },
+      "line+merge": {
+        "refused": 139,
+        "needless": 2,
+        "missed": 0
+      }
+    }
+  },
+  "rules": [
+    "file",
+    "symbol",
+    "symbol+file",
+    "line",
+    "line+symbol",
+    "line+merge"
+  ],
+  "maxPairs": 600,
+  "mode": "pairs"
+}

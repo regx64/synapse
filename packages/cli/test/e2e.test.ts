@@ -13,7 +13,8 @@ const steps = (...s: unknown[]) => JSON.stringify({ steps: s });
 test("two agents, a pre-merge conflict, approval, combined review and merge — all over the core API", async () => {
   const repo = makeRepo({
     ...SHOP,
-    "synapse.config.json": JSON.stringify({ testCommand: "node check.mjs" }),
+    // Claims off: this is the after-the-fact path (an agent that edits on its own); with claims on, Beta's call is stopped before it is written (claims.test.ts).
+    "synapse.config.json": JSON.stringify({ testCommand: "node check.mjs", claims: "off" }),
     "check.mjs": `import fs from "node:fs";\nconst src = fs.readFileSync("src/pricing.ts", "utf8");\nif (!src.includes("applyDiscount")) process.exit(1);\nconsole.log("checks passed");\n`,
   });
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
