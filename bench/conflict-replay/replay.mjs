@@ -141,7 +141,9 @@ async function replay(repo) {
   const examples = { missed: {}, needless: {} };
   // Merges only: clean as text, and still fixed by hand in the merge commit (the result differs from git's merge).
   const semantic = { clean: 0, fixedInMerge: 0, fixedInMergeCode: 0, signature: 0, signatureAndFixed: 0, fixed: [], signatureOnly: [] };
+  let done = 0;
   for (const pair of pairs) {
+    if (++done % 25 === 0) console.error(`${name}: ${done} of ${pairs.length}`);
     const [nx, ny] = await Promise.all([pair.dx, pair.dy].map(async ([f, t]) => (await git(repo, ["diff", "--name-only", "--no-renames", f, t])).stdout.split("\n").filter(Boolean).length));
     if (nx > maxFiles || ny > maxFiles) {
       counts.skippedLarge++;
