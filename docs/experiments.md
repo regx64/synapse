@@ -114,3 +114,34 @@ on main, edits stopped. Raw results: `bench/live-claims/results-e2.json`.
 the three refuse runs, so this shows the mechanism working end to end, not
 a rate. A paid key, more runs, and more pairs of tasks are needed for
 numbers to compare with E1.
+
+## E3: where start-up time goes
+
+**Method.** `build/startup-bench.mjs` launches a built app (Linux x64, in a
+4-core cloud container without a GPU, under Xvfb) on a small repository and
+records, from launch: the window, the workbench, synapse-core serving the
+repository, and the home tab drawn; medians of warm starts. Variants were
+measured in alternating rounds on the same machine, since the machine's own
+speed drifted between sessions by more than the effects measured.
+
+**Results** (home tab drawn, median of 3 warm starts, two rounds each):
+
+| Variant | Round 1 | Round 2 |
+| --- | ---: | ---: |
+| As shipped | 2.60 s | 2.67 s |
+| Extension activated with the window (`"*"`) instead of after start-up | 2.83 s | 2.70 s |
+| Without the github, merge-conflict and debug-auto-launch extensions | 2.52 s | 2.64 s |
+| Also without git and git-base | 2.53 s | 2.29 s |
+
+- The window shows at about 0.5 s and the workbench at about 1.8 s; the
+  core serves about 0.4–0.5 s after the workbench and the home tab about
+  0.35 s after that. Most of the time is the editor's own start.
+- Activating Synapse with the window does not help (its views already
+  activate it early), so it was not kept. Leaving out the optional
+  extensions is within noise. Git costs 0.1–0.4 s, and Source Control needs
+  it.
+- What did change: while the core starts, the views draw the state from the
+  last session and say "Starting Synapse…" instead of "not running".
+
+**Not tried yet.** Keeping the app running in the background after its last
+window closes, which makes reopening almost immediate at the cost of memory.
