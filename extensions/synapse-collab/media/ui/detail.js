@@ -6,7 +6,7 @@
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
   const UI = /** @type {any} */ (window).SynapseUI;
-  const { t, h, icon, iconButton, segmented, dot, statusOf, statusEl, taskOf, optionLabel, planOf, progress, filesOf, approvalText, testsEl, diffstat, ago, guardedRender, draftArea } = UI;
+  const { t, h, icon, iconButton, segmented, dot, statusOf, statusEl, taskOf, optionLabel, trText, trBlock, toAgents, useTranslation, planOf, progress, filesOf, approvalText, testsEl, diffstat, ago, guardedRender, draftArea } = UI;
   const root = /** @type {HTMLElement} */ (document.getElementById("root"));
   const saved = vscode.getState() || {};
   /** @type {any} */
@@ -126,23 +126,23 @@
         if (task) {
           return h("div", { class: "card task-card" }, [
             h("div", { class: "tiny muted label" }, [`${t("task")} · ${task.id}`]),
-            h("div", { class: "strong" }, [task.title]),
-            task.description ? h("div", { class: "small fg2 clamp" }, [task.description]) : null,
+            h("div", { class: "strong" }, [trText(task.title)]),
+            task.description ? h("div", { class: "small fg2 clamp" }, [trText(task.description)]) : null,
           ]);
         }
-        return bubble(e.text, t("detail.you"), e.at);
+        return bubble(trText(e.text, 1500), t("detail.you"), e.at);
       }
       case "guidance":
-        return bubble(e.text, e.mode === "now" ? t("detail.guidanceNow") : t("detail.guidanceNext"), e.at);
+        return bubble(trText(e.text, 1500), e.mode === "now" ? t("detail.guidanceNow") : t("detail.guidanceNext"), e.at);
       case "message":
         {
-          const parts = richText(streaming ? e.text.trimEnd() : e.text);
-          if (streaming) {
-            const lastP = parts[parts.length - 1];
-            const caret = h("span", { class: "caret", "aria-hidden": "true" });
-            if (lastP && lastP.tagName === "P") lastP.append(caret);
-            else parts.push(h("p", {}, [caret]));
-          }
+          if (!streaming) return h("div", { class: "agent-msg" }, [dot(a.color, "sm"), trBlock(e.text, (shown) => h("div", { class: "text" }, richText(shown)))]);
+          // While the agent is still writing, its own words; the translation comes when the message is complete.
+          const parts = richText(e.text.trimEnd());
+          const lastP = parts[parts.length - 1];
+          const caret = h("span", { class: "caret", "aria-hidden": "true" });
+          if (lastP && lastP.tagName === "P") lastP.append(caret);
+          else parts.push(h("p", {}, [caret]));
           return h("div", { class: "agent-msg" }, [dot(a.color, "sm"), h("div", { class: "text" }, parts)]);
         }
       case "thought":
@@ -165,7 +165,7 @@
         const reviewer = state.agents.find((x) => x.id === e.reviewer);
         return h("div", { class: "card task-card" }, [
           h("div", { class: "row tiny muted label" }, [reviewer ? dot(reviewer.color, "sm") : null, t("detail.reviewBy", reviewer ? reviewer.name : e.reviewer || "")]),
-          e.error ? h("div", { class: "small error-text" }, [e.error]) : h("div", { class: "small" }, [e.text || t("detail.reviewNoSummary")]),
+          e.error ? h("div", { class: "small error-text" }, [e.error]) : e.text ? trBlock(e.text, (shown) => h("div", { class: "small" }, [shown])) : h("div", { class: "small" }, [t("detail.reviewNoSummary")]),
           e.comments ? h("button", { class: "link tiny", onclick: () => post({ type: "select", id: a.id, show: "diff" }) }, [t("detail.reviewComments", e.comments)]) : null,
         ]);
       }
@@ -238,7 +238,7 @@
           const cur = p.status === "in_progress" || (i === firstOpen && a.status === "working");
           return h("li", { class: done ? "done" : cur ? "cur" : "" }, [
             done ? icon("check", 15, t("plan.done")) : cur ? h("span", { class: "ring pulse", role: "img", "aria-label": t("plan.current") }) : icon("circle", 15),
-            h("span", {}, [p.content]),
+            h("span", {}, [trText(p.content)]),
           ]);
         }),
       ),
@@ -300,10 +300,14 @@
     }
     const placeholder = busy ? t("detail.guidancePh", a.name) : t("detail.messagePh", a.name);
     const area = draftArea(vscode, a.id, { rows: 2, placeholder, id: "composer-text" });
-    const send = () => {
+    const send = async () => {
       const text = area.el.value.trim();
       if (!text) return;
-      post(busy ? { type: "steer", id: a.id, text, mode: steerMode } : { type: "prompt", id: a.id, text });
+      // Agents get English: the person checks the translation first.
+      const r = await toAgents({ text });
+      if (!r) return area.el.focus();
+      const out = r.fields.text;
+      post(busy ? { type: "steer", id: a.id, text: out, mode: steerMode, originals: r.originals } : { type: "prompt", id: a.id, text: out, originals: r.originals });
       area.clear();
       stickToBottom = true;
     };
@@ -339,6 +343,7 @@
   }
 
   const update = guardedRender(root, render);
+  useTranslation(post, () => update(true));
   window.addEventListener("message", (e) => {
     const d = e.data;
     if (d?.type === "state") {

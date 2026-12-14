@@ -124,6 +124,9 @@ test("agents collaborate through the Synapse MCP server, restricted to their own
   assert.match(a.lastMessage ?? "", /Sent message/);
   assert.match(a.lastMessage ?? "", /Proposed decision D-\d+/);
   assert.match(a.lastMessage ?? "", /"yours": true/);
+  // Results are JSON objects (MCP structuredContent is a record; Gemini CLI rejects a bare array).
+  const listed = JSON.parse((a.lastMessage ?? "").slice((a.lastMessage ?? "").indexOf('{\n  "tasks"')));
+  assert.ok(Array.isArray(listed.tasks) && listed.tasks.length > 0);
   const proposed = (await c.call("decisions.list")).find((d) => d.title === "Cap default")!;
   assert.equal(proposed.status, "proposed");
   assert.equal(proposed.author, "alpha");

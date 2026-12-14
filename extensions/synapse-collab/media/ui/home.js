@@ -5,13 +5,23 @@
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
   const UI = /** @type {any} */ (window).SynapseUI;
-  const { t, h, icon, button, dot, statusOf, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender } = UI;
+  const { t, h, icon, button, dot, statusOf, statusEl, taskOf, lastLine, optionLabel, trText, trBlock, toAgents, useTranslation, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender } = UI;
   const root = /** @type {HTMLElement} */ (document.getElementById("root"));
   const saved = vscode.getState() || {};
   let section = saved.section || "overview";
   /** @type {any} */
   let msg = { state: null, connected: false };
   const post = (type, data = {}) => vscode.postMessage({ type, ...data });
+  /**
+   * Posts what goes on to agents: the named fields are shown in English to
+   * check first when they are in another language. False when cancelled.
+   */
+  const postToAgents = async (type, data, fields) => {
+    const r = await toAgents(Object.fromEntries(fields.map((k) => [k, data[k] || ""])));
+    if (!r) return false;
+    post(type, { ...data, ...r.fields, originals: r.originals });
+    return true;
+  };
   const cmd = (command, ...args) => vscode.postMessage({ type: "command", command, args });
   const go = (s) => {
     section = s;
@@ -140,18 +150,18 @@
       }
       case "held-message": {
         const m = state.messages.find((x) => x.id === a.ref);
-        return m ? t("alert.held", nameOf(state, m.from), m.subject) : a.title;
+        return m ? t("alert.held", nameOf(state, m.from), trText(m.subject)) : a.title;
       }
       case "proposed-decision": {
         const d = state.decisions.find((x) => x.id === a.ref);
         if (!d) return a.title;
-        return d.author === "human" ? t("alert.proposedByYou", d.id, d.title) : t("alert.proposed", nameOf(state, d.author), d.id, d.title);
+        return d.author === "human" ? t("alert.proposedByYou", d.id, trText(d.title)) : t("alert.proposed", nameOf(state, d.author), d.id, trText(d.title));
       }
       case "stale-decision":
         return t("alert.stale", a.ref);
       case "task-review": {
         const x = state.tasks.find((y) => y.id === a.ref);
-        return x ? t("alert.review", x.id, x.title) : a.title;
+        return x ? t("alert.review", x.id, trText(x.title)) : a.title;
       }
       case "risky-command": {
         const n = Number((a.title.match(/^\d+/) || ["0"])[0]);
@@ -168,7 +178,7 @@
       }
       case "plan-review": {
         const x = state.tasks.find((y) => y.id === a.ref);
-        return x ? t("alert.planReview", x.id, x.title) : a.title;
+        return x ? t("alert.planReview", x.id, trText(x.title)) : a.title;
       }
       case "tests-failed": {
         const ag = agentOf(state, a.ref);
@@ -218,7 +228,7 @@
               h("span", { class: `pill ${cls}` }, [t(`queue.${e.status}`)]),
               dot(colorOf(state, e.agentId), "sm"),
               h("span", { class: "strong" }, [nameOf(state, e.agentId)]),
-              h("span", { class: "ell grow fg2" }, [task ? task.title : ""]),
+              h("span", { class: "ell grow fg2" }, [task ? trText(task.title) : ""]),
               e.status === "failed" ? button(t("queue.retry"), () => post("queueRetry", { id: e.id }), "sm") : null,
               e.status === "queued" || e.status === "failed" ? button(t("queue.remove"), () => post("queueRemove", { id: e.id }), "ghost sm") : null,
             ]),
@@ -301,7 +311,8 @@
     const { title } = taskOf(a, state);
     const plan = planOf(a);
     const { files, add, del } = filesOf(a, state);
-    const last = lastLine(a.lastMessage);
+    // A working agent's last line changes as it writes: translated once it settles.
+    const last = a.status === "working" ? lastLine(a.lastMessage) : trText(lastLine(a.lastMessage));
     return h(
       "button",
       { class: "card agent-card", "aria-current": String(a.id === msg.selected), onclick: () => post("select", { id: a.id, show: "detail" }), oncontextmenu: (e) => (e.preventDefault(), cmd("synapse.agentMenu", a.id)) },
@@ -332,7 +343,7 @@
         list.map((x) =>
           h("div", { class: "row trow" }, [
             taskPill(x),
-            h("span", { class: "ell grow" }, [x.title]),
+            h("span", { class: "ell grow" }, [trText(x.title)]),
             h("span", { class: "row tiny fg2" }, [x.agentId ? [dot(colorOf(state, x.agentId), "sm"), nameOf(state, x.agentId)] : t("tasks.unassigned")]),
           ]),
         ),
@@ -423,7 +434,7 @@
           h("div", { class: "row wrap" }, [
             h("span", { class: "small muted" }, [t("goal.agent")]),
             running.length ? h("div", { style: { width: "180px" } }, [who]) : h("span", { class: "small muted" }, [t("goal.noIdle")]),
-            button(t("goal.split"), () => (goal.value.trim() && who.value ? post("splitGoal", { goal: goal.value, agentId: who.value }) : goal.focus()), "primary", { disabled: !running.length || undefined }),
+            button(t("goal.split"), () => (goal.value.trim() && who.value ? postToAgents("splitGoal", { goal: goal.value, agentId: who.value }, ["goal"]) : goal.focus()), "primary", { disabled: !running.length || undefined }),
           ]),
         ]),
       ]),
@@ -437,18 +448,20 @@
     if (g.status === "failed") return h("div", { class: "card card-pad col" }, [head, h("div", { class: "small error-text" }, [t("goal.failed", g.error || "")])]);
     const rows = g.tasks.map((x) => {
       const keep = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", checked: true, "aria-label": t("goal.keep") }));
-      const title = /** @type {HTMLInputElement} */ (h("input", { value: x.title, "aria-label": t("task.title") }));
+      const shownTitle = trText(x.title);
+      const title = /** @type {HTMLInputElement} */ (h("input", { value: shownTitle, "aria-label": t("task.title") }));
       const agent = /** @type {HTMLSelectElement} */ (h("select", { "aria-label": t("agent") }, [h("option", { value: "" }, [t("tasks.unassigned")]), ...state.agents.map((a) => h("option", { value: a.id, selected: a.id === x.agentId || undefined }, [a.name]))]));
       const el = h("div", { class: "goal-row" }, [
         keep,
         h("div", { class: "col tight grow" }, [
           title,
-          x.description ? h("div", { class: "tiny fg2 clamp" }, [x.description]) : null,
-          h("div", { class: "tiny muted" }, [[x.dependsOn.length ? t("goal.after", x.dependsOn.map((d) => (g.tasks.find((y) => y.key === d) || { title: d }).title).join(", ")) : "", x.scope.length ? t("task.scopeIs", x.scope.join(", ")) : ""].filter(Boolean).join(" · ")]),
+          x.description ? h("div", { class: "tiny fg2 clamp" }, [trText(x.description)]) : null,
+          h("div", { class: "tiny muted" }, [[x.dependsOn.length ? t("goal.after", x.dependsOn.map((d) => trText((g.tasks.find((y) => y.key === d) || { title: d }).title)).join(", ")) : "", x.scope.length ? t("task.scopeIs", x.scope.join(", ")) : ""].filter(Boolean).join(" · ")]),
         ]),
         h("div", { style: { width: "150px" } }, [agent]),
       ]);
-      return { el, value: () => (keep.checked ? { ...x, title: title.value.trim() || x.title, agentId: agent.value || undefined } : undefined) };
+      // Unchanged titles go back as the agent wrote them; changed ones are the person's text.
+      return { el, value: () => (keep.checked ? { ...x, title: title.value.trim() && title.value !== shownTitle ? title.value.trim() : x.title, agentId: agent.value || undefined } : undefined) };
     });
     const auto = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: `auto-${g.id}` }));
     const planFirst = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: `plan-${g.id}` }));
@@ -460,10 +473,12 @@
         h("label", { class: "row small", for: `auto-${g.id}` }, [auto, t("task.autoStart")]),
         h("label", { class: "row small", for: `plan-${g.id}` }, [planFirst, t("task.planFirst")]),
         h("span", { class: "spacer" }),
-        button(t("goal.accept"), () => {
+        button(t("goal.accept"), async () => {
           const tasks = rows.map((r) => r.value()).filter(Boolean);
           const kept = new Set(tasks.map((x) => x.key));
-          post("acceptGoal", { id: g.id, tasks: tasks.map((x) => ({ ...x, dependsOn: x.dependsOn.filter((d) => kept.has(d)) })), autoStart: auto.checked, planFirst: planFirst.checked });
+          const titles = await toAgents(Object.fromEntries(tasks.map((x) => [x.key, x.title])));
+          if (!titles) return;
+          post("acceptGoal", { id: g.id, tasks: tasks.map((x) => ({ ...x, title: titles.fields[x.key] || x.title, dependsOn: x.dependsOn.filter((d) => kept.has(d)) })), autoStart: auto.checked, planFirst: planFirst.checked });
         }, "primary"),
       ]),
     ]);
@@ -490,9 +505,10 @@
           h("div", {}, [
             button(
               t("task.create"),
-              () => {
+              async () => {
                 if (!title.value.trim()) return title.focus();
-                post("createTask", { title: title.value, description: desc.value, agentId: agent.value || undefined, dependsOn: [...deps.selectedOptions].map((o) => o.value), scope: scope.value.split(",").map((x) => x.trim()).filter(Boolean), autoStart: auto.checked, planFirst: planFirst.checked || undefined });
+                const sent = await postToAgents("createTask", { title: title.value, description: desc.value, agentId: agent.value || undefined, dependsOn: [...deps.selectedOptions].map((o) => o.value), scope: scope.value.split(",").map((x) => x.trim()).filter(Boolean), autoStart: auto.checked, planFirst: planFirst.checked || undefined }, ["title", "description"]);
+                if (!sent) return;
                 title.value = "";
                 desc.value = "";
               },
@@ -520,13 +536,13 @@
       if (x.status !== "in_progress") actions.push(button(t("task.remove"), () => post("taskAction", { id: x.id, action: "remove" }), "ghost sm"));
       list.append(
         h("div", { class: "card card-pad col tight" }, [
-          h("div", { class: "row" }, [taskPill(x), h("span", { class: "strong ell grow" }, [`${x.id} · ${x.title}`]), x.autoStart ? h("span", { class: "tag", title: t("task.autoHint") }, [t("task.auto")]) : null]),
+          h("div", { class: "row" }, [taskPill(x), h("span", { class: "strong ell grow" }, [`${x.id} · ${trText(x.title)}`]), x.autoStart ? h("span", { class: "tag", title: t("task.autoHint") }, [t("task.auto")]) : null]),
           h("div", { class: "row tiny fg2 wrap" }, [
             x.agentId ? [dot(colorOf(state, x.agentId), "sm"), nameOf(state, x.agentId)] : t("tasks.unassigned"),
             x.dependsOn.length ? ` · ${t("task.after", x.dependsOn.join(", "))}` : "",
             x.scope.length ? ` · ${t("task.scopeIs", x.scope.join(", "))}` : "",
           ]),
-          x.description ? h("div", { class: "small pre fg2" }, [x.description]) : null,
+          x.description ? h("div", { class: "small pre fg2" }, [trText(x.description)]) : null,
           x.outOfScope && x.outOfScope.length ? h("div", { class: "small error-text" }, [t("task.outOfScope", x.outOfScope.join(", "))]) : null,
           planBlock(x),
           x.summary ? h("details", {}, [h("summary", { class: "small" }, [t("task.summary")]), h("div", { class: "small pre" }, [x.summary])]) : null,
@@ -542,18 +558,20 @@
     const p = x.plan;
     if (!p) return x.planFirst ? h("div", { class: "tiny muted" }, [t("plan.firstNote")]) : null;
     if (p.state === "drafting") return h("div", { class: "row small muted" }, [h("span", { class: "dot sm pulse", style: { background: "var(--sy-working)" } }), t("plan.drafting")]);
-    if (p.state === "approved") return h("details", {}, [h("summary", { class: "small" }, [t("plan.approved")]), h("div", { class: "small pre fg2" }, [p.text || ""])]);
-    const text = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: Math.min(10, (p.text || "").split("\n").length + 1), "aria-label": t("plan.edit") }));
-    text.value = p.text || "";
+    if (p.state === "approved") return h("details", {}, [h("summary", { class: "small" }, [t("plan.approved")]), trBlock(p.text || "", (shown) => h("div", { class: "small pre fg2" }, [shown]))]);
+    const shownPlan = trText(p.text || "");
+    const text = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: Math.min(10, shownPlan.split("\n").length + 1), "aria-label": t("plan.edit") }));
+    text.value = shownPlan;
     const feedback = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("plan.feedbackPh"), "aria-label": t("plan.feedback") }));
     return h("div", { class: "plan-review col" }, [
       h("div", { class: "row small strong st-needs" }, [icon("task", 14), p.rounds > 1 ? t("plan.proposedAgain", p.rounds) : t("plan.proposed")]),
       p.changedFiles ? h("div", { class: "small error-text" }, [t("plan.changedFiles")]) : null,
       text,
       h("div", { class: "row wrap" }, [
-        button(t("plan.approve"), () => post("approvePlan", { id: x.id, plan: text.value }), "primary sm"),
+        // Unchanged, the plan goes back as the agent wrote it; edited, it is the person's text.
+        button(t("plan.approve"), () => (text.value === shownPlan ? post("approvePlan", { id: x.id }) : postToAgents("approvePlan", { id: x.id, plan: text.value }, ["plan"])), "primary sm"),
         h("div", { class: "grow", style: { minWidth: "200px" } }, [feedback]),
-        button(t("plan.revise"), () => feedback.value.trim() ? post("revisePlan", { id: x.id, feedback: feedback.value }) : feedback.focus(), "sm"),
+        button(t("plan.revise"), () => feedback.value.trim() ? postToAgents("revisePlan", { id: x.id, feedback: feedback.value }, ["feedback"]) : feedback.focus(), "sm"),
       ]),
     ]);
   }
@@ -575,7 +593,7 @@
           rationale,
           pins,
           h("p", { class: "tiny muted" }, [t("dec.pinHint")]),
-          h("div", {}, [button(t("dec.add"), () => title.value.trim() && decision.value.trim() && post("addDecision", { title: title.value, decision: decision.value, rationale: rationale.value, pins: pins.value }), "primary")]),
+          h("div", {}, [button(t("dec.add"), () => title.value.trim() && decision.value.trim() && postToAgents("addDecision", { title: title.value, decision: decision.value, rationale: rationale.value, pins: pins.value }, ["title", "decision", "rationale"]), "primary")]),
         ]),
       ]),
     );
@@ -586,9 +604,9 @@
       const stale = anchors.filter((x) => x.state !== "current");
       page.append(
         h("div", { class: "card card-pad col tight" }, [
-          h("div", { class: "row" }, [h("span", { class: `pill ${d.status === "proposed" ? "needs" : d.status === "accepted" ? "" : "todo"}` }, [t(`dec.${d.status}`)]), h("span", { class: "strong grow" }, [`${d.id} · ${d.title}`])]),
-          h("div", {}, [d.decision]),
-          d.rationale ? h("div", { class: "small fg2" }, [t("dec.whyIs", d.rationale)]) : null,
+          h("div", { class: "row" }, [h("span", { class: `pill ${d.status === "proposed" ? "needs" : d.status === "accepted" ? "" : "todo"}` }, [t(`dec.${d.status}`)]), h("span", { class: "strong grow" }, [`${d.id} · ${trText(d.title)}`])]),
+          h("div", {}, [trText(d.decision)]),
+          d.rationale ? h("div", { class: "small fg2" }, [t("dec.whyIs", trText(d.rationale))]) : null,
           ...anchors.map((x) =>
             h("div", { class: "row small" }, [
               icon("pin", 13),
@@ -617,7 +635,7 @@
     page.append(
       h("details", { class: "card card-pad form" }, [
         h("summary", { class: "strong" }, [t("msg.new")]),
-        h("div", { class: "col" }, [h("div", { style: { width: "220px" } }, [to]), subject, body, h("div", {}, [button(t("detail.send"), () => subject.value.trim() && post("sendMessage", { to: to.value, kind: "note", subject: subject.value, body: body.value }), "primary")])]),
+        h("div", { class: "col" }, [h("div", { style: { width: "220px" } }, [to]), subject, body, h("div", {}, [button(t("detail.send"), () => subject.value.trim() && postToAgents("sendMessage", { to: to.value, kind: "note", subject: subject.value, body: body.value }, ["subject", "body"]), "primary")])]),
       ]),
     );
     const list = [...state.messages].sort((a, b) => (a.status === "held" ? -1 : 0) - (b.status === "held" ? -1 : 0) || b.createdAt.localeCompare(a.createdAt));
@@ -626,8 +644,8 @@
       page.append(
         h("div", { class: "card card-pad col tight" }, [
           h("div", { class: "row" }, [h("span", { class: "pill" }, [t(`msg.kind.${m.kind}`)]), dot(colorOf(state, m.from), "sm"), h("span", { class: "strong" }, [`${nameOf(state, m.from)} → ${nameOf(state, m.to)}`]), h("span", { class: "spacer" }), h("span", { class: `tiny ${m.status === "held" ? "st-needs" : "muted"}` }, [t(`msg.${m.status}`)])]),
-          h("div", {}, [m.subject]),
-          m.body ? h("div", { class: "small pre fg2" }, [m.body]) : null,
+          h("div", {}, [trText(m.subject)]),
+          m.body ? h("div", { class: "small pre fg2" }, [trText(m.body)]) : null,
           m.files.length ? h("div", { class: "tiny muted mono" }, [m.files.join(", ")]) : null,
           m.flags.length ? h("div", { class: "small error-text" }, [t("msg.heldWhy", m.flags.join(", "))]) : null,
           m.status === "held" ? h("div", { class: "row" }, [button(t("needs.release"), () => post("messageAction", { id: m.id, action: "release" }), "sm"), button(t("needs.reject"), () => post("messageAction", { id: m.id, action: "reject" }), "primary sm")]) : null,
@@ -672,6 +690,7 @@
   }
 
   const update = guardedRender(root, render);
+  useTranslation((m) => vscode.postMessage(m), () => update(true));
   window.addEventListener("message", (e) => {
     if (e.data?.type === "state") {
       msg = e.data;

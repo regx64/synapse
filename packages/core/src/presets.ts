@@ -42,9 +42,11 @@ const BUILTIN: PresetInfo[] = [
     id: "gemini",
     name: "Gemini",
     command: "gemini",
-    args: ["--experimental-acp"],
+    // --skip-trust: the agent works in its own Synapse worktree, under Synapse's policy;
+    // without it, Gemini CLI (0.73+) refuses to run in a folder it was not told to trust.
+    args: ["--acp", "--skip-trust"],
     color: "#5b9dff",
-    notes: "Gemini CLI in ACP mode (needs `gemini` on PATH). Not part of the MVP: a third agent is out of scope until G2.",
+    notes: "Gemini CLI in ACP mode (needs `gemini` 0.73 or later on PATH). Uses GEMINI_API_KEY (free from Google AI Studio) or the Google sign-in you made with Gemini CLI. Not part of the MVP: a third agent is out of scope until G2.",
   },
 ];
 

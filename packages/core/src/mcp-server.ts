@@ -94,10 +94,16 @@ async function connectCore(): Promise<{ core: JsonRpcPeer; agentId: string }> {
   return { core, agentId: hello.agentId };
 }
 
-const text = (value: unknown) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
+/**
+ * A tool result. Structured results are objects, never bare arrays: MCP's
+ * `structuredContent` is a record, and clients that derive it from JSON text
+ * (Gemini CLI) reject a top-level array.
+ */
+const text = (value: string | Record<string, unknown>) =>
+  typeof value === "string" ? { content: [{ type: "text", text: value }] } : { content: [{ type: "text", text: JSON.stringify(value, null, 2) }], structuredContent: value };
 
 function describeTasks(tasks: Task[], me: string) {
-  return tasks.map((t) => ({
+  return { tasks: tasks.map((t) => ({
     id: t.id,
     title: t.title,
     status: t.status,
@@ -107,7 +113,7 @@ function describeTasks(tasks: Task[], me: string) {
     dependsOn: t.dependsOn,
     scope: t.scope,
     description: t.description,
-  }));
+  })) };
 }
 
 function describeMessages(list: AgentMessage[]) {
@@ -124,14 +130,14 @@ function parsePinSpec(spec: string): { path: string; symbol?: string } {
 }
 
 function describeDecisions(list: Decision[]) {
-  return list.map((d) => ({
+  return { decisions: list.map((d) => ({
     id: d.id,
     title: d.title,
     decision: d.decision,
     rationale: d.rationale,
     tags: d.tags,
     appliesTo: d.anchors?.map((a) => (a.symbol ? `${a.path}#${a.symbol}` : a.path)),
-  }));
+  })) };
 }
 
 async function main(): Promise<void> {

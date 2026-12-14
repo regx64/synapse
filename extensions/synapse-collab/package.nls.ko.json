@@ -72,5 +72,12 @@
   "cmd.nextAgent": "다음 에이전트",
   "cmd.previousAgent": "이전 에이전트",
   "cmd.focusGuidance": "선택한 에이전트에게 지시 추가",
-  "cmd.reviewAgent": "다른 에이전트에게 변경 검토 요청…"
+  "cmd.reviewAgent": "다른 에이전트에게 변경 검토 요청…",
+  "config.translation.agentsInEnglish": "에이전트에게 영어로 보냅니다. 에이전트에게 쓰는 글(메시지, 지시, 작업, 계획 수정 요청, 목표, 의견, 결정)을 번역하고, 보내기 전에 영어를 확인합니다. 편집기 언어가 영어가 아닐 때 적용됩니다.",
+  "config.translation.showTranslated": "에이전트의 답(대화, 계획, 제안한 작업, 리뷰 의견, 메시지)을 내 언어로 보여 줍니다. 원문은 한 번 눌러 볼 수 있습니다.",
+  "config.translation.engine": "번역에 쓸 것.",
+  "config.translation.engine.local": "이 컴퓨터의 내장 모델 (키 필요 없음, 오프라인 가능, 처음 한 번 1.8GB 다운로드).",
+  "config.translation.engine.gemini": "내 키로 쓰는 Google Gemini API (Synapse: 번역용 Gemini API 키 설정). 품질이 더 좋지만 글이 Google로 전송됩니다.",
+  "config.translation.geminiModel": "번역에 쓸 Gemini 모델.",
+  "command.setTranslationKey": "번역용 Gemini API 키 설정"
 }

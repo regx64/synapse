@@ -72,5 +72,12 @@
   "cmd.nextAgent": "Next Agent",
   "cmd.previousAgent": "Previous Agent",
   "cmd.focusGuidance": "Give Guidance to the Selected Agent",
-  "cmd.reviewAgent": "Ask an Agent to Review Another's Changes…"
+  "cmd.reviewAgent": "Ask an Agent to Review Another's Changes…",
+  "config.translation.agentsInEnglish": "Send agents English: what you write to them (messages, guidance, tasks, plan feedback, goals, comments, decisions) is translated, and you check the English before it is sent. Applies when the editor's language is not English.",
+  "config.translation.showTranslated": "Show agents' replies (conversation, plans, proposed tasks, review comments, messages) in your language, with the original a click away.",
+  "config.translation.engine": "What translates.",
+  "config.translation.engine.local": "Built-in model on this computer (no key, works offline; a one-time 1.8 GB download).",
+  "config.translation.engine.gemini": "Google's Gemini API with your own key (Synapse: Set Gemini API Key for Translation). Better quality; the text is sent to Google.",
+  "config.translation.geminiModel": "Gemini model used for translation.",
+  "command.setTranslationKey": "Set Gemini API Key for Translation"
 }

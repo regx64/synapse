@@ -48,6 +48,8 @@ export class AgentManager {
   /** Tool calls that went through a permission request, and raw inputs seen, for the audit log. */
   private readonly askedToolCalls = new Set<string>();
   private readonly toolInputs = new Map<string, unknown>();
+  /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
+  private readonly afterTool = new Set<string>();
 
   constructor(private readonly deps: AgentManagerDeps) {}
 
@@ -210,6 +212,7 @@ export class AgentManager {
     // Guidance left over (the agent stopped before it could be given) rides along.
     const pending = agent.guidance ?? [];
     const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
+    this.afterTool.delete(id);
     this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}` });
     this.runTurn(id, proc, full);
@@ -564,12 +567,18 @@ export class AgentManager {
         if (!text) return;
         const kind = update.sessionUpdate === "agent_message_chunk" ? "message" : "thought";
         this.store.emitEvent("agent.output", { agentId, kind, text });
-        if (kind === "message") this.patchQuietly(agentId, { lastMessage: truncateTail((agent.lastMessage ?? "") + text, MAX_MESSAGE_TAIL) });
+        if (kind === "message") {
+          // Real agents stream one text across tool calls: keep each stretch its own paragraph.
+          const before = agent.lastMessage ?? "";
+          const sep = this.afterTool.delete(agentId) && before && !before.endsWith("\n") ? "\n\n" : "";
+          this.patchQuietly(agentId, { lastMessage: truncateTail(before + sep + text, MAX_MESSAGE_TAIL) });
+        }
         return;
       }
       case "tool_call":
       case "tool_call_update": {
         const u = update as AcpToolCallUpdate;
+        this.afterTool.add(agentId);
         const calls = [...agent.toolCalls];
         const idx = calls.findIndex((c) => c.id === u.toolCallId);
         const prev: ToolCallSummary | undefined = idx >= 0 ? calls[idx] : undefined;

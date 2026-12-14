@@ -12,6 +12,12 @@ fs.rmSync(out, { recursive: true, force: true });
 // Every bundle reports its inputs, so the notices list exactly what ships.
 const inputs = new Set();
 const collect = (result) => Object.keys(result.metafile?.inputs ?? {}).forEach((i) => inputs.add(i));
+const packageDirOf = (file) => {
+  for (let d = path.dirname(file); d !== path.dirname(d); d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, "package.json"))) return d;
+  }
+  throw new Error(`no package.json above ${file}`);
+};
 
 collect(await build({
   metafile: true,
@@ -38,6 +44,44 @@ collect(await build({ ...esmm, entryPoints: [require.resolve("@synapse/core/main
 collect(await build({ ...esmm, entryPoints: [path.join(path.dirname(require.resolve("@synapse/core/main")), "mcp-server.js")], outfile: path.join(out, "core", "mcp-server.mjs") }));
 collect(await build({ ...esmm, entryPoints: [path.join(path.dirname(require.resolve("@synapse/mock-agent/package.json")), "dist/src/main.js")], outfile: path.join(out, "core", "mock-agent.mjs") }));
 
+// The built-in translator: transformers.js bundled into a worker; ONNX Runtime
+// (native) copied next to it, for the platform being built only. Image
+// support (sharp) is not used and left out.
+const noSharp = {
+  name: "no-sharp",
+  setup(b) {
+    b.onResolve({ filter: /^sharp$/ }, () => ({ path: "sharp", namespace: "no-sharp" }));
+    b.onLoad({ filter: /.*/, namespace: "no-sharp" }, () => ({ contents: "export default {};" }));
+  },
+};
+collect(await build({ ...esmm, entryPoints: ["src/translate/worker.ts"], outfile: path.join(out, "translate", "worker.mjs"), external: ["onnxruntime-node"], plugins: [noSharp] }));
+const ortRequire = createRequire(require.resolve("@huggingface/transformers"));
+// The package's own folder (some packages have nested package.json files for module types).
+const packageRoot = (file, name) => {
+  for (let d = path.dirname(file); d !== path.dirname(d); d = path.dirname(d)) {
+    const pj = path.join(d, "package.json");
+    if (fs.existsSync(pj) && JSON.parse(fs.readFileSync(pj, "utf8")).name === name) return d;
+  }
+  throw new Error(`${name}: package folder not found above ${file}`);
+};
+const ortNode = packageRoot(ortRequire.resolve("onnxruntime-node"), "onnxruntime-node");
+const ortCommon = packageRoot(createRequire(path.join(ortNode, "package.json")).resolve("onnxruntime-common"), "onnxruntime-common");
+const platform = process.env.SYNAPSE_TARGET_PLATFORM || process.platform;
+const arch = process.env.SYNAPSE_TARGET_ARCH || process.arch;
+const ortOut = path.join(out, "translate", "node_modules");
+for (const [name, dir] of [["onnxruntime-common", ortCommon], ["onnxruntime-node", ortNode]]) {
+  const dst = path.join(ortOut, name);
+  fs.mkdirSync(dst, { recursive: true });
+  fs.copyFileSync(path.join(dir, "package.json"), path.join(dst, "package.json"));
+  fs.cpSync(path.join(dir, "dist"), path.join(dst, "dist"), { recursive: true, filter: (f) => !f.endsWith(".map") && !f.endsWith(".d.ts") });
+}
+const binSrc = path.join(ortNode, "bin", "napi-v3", platform, arch);
+const binDst = path.join(ortOut, "onnxruntime-node", "bin", "napi-v3", platform, arch);
+fs.mkdirSync(binDst, { recursive: true });
+// GPU providers (CUDA, TensorRT) are left out: the translator runs on the CPU.
+// On Linux the binding loads libonnxruntime.so.1; the identical versioned copy is left out.
+for (const f of fs.readdirSync(binSrc)) if (!/providers_(cuda|tensorrt|shared)|\.so\.\d+\.\d+\.\d+$/.test(f)) fs.copyFileSync(path.join(binSrc, f), path.join(binDst, f));
+
 // tree-sitter runtime and the grammars synapse-core parses.
 const wasmDir = path.join(out, "core", "wasm");
 fs.mkdirSync(wasmDir, { recursive: true });
@@ -55,15 +99,10 @@ for (const input of inputs) {
   if (!m) continue;
   const [, dirRel, name] = m;
   if (name.startsWith("@synapse/") || packages.has(name)) continue; // @synapse/*: this repository, MIT
+  if (name === "onnxruntime-common") continue; // its notice is in licenses/runtime (the package ships none)
   packages.set(name, fs.realpathSync(path.resolve(dirRel)));
 }
 // Copied rather than bundled: the tree-sitter runtime's wasm and the grammars.
-const packageDirOf = (file) => {
-  for (let d = path.dirname(file); d !== path.dirname(d); d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, "package.json"))) return d;
-  }
-  throw new Error(`no package.json above ${file}`);
-};
 packages.set("web-tree-sitter", packageDirOf(coreRequire.resolve("web-tree-sitter")));
 packages.set("tree-sitter-wasms", packageDirOf(coreRequire.resolve("tree-sitter-wasms/out/tree-sitter-go.wasm")));
 const licenseText = (dir) => {
@@ -77,6 +116,7 @@ for (const [name, dir] of [...packages].sort(([a], [b]) => a.localeCompare(b))) 
   if (!text) throw new Error(`${name} ships in the bundle but has no license file; add its license text to licenses/`);
   sections.push(`${name} ${pkg.version} (${pkg.license ?? "see license"})\n\n${text}`);
 }
+for (const f of fs.readdirSync(path.resolve("licenses", "runtime")).sort()) sections.push(fs.readFileSync(path.resolve("licenses", "runtime", f), "utf8").trim());
 const grammarsDir = path.resolve("licenses", "grammars");
 for (const f of fs.readdirSync(grammarsDir).sort()) sections.push(fs.readFileSync(path.join(grammarsDir, f), "utf8").trim());
 // Fonts in media/fonts (SIL Open Font License 1.1).

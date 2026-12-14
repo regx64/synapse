@@ -134,3 +134,13 @@
 .plan-review textarea { font-family: var(--sy-mono); font-size: 12px; }
 .goal-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--sy-line); }
 .goal-row > input[type="checkbox"] { margin-top: 8px; }
+
+/* Translation: the person checks the English before it goes to an agent; agents' text shows translated. */
+.tr-dialog { background: var(--sy-card); color: inherit; border: 1px solid var(--sy-line); border-radius: 10px; padding: 16px; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.tr-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.tr-dialog h2 { font-size: 14px; margin: 0; }
+.tr-dialog textarea { width: 100%; }
+.tr-field { gap: 4px; }
+.tr-orig { border-left: 2px solid var(--sy-line); padding-left: 8px; }
+.tr-actions { margin-top: 12px; justify-content: flex-end; }
+.tr-toggle { display: inline-block; margin-top: 2px; }
