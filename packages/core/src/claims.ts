@@ -4,7 +4,7 @@ import * as path from "node:path";
 import type { AgentOwnership, AgentState, Conflict, FileChange } from "@synapse/protocol";
 import { detectConflictsChecked } from "./conflicts.js";
 import { runGit, showFile } from "./git.js";
-import { diffLines, oldRanges, toOld, touching, type Hunk } from "./linediff.js";
+import { diffLines, oldRanges, similarity, toOld, touching, type Hunk } from "./linediff.js";
 import { diffSymbols, type FileDetail, type OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
 import { languageFor, parseSource } from "./symbols.js";
@@ -86,16 +86,32 @@ export class ClaimService {
 
   private async checkLines(me: AgentState, rel: string, edit: ProposedEdit): Promise<Overlap | undefined> {
     const agentId = me.id;
-    const others = this.store.listAgents().filter((a) => a.id !== agentId && this.ownership.detailsFor(a.id).has(rel));
-    if (!others.length) return undefined;
-    const base = await this.baseText(me, rel);
-    if (base === undefined) return undefined;
-    for (const other of others) {
-      const d = this.ownership.detailsFor(other.id).get(rel)!;
-      // Only comparable when both started from the same version of the file.
-      if ((d.oldText ?? null) !== (base ?? null)) continue;
-      const hit = await editCollides(base, d.newText, edit.before, edit.after);
-      if (hit) return { holder: other.id, path: rel, lines: hit, taskId: other.currentTaskId };
+    const mine = this.ownership.detailsFor(agentId);
+    // A new file like one this agent deleted: the file is being moved (as git's rename detection sees it).
+    const from = edit.before === null ? movedHere(mine, edit.after) : undefined;
+    const paths = from ? [rel, from] : [rel];
+    for (const p of paths) {
+      const others = this.store.listAgents().filter((a) => a.id !== agentId && this.ownership.detailsFor(a.id).has(p));
+      if (!others.length) continue;
+      const myDetail = mine.get(p);
+      // Moved here by both: compare with the version they both started from.
+      const base = await this.baseText(me, p);
+      if (base === undefined) continue;
+      for (const other of others) {
+        const theirs = this.ownership.detailsFor(other.id);
+        const d = theirs.get(p)!;
+        let b = base;
+        if (p === rel && myDetail?.movedFrom && myDetail.movedFrom === d.movedFrom) {
+          b = (await this.baseText(me, myDetail.movedFrom)) ?? null;
+          if ((theirs.get(d.movedFrom)?.oldText ?? null) !== b) continue;
+        } else if ((d.oldText ?? null) !== (base ?? null)) continue; // Only comparable when both started from the same version.
+        const side: Side =
+          p === from
+            ? { before: base, text: null, movedTo: rel, movedText: edit.after }
+            : { before: edit.before, text: edit.after, movedFrom: myDetail?.movedFrom };
+        const hit = await fileCollides(b, side, sideOf(theirs, p));
+        if (hit) return { holder: other.id, path: p, lines: hit, taskId: other.currentTaskId };
+      }
     }
     return undefined;
   }
@@ -375,6 +391,60 @@ export async function editCollides(base: string | null, theirs: string | null, b
   if (!(await addsConflict(base, theirs, before, after))) return undefined;
   // Too large to diff here: git found the conflict, the lines are not known.
   return hit ?? [1, Math.max(1, (base ?? "").split("\n").length)];
+}
+
+/** One agent's change to a file: its text now (null: deleted), or where it moved it. */
+export interface Side {
+  /** The file before this change (for an edit: before the edit; otherwise the base). */
+  before?: string | null;
+  text: string | null;
+  /** Moved to this path, where its text is `movedText`. */
+  movedTo?: string;
+  movedText?: string | null;
+  /** Moved here from this path. */
+  movedFrom?: string;
+}
+
+/** The other agent's change to `rel`, from its ownership details, following a move. */
+export function sideOf(details: Map<string, FileDetail>, rel: string): Side {
+  const d = details.get(rel);
+  if (!d) return { text: null };
+  return { text: d.newText, movedTo: d.movedTo, movedText: d.movedTo ? (details.get(d.movedTo)?.newText ?? null) : undefined, movedFrom: d.movedFrom };
+}
+
+/** A file this agent deleted that `text` is at least half like: the file it is moving. */
+export function movedHere(details: Map<string, FileDetail>, text: string): string | undefined {
+  let best: { path: string; score: number } | undefined;
+  for (const d of details.values()) {
+    if (d.status !== "deleted" || d.movedTo || d.oldText === null) continue;
+    const score = similarity(d.oldText, text);
+    if (score >= 0.5 && (!best || score > best.score)) best = { path: d.path, score };
+  }
+  return best?.path;
+}
+
+/**
+ * Whether my change to a file (`mine`) collides with another agent's change
+ * to the same file (`theirs`), both made from `base`, following moves as
+ * git's merge does: a change to a file the other agent moved goes to where
+ * they moved it, and theirs comes along to where I moved it; a file one side
+ * moved and the other deleted, or moved to two different places, is a
+ * conflict. Returns the lines it touches (base version), as editCollides.
+ */
+export async function fileCollides(base: string | null, mine: Side, theirs: Side): Promise<[number, number] | undefined> {
+  const whole = (): [number, number] => [1, Math.max(1, (base ?? "").split("\n").length)];
+  const before = mine.before === undefined ? base : mine.before;
+  const collides = async (their: string | null, after: string | null) =>
+    after === null ? ((await addsConflict(base, their, before, null)) ? whole() : undefined) : editCollides(base, their, before, after);
+  // Both moved the same file here: decided where it was.
+  if (mine.movedFrom && mine.movedFrom === theirs.movedFrom) return undefined;
+  if (theirs.movedTo) {
+    if (mine.movedTo) return mine.movedTo === theirs.movedTo ? collides(theirs.movedText ?? null, mine.movedText ?? null) : whole();
+    if (mine.text === null) return whole();
+    return collides(theirs.movedText ?? null, mine.text);
+  }
+  if (mine.movedTo) return theirs.text === null ? whole() : collides(theirs.text, mine.movedText ?? null);
+  return collides(theirs.text, mine.text);
 }
 
 export async function addsConflict(base: string | null, theirs: string | null, before: string | null, after: string | null): Promise<boolean> {

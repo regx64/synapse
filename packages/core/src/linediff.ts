@@ -131,3 +131,20 @@ export function touching(a: [number, number][], b: [number, number][], gap = 1):
   for (const [s1, e1] of a) for (const [s2, e2] of b) if (s1 <= e2 + gap && s2 <= e1 + gap) return [Math.max(1, Math.floor(Math.min(s1, s2))), Math.ceil(Math.max(e1, e2))];
   return undefined;
 }
+
+/**
+ * How alike two texts are, 0 to 1: the share of lines kept, counted on the
+ * larger text. Git takes a deleted file and an added one at least half
+ * alike as one file moved (rename detection), and so does Synapse.
+ */
+export function similarity(a: string, b: string): number {
+  if (a === b) return 1;
+  const la = splitLines(a).length;
+  const lb = splitLines(b).length;
+  const most = Math.max(la, lb);
+  if (!most) return 1;
+  const hunks = diffLines(a, b);
+  if (!hunks) return 0;
+  const removed = hunks.reduce((n, h) => n + h.oldCount, 0);
+  return (la - removed) / most;
+}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { SynapseCore } from "../src/index.js";
-import { addsConflict, conflicts } from "../src/claims.js";
+import { addsConflict, conflicts, fileCollides } from "../src/claims.js";
 import { SHOP, gitOut, makeRepo, waitFor } from "../src/testing.js";
 
 const LINE2 = "return total - (total * percent) / 100;";
@@ -162,6 +162,51 @@ test("changing a signature another agent's new code calls is stopped; a compatib
     a = await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: "applyDiscount(total: number, percent: number)", replace: "applyDiscount(total: number, percent: number, cap = Infinity)" } }]);
     assert.doesNotMatch(a.lastMessage ?? "", /stopped/);
     assert.match(fs.readFileSync(path.join(alpha.worktree.path, "src/pricing.ts"), "utf8"), /cap = Infinity/);
+  } finally {
+    await core.close();
+  }
+});
+
+test("files moved: an edit follows the move as git's merge does", async () => {
+  const text = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  const edited = text.replace("line 3\n", "line three\n");
+  // They moved it; I change it: my change goes to where they moved it.
+  assert.equal(await fileCollides(text, { text: edited }, { text: null, movedTo: "b/x.txt", movedText: text }), undefined);
+  // Unless they also changed those lines there.
+  assert.ok(await fileCollides(text, { text: edited }, { text: null, movedTo: "b/x.txt", movedText: text.replace("line 3\n", "line 3!\n") }));
+  // They moved it; I delete it (and the other way round): git cannot merge that.
+  assert.ok(await fileCollides(text, { text: null }, { text: null, movedTo: "b/x.txt", movedText: text }));
+  assert.ok(await fileCollides(text, { text: null, movedTo: "b/x.txt", movedText: text }, { text: null }));
+  // I move it; they change it: theirs comes along.
+  assert.equal(await fileCollides(text, { text: null, movedTo: "b/x.txt", movedText: text }, { text: edited }), undefined);
+  // Both move it: to the same place it merges, to two places it does not.
+  assert.equal(await fileCollides(text, { text: null, movedTo: "b/x.txt", movedText: edited }, { text: null, movedTo: "b/x.txt", movedText: text }), undefined);
+  assert.ok(await fileCollides(text, { text: null, movedTo: "b/x.txt", movedText: text }, { text: null, movedTo: "c/x.txt", movedText: text }));
+  // Both deleted it: nothing to merge.
+  assert.equal(await fileCollides(text, { text: null }, { text: null }), undefined);
+});
+
+test("an edit to a file another agent moved goes through; moving a file another agent deleted is stopped", async () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `export const v${i + 1} = ${i + 1};`).join("\n") + "\n";
+  const repo = makeRepo({ ...SHOP, "src/values.ts": lines, "src/old.ts": lines.replace(/v(\d+)/g, "w$1") });
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    const alpha = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    const beta = await core.agents.add({ preset: "mock", id: "beta", name: "Beta" });
+    // Alpha moves src/values.ts to lib/values.ts and deletes src/old.ts.
+    gitOut(alpha.worktree.path, "mv", "src/values.ts", "lib-values.ts");
+    gitOut(alpha.worktree.path, "rm", "-q", "src/old.ts");
+    await core.refreshOwnership();
+    const edit = (p: string, before: string | null, after: string) => core.claims.check("beta", { path: p, before, after });
+    // Beta edits the file Alpha moved: git carries the change to lib-values.ts.
+    assert.equal(await edit("src/values.ts", lines, lines.replace("v3 = 3", "v3 = 30")), undefined);
+    // Beta moves src/old.ts (deletes it, writes it elsewhere), which Alpha deleted: stopped.
+    fs.rmSync(path.join(beta.worktree.path, "src/old.ts"));
+    await core.refreshOwnership();
+    const old = lines.replace(/v(\d+)/g, "w$1");
+    const o = await edit("lib/old.ts", null, old);
+    assert.equal(o?.holder, "alpha");
+    assert.equal(o?.path, "src/old.ts");
   } finally {
     await core.close();
   }
