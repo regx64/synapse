@@ -6,7 +6,7 @@
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
   const UI = /** @type {any} */ (window).SynapseUI;
-  const { t, h, icon, iconButton, segmented, dot, statusOf, statusEl, taskOf, planOf, progress, filesOf, approvalText, testsEl, diffstat, ago, guardedRender, draftArea } = UI;
+  const { t, h, icon, iconButton, segmented, dot, statusOf, statusEl, taskOf, optionLabel, planOf, progress, filesOf, approvalText, testsEl, diffstat, ago, guardedRender, draftArea } = UI;
   const root = /** @type {HTMLElement} */ (document.getElementById("root"));
   const saved = vscode.getState() || {};
   /** @type {any} */
@@ -217,7 +217,7 @@
       h(
         "div",
         { class: "row wrap" },
-        ap.options.map((o) => h("button", { class: `btn sm${o.kind.startsWith("allow") ? (o.kind === "allow_once" ? " primary" : "") : " ghost"}`, onclick: () => post({ type: "approve", id: ap.id, optionId: o.optionId }) }, [o.name])),
+        ap.options.map((o) => h("button", { class: `btn sm${o.kind.startsWith("allow") ? (o.kind === "allow_once" ? " primary" : "") : " ghost"}`, onclick: () => post({ type: "approve", id: ap.id, optionId: o.optionId }) }, [optionLabel(o)])),
       ),
     ]);
   }

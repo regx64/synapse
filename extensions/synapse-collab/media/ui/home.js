@@ -5,7 +5,7 @@
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
   const UI = /** @type {any} */ (window).SynapseUI;
-  const { t, h, icon, button, dot, statusOf, statusEl, taskOf, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender } = UI;
+  const { t, h, icon, button, dot, statusOf, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender } = UI;
   const root = /** @type {HTMLElement} */ (document.getElementById("root"));
   const saved = vscode.getState() || {};
   let section = saved.section || "overview";
@@ -247,7 +247,7 @@
   function alertActions(a, state, ap) {
     switch (a.kind) {
       case "approval":
-        return ap ? ap.options.map((o) => button(o.name, () => post("approve", { id: ap.id, optionId: o.optionId }), o.kind === "allow_once" ? "primary" : o.kind.startsWith("allow") ? "" : "ghost")) : [];
+        return ap ? ap.options.map((o) => button(optionLabel(o), () => post("approve", { id: ap.id, optionId: o.optionId }), o.kind === "allow_once" ? "primary" : o.kind.startsWith("allow") ? "" : "ghost")) : [];
       case "conflict": {
         const c = state.conflicts.find((x) => x.id === a.ref);
         const first = c && c.agents.find((id) => !id.startsWith("@"));
@@ -301,7 +301,7 @@
     const { title } = taskOf(a, state);
     const plan = planOf(a);
     const { files, add, del } = filesOf(a, state);
-    const last = (a.lastMessage || "").trim().split("\n").pop() || "";
+    const last = lastLine(a.lastMessage);
     return h(
       "button",
       { class: "card agent-card", "aria-current": String(a.id === msg.selected), onclick: () => post("select", { id: a.id, show: "detail" }), oncontextmenu: (e) => (e.preventDefault(), cmd("synapse.agentMenu", a.id)) },

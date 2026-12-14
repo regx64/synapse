@@ -22,6 +22,7 @@ test("a plan-first task waits for the person to approve (or revise) the plan bef
     const h = core.handlers();
     const t = await h["tasks.create"]({ title: "Add tax", agentId: "alpha", planFirst: true });
     await h["tasks.start"]({ id: t.id });
+    assert.deepEqual(core.store.getAgent("alpha")!.turn!.purpose, { kind: "plan", taskId: t.id });
     const task = () => core.store.getTask(t.id)!;
     assert.match(core.store.getAgent("alpha")!.turn!.prompt, /Plan first\. Do not change any files/);
 

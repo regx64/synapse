@@ -18,6 +18,16 @@ export const CORE_API_VERSION = "0.1.0";
 
 export type AgentStatus = "stopped" | "starting" | "idle" | "working" | "awaiting-approval" | "error";
 
+/**
+ * Why Synapse sent a turn's prompt, so a UI can name the turn in the person's
+ * language instead of showing the (English) prompt. Absent: the person's own prompt.
+ */
+export type TurnPurpose =
+  | { kind: "task"; taskId: string }
+  | { kind: "plan"; taskId: string }
+  | { kind: "review"; targetId: string }
+  | { kind: "goal-split"; goalId: string; goal: string };
+
 export interface AgentConfig {
   /** Short stable id, [a-z0-9-]. Used in branch and folder names. */
   id: string;
@@ -90,7 +100,7 @@ export interface AgentState extends Omit<AgentConfig, "env"> {
   agentInfo?: { name?: string; version?: string };
   error?: string;
   /** The current or last prompt. `steered` counts guidance turns that continued it. */
-  turn?: { prompt: string; startedAt: string; endedAt?: string; stopReason?: string; steered?: number };
+  turn?: { prompt: string; startedAt: string; endedAt?: string; stopReason?: string; steered?: number; purpose?: TurnPurpose };
   /** Guidance from the person waiting to be given to the agent (see agents.steer). */
   guidance?: Guidance[];
   /** Tail of the agent's last message, for the board. */

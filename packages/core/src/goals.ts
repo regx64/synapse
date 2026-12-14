@@ -34,7 +34,7 @@ export class GoalService {
     if (busy) throw new RpcError(ErrorCodes.Conflict, `${agent.name} is already splitting a goal`);
     const now = nowIso();
     const g: GoalSplit = { id: randomId("g"), goal: text, agentId, status: "splitting", tasks: [], createdAt: now, updatedAt: now };
-    this.deps.agents.prompt(agentId, this.prompt(g)); // throws if not running or busy
+    this.deps.agents.prompt(agentId, this.prompt(g), { kind: "goal-split", goalId: g.id, goal: g.goal.slice(0, 200) }); // throws if not running or busy
     return this.deps.store.putGoal(g);
   }
 
