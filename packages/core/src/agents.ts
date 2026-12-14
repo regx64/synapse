@@ -31,7 +31,17 @@ export interface AgentManagerDeps {
   onTurnEnd?: (agentId: string, stopReason: string, error?: string) => void;
   /** The Synapse MCP server to give an agent's session, if any. */
   mcpServerFor?: (agentId: string) => AcpMcpServerStdio | undefined;
+  /**
+   * Whether an edit may go ahead given what other agents are changing (see
+   * claims.ts): allowed, refused (the agent is told why), or asked of the person.
+   */
+  checkEdit?: (agentId: string, worktree: string, filePath: string | undefined, content: AcpDiffContent[] | undefined, raw: unknown) => Promise<EditVerdict>;
 }
+
+/** An ACP tool call's content, as far as edits go. */
+export type AcpDiffContent = { type?: string; path?: string; oldText?: string | null; newText?: string };
+export type EditVerdict = { action: "allow" } | { action: "refuse"; message: string } | { action: "ask"; note: string };
+const EDIT_KINDS = new Set(["edit", "delete", "move"]);
 
 /**
  * Agent lifecycle (add, start, stop, restart, remove) and the ACP client
@@ -48,6 +58,8 @@ export class AgentManager {
   /** Tool calls that went through a permission request, and raw inputs seen, for the audit log. */
   private readonly askedToolCalls = new Set<string>();
   private readonly toolInputs = new Map<string, unknown>();
+  /** Edits a permission request already decided (agent|absolute path → when), so fs/write_text_file does not check them again. */
+  private readonly decidedEdits = new Map<string, number>();
   /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
   private readonly afterTool = new Set<string>();
 
@@ -380,6 +392,22 @@ export class AgentManager {
     return updated;
   }
 
+  /**
+   * Moves an idle agent's worktree onto the current base, keeping its work
+   * (for example after another agent's work was merged). False when its work
+   * does not merge onto the new base; it is then left as it was.
+   */
+  async moveOntoBase(id: string): Promise<boolean> {
+    const agent = this.require(id);
+    if (agent.status === "working" || agent.status === "awaiting-approval") throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is busy`);
+    const target = await revParse(this.store.repoRoot, this.store.baseRef);
+    if (target === agent.worktree.baseCommit) return true;
+    if (!(await this.deps.worktrees.moveOnto(id, agent.worktree.baseCommit, target))) return false;
+    this.store.updateAgent(id, { worktree: { ...agent.worktree, baseCommit: target } });
+    this.deps.onFilesChanged(id);
+    return true;
+  }
+
   resolveApproval(approvalId: string, optionId?: string, reject?: boolean): Approval {
     const approval = this.store.getApproval(approvalId);
     if (!approval) throw new RpcError(ErrorCodes.NotFound, `No approval "${approvalId}"`);
@@ -494,13 +522,26 @@ export class AgentManager {
 
   private async writeTextFile(agentId: string, p: { path: string; content: string }): Promise<null> {
     const abs = this.resolveAgentPath(agentId, p.path, "write");
+    // An edit already decided through a permission request is not checked twice.
+    const key = `${agentId}|${abs}`;
+    const decided = this.decidedEdits.get(key);
+    if (decided === undefined || Date.now() - decided > 120_000) {
+      const agent = this.store.getAgent(agentId);
+      const verdict = agent && this.deps.checkEdit ? await this.deps.checkEdit(agentId, agent.worktree.path, abs, undefined, { file_path: abs, content: p.content }) : { action: "allow" as const };
+      if (verdict.action !== "allow") {
+        const message = verdict.action === "refuse" ? verdict.message : `${verdict.note}. Synapse did not write the file; ask the person.`;
+        this.audit(agentId, { toolKind: "edit", title: `write ${p.path}`, path: abs, outcome: "denied", by: "policy", rule: "claim" });
+        throw new RpcError(ErrorCodes.Conflict, message);
+      }
+    }
+    this.decidedEdits.delete(key);
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     await fsp.writeFile(abs, p.content, "utf8");
     this.deps.onFilesChanged(agentId);
     return null;
   }
 
-  private requestPermission(agentId: string, req: AcpPermissionRequest): Promise<{ outcome: AcpPermissionOutcome }> {
+  private async requestPermission(agentId: string, req: AcpPermissionRequest): Promise<{ outcome: AcpPermissionOutcome }> {
     const id = randomId("ap");
     const tc = req.toolCall ?? { toolCallId: "?" };
     this.askedToolCalls.add(`${agentId}:${tc.toolCallId}`);
@@ -508,9 +549,34 @@ export class AgentManager {
     const command = commandFromRawInput(raw);
     const filePath = pathFromRawInput(raw) ?? tc.locations?.[0]?.path;
     const toolKind = tc.kind ?? this.store.getAgent(agentId)?.toolCalls.find((c) => c.id === tc.toolCallId)?.kind;
-    const verdict = this.evaluate(agentId, { toolKind, title: tc.title, command, path: filePath, url: urlFromRawInput(raw) });
+    let verdict = this.evaluate(agentId, { toolKind, title: tc.title, command, path: filePath, url: urlFromRawInput(raw) });
     const options = (req.options ?? []).map((o) => ({ optionId: o.optionId, name: o.name, kind: o.kind }));
     const auditBase = { toolKind, title: tc.title ?? toolKind ?? "permission", command, path: filePath };
+    let title = tc.title ?? tc.kind ?? "Permission requested";
+
+    // An edit that would collide with another agent's work, whatever the policy says.
+    const agent = this.store.getAgent(agentId);
+    if (agent && this.deps.checkEdit && verdict.decision !== "deny" && (EDIT_KINDS.has(toolKind ?? "") || req.toolCall?.content?.some((c) => c.type === "diff"))) {
+      const edit = await this.deps.checkEdit(agentId, agent.worktree.path, filePath, req.toolCall?.content, raw).catch(() => ({ action: "allow" as const }));
+      if (edit.action === "refuse") {
+        this.audit(agentId, { ...auditBase, outcome: "denied", by: "policy", rule: "claim" });
+        const reject = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind.startsWith("reject"));
+        // The agent is told why: the refusal alone carries no reason.
+        setTimeout(() => {
+          try {
+            this.steer(agentId, edit.message, "now");
+          } catch (err) {
+            this.deps.log(`could not tell ${agentId} why its edit was stopped: ${(err as Error).message}`);
+          }
+        }, 0);
+        return { outcome: reject ? { outcome: "selected", optionId: reject.optionId } : { outcome: "cancelled" } };
+      }
+      if (edit.action === "ask") {
+        verdict = { decision: "ask", rule: "claim" };
+        title = `${edit.note}: ${title}`;
+      }
+    }
+    if (filePath && verdict.decision === "allow") this.decidedEdits.set(`${agentId}|${path.isAbsolute(filePath) ? filePath : path.join(agent?.worktree.path ?? "", filePath)}`, Date.now());
 
     if (verdict.decision !== "ask") {
       const want = verdict.decision === "allow" ? "allow" : "reject";
@@ -524,7 +590,7 @@ export class AgentManager {
     const approval: Approval = {
       id,
       agentId,
-      title: tc.title ?? tc.kind ?? "Permission requested",
+      title,
       toolKind: tc.kind,
       detail: raw,
       locations: tc.locations?.map((l) => l.path),

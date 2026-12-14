@@ -19,8 +19,11 @@ export function statePayload(deps: ViewDeps): Record<string, unknown> {
   const { conn, selection, context } = deps;
   return {
     type: "state",
-    state: conn.state ?? null,
+    // Until the core answers, the state from last time (marked as such), so the views draw at once.
+    state: conn.state ?? conn.lastState ?? null,
     connected: conn.connected,
+    stale: !conn.state && !!conn.lastState,
+    starting: conn.starting,
     selected: selection.current,
     repoName: path.basename(conn.repoRoot),
     checklistDismissed: context.workspaceState.get<boolean>("synapse.checklistDismissed", false),

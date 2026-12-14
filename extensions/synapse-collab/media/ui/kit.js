@@ -256,6 +256,8 @@
         return t("cf.file", list, c.path);
       case "decision":
         return t("cf.decision", names[0] || "", c.symbol ? `${c.path} › ${c.symbol}` : c.path, c.decisionId || "");
+      case "combined-tests":
+        return t("cf.together", list) + (c.output ? `\n${c.output.trimEnd().split("\n").slice(-6).join("\n")}` : "");
       default:
         return c.message;
     }

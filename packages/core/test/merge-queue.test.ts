@@ -55,3 +55,28 @@ test("the merge queue merges agents' work one at a time, only when the tests pas
     await core.close();
   }
 });
+
+test("two agents in conflict do not hold each other back: the first merges, the second meets it", async () => {
+  const repo = makeRepo(FILES);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    const b = await core.agents.add({ preset: "mock", id: "beta", name: "Beta" });
+    const line = "return total - (total * percent) / 100;";
+    write(a.worktree.path, "src/pricing.ts", SHOP["src/pricing.ts"].replace(line, "return Math.max(0, total - (total * percent) / 100);"));
+    write(b.worktree.path, "src/pricing.ts", SHOP["src/pricing.ts"].replace(line, "return total * (1 - percent / 100);"));
+    await core.refreshOwnership();
+    assert.ok(core.store.getConflicts().some((c) => c.severity === "error"), "they conflict");
+    const h = core.handlers();
+    const qa = await h["queue.add"]({ agentId: "alpha" });
+    const qb = await h["queue.add"]({ agentId: "beta" });
+    const status = (id: string) => core.store.getQueueEntry(id)!.status;
+    await waitFor(() => (["merged", "failed"].includes(status(qb.id)) ? true : undefined), "queue drained", 60_000);
+    assert.equal(status(qa.id), "merged");
+    assert.equal(status(qb.id), "failed");
+    assert.match(core.store.getQueueEntry(qb.id)!.error!, /merge cleanly|src\/pricing\.ts/);
+    assert.match(fs.readFileSync(path.join(repo, "src/pricing.ts"), "utf8"), /Math\.max/);
+  } finally {
+    await core.close();
+  }
+});

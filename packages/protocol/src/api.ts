@@ -209,7 +209,9 @@ export type ConflictKind =
   /** Two agents edit the same file but different symbols (informational). */
   | "same-file"
   /** An agent changes code that an accepted decision is pinned to. */
-  | "decision";
+  | "decision"
+  /** Two agents' work passes its tests separately but fails them together. */
+  | "combined-tests";
 
 export type Severity = "info" | "warning" | "error";
 
@@ -237,6 +239,8 @@ export interface Conflict {
   message: string;
   /** For signature-change conflicts. */
   signature?: { owner: string; old?: string; new?: string };
+  /** For combined-tests conflicts: the end of the test output (redacted). */
+  output?: string;
   /** For decision conflicts: the decision whose pinned code is being changed. */
   decisionId?: string;
   callSites?: CallSite[];

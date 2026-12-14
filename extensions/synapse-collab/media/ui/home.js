@@ -36,11 +36,13 @@
     root.replaceChildren();
     root.className = "home";
     const { state, connected } = msg;
-    if (!connected || !state) {
-      root.append(h("div", { class: "page" }, [h("div", { class: "empty" }, [h("p", {}, [t("core.notRunning")]), button(t("core.start"), () => cmd("synapse.startCore"), "primary")])]));
+    // While the core starts, the state from last time (marked); otherwise it is not running.
+    if (!state || (!connected && !msg.starting)) {
+      root.append(h("div", { class: "page" }, [h("div", { class: "empty" }, msg.starting ? [h("p", { class: "muted", role: "status" }, [t("core.starting")])] : [h("p", {}, [t("core.notRunning")]), button(t("core.start"), () => cmd("synapse.startCore"), "primary")])]));
       return;
     }
     const page = h("div", { class: "page" }, []);
+    if (!connected) page.append(h("p", { class: "tiny muted", role: "status" }, [t("core.stale")]));
     const counts = {
       tasks: state.tasks.filter((x) => x.status === "review" || x.status === "in_progress").length,
       decisions: state.decisions.filter((d) => d.status === "proposed").length,
@@ -141,6 +143,7 @@
         const c = state.conflicts.find((x) => x.id === a.ref);
         if (!c) return a.title;
         if (c.kind === "decision") return t("alert.conflictDecision", c.decisionId || "");
+        if (c.kind === "combined-tests") return t("alert.combined", c.agents.map((id) => nameOf(state, id)).join(t("cf.and")));
         const kind = t(`conflict.${c.kind}`);
         return t("alert.conflict", kind === `conflict.${c.kind}` ? c.kind : kind, where(c));
       }
@@ -271,7 +274,7 @@
               update(true);
             }, "", { disabled: told.has(key) || undefined });
           }),
-          c ? button(t("needs.openFile"), () => post("openFile", { path: c.path }), "ghost") : null,
+          c && c.path ? button(t("needs.openFile"), () => post("openFile", { path: c.path }), "ghost") : null,
         ];
       }
       case "agent-error":

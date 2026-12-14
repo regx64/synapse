@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { WorktreeInfo } from "@synapse/protocol";
-import { git, runGit, revParse } from "./git.js";
+import { git, revParse, runGit, snapshotWorktree } from "./git.js";
 
 /**
  * One git worktree per agent, under `<repo>/.synapse/worktrees/<agentId>`,
@@ -55,6 +55,26 @@ export class WorktreeManager {
     const wtPath = this.pathFor(agentId);
     await git(wtPath, ["reset", "--hard", commit]);
     await git(wtPath, ["clean", "-fd"]);
+  }
+
+  /**
+   * Moves the worktree onto a newer commit, keeping the agent's uncommitted
+   * work on top (a three-way merge of its work, the old base and the new).
+   * When the work does not merge onto the new commit, nothing is touched and
+   * false is returned.
+   */
+  async moveOnto(agentId: string, oldBase: string, commit: string): Promise<boolean> {
+    const wtPath = this.pathFor(agentId);
+    const index = path.join(await git(wtPath, ["rev-parse", "--absolute-git-dir"]), "synapse-move-index");
+    const snapshot = await snapshotWorktree(wtPath, "synapse: work before moving onto a new base", index);
+    const merged = await runGit(wtPath, ["merge-tree", "--write-tree", "--no-messages", "--merge-base", oldBase, commit, snapshot]);
+    if (merged.code !== 0) return false;
+    const tree = merged.stdout.trim().split("\n")[0]!;
+    await git(wtPath, ["reset", "--hard", "-q", commit]);
+    // The merged files in the worktree; the branch and index at the new base, so the work stays uncommitted.
+    await git(wtPath, ["read-tree", "-u", "--reset", tree]);
+    await git(wtPath, ["reset", "-q", commit]);
+    return true;
   }
 
   async list(): Promise<{ path: string; head?: string; branch?: string }[]> {

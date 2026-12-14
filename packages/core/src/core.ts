@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import type { AgentMethods, AgentPolicy, AgentState, Conflict, CoreEvent, CoreMethods, CoreMethodName } from "@synapse/protocol";
 import { CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import type { AcpMcpServerStdio } from "./acp.js";
-import { AgentManager } from "./agents.js";
+import { AgentManager, type AcpDiffContent, type EditVerdict } from "./agents.js";
+import { ClaimService, proposedEdit } from "./claims.js";
+import { CombinedTests } from "./combined-tests.js";
 import { CollabService } from "./collab.js";
 import { DEFAULT_POLICY, mergePolicy } from "./policy.js";
 import { addSecret } from "./redact.js";
@@ -59,6 +61,8 @@ export class SynapseCore {
   readonly store: StateStore;
   readonly worktrees: WorktreeManager;
   readonly ownership: OwnershipService;
+  readonly claims: ClaimService;
+  readonly combinedTests: CombinedTests;
   readonly agents: AgentManager;
   readonly reviews: ReviewService;
   readonly comments: CommentService;
@@ -104,11 +108,16 @@ export class SynapseCore {
           .then(() => this.goals.onTurnEnd(id, stopReason, error))
           .then(() => this.agentReviews.onTurnEnd(id, stopReason, error))
           .then(() => this.agentTests.onTurnEnd(id, stopReason))
+          .then(() => (stopReason === "end_turn" ? this.combinedTests.onTurnEnd(id) : undefined))
+          .then(() => this.moveAndTell(id))
           .then(() => this.mergeQueue.kick())
           .catch((e: Error) => this.log(`tests for ${id} failed to run: ${e.message}`));
       },
       mcpServerFor: (id) => this.mcpServerFor(id),
+      checkEdit: (id, worktree, filePath, content, raw) => this.checkEdit(id, worktree, filePath, content, raw),
     });
+    this.claims = new ClaimService(this.store, this.ownership, this.repoRoot, () => this.config.claims ?? "refuse");
+    this.combinedTests = new CombinedTests(this.store, this.repoRoot, () => this.config, this.log, () => this.scheduleConflictCheck());
     this.collab = new CollabService({
       store: this.store,
       agents: this.agents,
@@ -231,6 +240,54 @@ export class SynapseCore {
     r();
   }
 
+  /** Whether an agent's edit may go ahead (claims.ts): refused once with the reason, then the person decides. */
+  private async checkEdit(agentId: string, worktree: string, filePath: string | undefined, content: AcpDiffContent[] | undefined, raw: unknown): Promise<EditVerdict> {
+    const edit = await proposedEdit(worktree, filePath, content, raw);
+    if (!edit) return { action: "allow" };
+    const o = await this.claims.check(agentId, edit);
+    if (!o) return { action: "allow" };
+    const holder = this.store.getAgent(o.holder)?.name ?? o.holder;
+    const me = this.store.getAgent(agentId)?.name ?? agentId;
+    if (this.claims.decide(agentId, o) === "ask") return { action: "ask", note: `Overlaps ${holder}'s lines ${o.lines[0]}–${o.lines[1]} of ${o.path}` };
+    this.log(`claims: stopped ${me}'s edit to ${o.path} (${holder} is changing lines ${o.lines[0]}–${o.lines[1]})`);
+    const cycle = this.claims.deadlock();
+    if (cycle) this.log(`warning: ${cycle.map((id) => this.store.getAgent(id)?.name ?? id).join(" and ")} are each waiting for lines the other is changing. Let one of them finish, or reset one.`);
+    return { action: "refuse", message: this.claims.explain(o) };
+  }
+
+  /** Agents told lines are free while busy: moved onto the new base and told after their turn. */
+  private readonly toMove = new Map<string, string>();
+
+  /**
+   * Tells agents waiting for another agent's lines that they are free. The
+   * lines are usually free because that work was merged: the waiting agent is
+   * first moved onto the new base (keeping its own work), so it changes the
+   * merged version, not the old one.
+   */
+  private releaseClaims(): void {
+    for (const { agentId, overlap } of this.claims.released()) {
+      const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
+      this.toMove.set(agentId, `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`);
+      void this.moveAndTell(agentId);
+    }
+  }
+
+  private async moveAndTell(agentId: string): Promise<void> {
+    const text = this.toMove.get(agentId);
+    const a = this.store.getAgent(agentId);
+    if (!text || !a) return void this.toMove.delete(agentId);
+    if (a.status === "working" || a.status === "awaiting-approval" || a.status === "starting") return; // after its turn
+    this.toMove.delete(agentId);
+    try {
+      const moved = await this.agents.moveOntoBase(agentId);
+      const note = moved ? "" : " Your worktree could not be moved onto the latest base (your work does not merge onto it); the person decides what to do.";
+      if (!moved) this.log(`warning: ${a.name}'s work does not merge onto the latest ${this.store.baseRef}; it stays on its old base`);
+      if (a.status === "idle") this.agents.prompt(agentId, text + note);
+    } catch (err) {
+      this.log(`could not tell ${agentId} that lines are free: ${(err as Error).message}`);
+    }
+  }
+
   async refreshOwnership(agentId?: string) {
     const ids = agentId ? [agentId] : this.store.listAgents().map((a) => a.id);
     for (const id of ids) {
@@ -259,7 +316,9 @@ export class SynapseCore {
       }).filter((c) => c.agents.some((a) => mine.has(a)));
       await this.collab.checkDecisionAnchors().catch((e: Error) => this.log(`decision anchor check failed: ${e.message}`));
       conflicts.push(...detectDecisionConflicts(this.store.listDecisions(), this.store.listAgents(), ownership));
+      conflicts.push(...this.combinedTests.conflicts().filter((c) => c.agents.some((a) => mine.has(a))));
       this.store.setConflicts(conflicts);
+      this.releaseClaims();
     });
     return this.store.getConflicts();
   }

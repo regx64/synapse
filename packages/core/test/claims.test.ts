@@ -1,0 +1,92 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { SynapseCore } from "../src/index.js";
+import { SHOP, gitOut, makeRepo, waitFor } from "../src/testing.js";
+
+const LINE2 = "return total - (total * percent) / 100;";
+
+async function turn(core: SynapseCore, id: string, steps: unknown[]) {
+  core.agents.prompt(id, JSON.stringify({ steps }));
+  await waitFor(() => (core.store.getAgent(id)!.status === "idle" ? true : undefined), `${id}'s turn`, 30_000);
+  return core.store.getAgent(id)!;
+}
+
+test("an edit to lines another agent is changing is stopped; elsewhere in the file it goes through", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    const alpha = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    const beta = await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });
+    await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "return Math.max(0, total - (total * percent) / 100);" } }]);
+    await core.refreshOwnership();
+
+    // Same line: stopped, with the reason; Beta's file is unchanged.
+    let b = await turn(core, "beta", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "return total * (1 - percent / 100);" } }]);
+    assert.match(b.lastMessage ?? "", /Synapse stopped your edit to src\/pricing\.ts: Alpha is changing lines 2–2/);
+    assert.match(fs.readFileSync(path.join(beta.worktree.path, "src/pricing.ts"), "utf8"), /return total - \(total \* percent\) \/ 100;/);
+    assert.ok(core.store.listAudit("beta").some((e) => e.rule === "claim" && e.outcome === "denied"));
+
+    // Another part of the same file: goes through.
+    b = await turn(core, "beta", [{ edit: { path: "src/pricing.ts", find: 'return "$" + value.toFixed(2);', replace: 'return "$" + value.toFixed(2) + " USD";' } }]);
+    assert.doesNotMatch(b.lastMessage ?? "", /stopped/);
+    assert.match(fs.readFileSync(path.join(beta.worktree.path, "src/pricing.ts"), "utf8"), /USD/);
+
+    // Back to Alpha's lines (asking permission, like a real agent): now the person decides.
+    core.agents.prompt("beta", JSON.stringify({ steps: [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "return total * (1 - percent / 100);", ask: true } }] }));
+    const ap = await waitFor(() => core.store.listApprovals().find((x) => x.agentId === "beta" && x.status === "pending"), "approval");
+    assert.match(ap.title, /^Overlaps Alpha's lines 2–2 of src\/pricing\.ts: Edit src\/pricing\.ts/);
+    await core.handlers()["approvals.resolve"]({ id: ap.id, optionId: "reject" });
+    await waitFor(() => (core.store.getAgent("beta")!.status === "idle" ? true : undefined), "beta idle");
+
+    // Alpha's work is merged (main moves on; Alpha starts again from it): Beta is
+    // moved onto the new main, keeping its own work, and told the lines are free.
+    const repo = core.store.repoRoot;
+    fs.copyFileSync(path.join(alpha.worktree.path, "src/pricing.ts"), path.join(repo, "src/pricing.ts"));
+    gitOut(repo, "commit", "-qam", "Alpha's work");
+    await core.agents.reset("alpha");
+    await core.refreshOwnership();
+    await waitFor(() => (/Lines 2–2 of src\/pricing\.ts, which Alpha was changing, are free now/.test(core.store.getAgent("beta")!.lastMessage ?? "") ? true : undefined), "release notice", 30_000);
+    const merged = fs.readFileSync(path.join(beta.worktree.path, "src/pricing.ts"), "utf8");
+    assert.match(merged, /Math\.max\(0, total/, "Beta's worktree has Alpha's merged change");
+    assert.match(merged, /USD/, "and still Beta's own");
+    assert.equal(core.store.getAgent("beta")!.worktree.baseCommit, gitOut(repo, "rev-parse", "HEAD"));
+    assert.equal(gitOut(beta.worktree.path, "status", "--porcelain").includes("src/pricing.ts"), true, "Beta's work is still uncommitted");
+  } finally {
+    await core.close();
+  }
+});
+
+test("asking permission for an overlapping edit: refused, and the agent is told why", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    await core.agents.add({ preset: "mock", id: "gamma", name: "Gamma", start: true });
+    await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "return Math.max(0, total - (total * percent) / 100);" } }]);
+    await core.refreshOwnership();
+    core.agents.prompt("gamma", JSON.stringify({ steps: [{ edit: { path: "src/pricing.ts", find: "export function applyDiscount(total: number, percent: number): number {", replace: "export function applyDiscount(total: number, percent: number, cap = Infinity): number {", ask: true } }] }));
+    // Line 1 touches Alpha's line 2: refused, then Gamma gets the reason as guidance.
+    await waitFor(() => (/Synapse stopped your edit to src\/pricing\.ts: Alpha is changing lines 1–2/.test(core.store.getAgent("gamma")!.lastMessage ?? "") ? true : undefined), "reason given", 30_000);
+    assert.equal(core.store.listApprovals().filter((x) => x.agentId === "gamma").length, 0, "the person was not asked");
+  } finally {
+    await core.close();
+  }
+});
+
+test("claims off: overlapping edits go through (conflicts are still reported)", async () => {
+  const repo = makeRepo({ ...SHOP, "synapse.config.json": JSON.stringify({ claims: "off" }) });
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    const beta = await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });
+    await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "return Math.max(0, total - (total * percent) / 100);" } }]);
+    await core.refreshOwnership();
+    await turn(core, "beta", [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "return total * (1 - percent / 100);" } }]);
+    assert.match(fs.readFileSync(path.join(beta.worktree.path, "src/pricing.ts"), "utf8"), /1 - percent/);
+    await core.refreshOwnership();
+    const conflicts = core.store.getConflicts();
+    assert.ok(conflicts.some((c) => c.kind === "text-conflict" || c.kind === "same-symbol"));
+  } finally {
+    await core.close();
+  }
+});

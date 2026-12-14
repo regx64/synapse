@@ -18,10 +18,23 @@ export interface SynapseConfig {
   testTimeoutMs?: number;
   /** Run testCommand in an agent's own worktree after each turn that changed something. Default true when testCommand is set. */
   testsAfterTurn?: boolean;
+  /**
+   * After an agent's turn, merge its work with each other agent's current work
+   * in a scratch worktree and run testCommand there, to find work that passes
+   * separately and fails together. Default true when testCommand is set.
+   */
+  testsCombined?: boolean;
   /** Give failing test output back to the agent as guidance (at most 3 times in a row). Default false. */
   testsFeedback?: boolean;
   /** New tasks ask the agent for a plan first, to be approved before it changes code. Default false. */
   planFirst?: boolean;
+  /**
+   * Edits that would collide with another agent's work (changed lines that
+   * overlap or touch): "refuse" stops the edit and tells the agent why (the
+   * person decides if it comes back to the same lines), "ask" always lets the
+   * person decide, "off" lets it through (conflicts are still reported). Default "refuse".
+   */
+  claims?: "refuse" | "ask" | "off";
   /** Debounce for ownership refreshes after file changes. Default 750 ms. */
   ownershipDebounceMs?: number;
   /** Default permission policy for agents, on top of Synapse's built-in default. */

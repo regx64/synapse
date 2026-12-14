@@ -7,6 +7,8 @@ import { SynapseClient, type AgentOutputEvent, type CoreEvent, type CoreMethodNa
  * synapse-core API. It caches the latest core state for the UI and never
  * computes ownership, conflicts or merges itself (risk T7).
  */
+const LAST_STATE_KEY = "synapse.lastState";
+
 export class CoreConnection implements vscode.Disposable {
   private client?: SynapseClient;
   private connecting?: Promise<SynapseClient>;
@@ -22,13 +24,24 @@ export class CoreConnection implements vscode.Disposable {
   private readonly _onEvent = new vscode.EventEmitter<CoreEvent>();
   readonly onEvent = this._onEvent.event;
 
+  /** The state when this window last saw it: drawn at once on start, until the core answers. */
+  readonly lastState: CoreState | undefined;
+  private saveTimer: NodeJS.Timeout | undefined;
+
   constructor(
     readonly repoRoot: string,
     private readonly context: vscode.ExtensionContext,
-  ) {}
+  ) {
+    this.lastState = context.workspaceState.get<CoreState>(LAST_STATE_KEY);
+  }
 
   get connected(): boolean {
     return !!this.client && !this.client.closed;
+  }
+
+  /** Connecting to (or starting) the core right now. */
+  get starting(): boolean {
+    return !!this.connecting;
   }
 
   async connect(start: boolean): Promise<SynapseClient> {
@@ -66,6 +79,12 @@ export class CoreConnection implements vscode.Disposable {
     if (!this.client || this.client.closed) return;
     this.state = await this.client.call("state.get");
     this._onState.fire(this.state);
+    // Kept for the next start (a few seconds later, and only when small enough).
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      const json = JSON.stringify(this.state ?? null);
+      if (json.length < 2_000_000) void this.context.workspaceState.update(LAST_STATE_KEY, this.state);
+    }, 3000);
   }
 
   output(agentId: string): vscode.OutputChannel {

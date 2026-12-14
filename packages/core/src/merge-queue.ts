@@ -15,7 +15,7 @@ export interface MergeQueueDeps {
 /**
  * Agents' work merged one at a time: each entry is prepared on the current
  * base (so it includes what merged before it), tested, and merged only when
- * the tests pass and no conflict blocks it. A failing entry stops there with
+ * it merges cleanly and the tests pass. A failing entry stops there with
  * its reason; the queue moves on to the next. An agent still in a turn
  * waits its turn in the queue.
  */
@@ -130,7 +130,9 @@ function blocked(r: Review): string | undefined {
   if (r.status !== "ready") return r.error ?? `The review is ${r.status}`;
   if (!r.files.length) return "No changes to merge";
   if (r.tests && !r.tests.passed) return r.tests.timedOut ? "The tests timed out" : `The tests failed:\n${r.tests.output.trimEnd().split("\n").slice(-15).join("\n")}`;
-  const conflicts = r.conflicts.filter((c) => c.severity === "error");
-  if (conflicts.length) return `${conflicts.length} conflict(s) with other agents: ${conflicts.map((c) => c.message).join(" ")}`;
+  // Conflicts with other agents' unmerged work do not hold this work back: if
+  // they did, two agents in conflict would each wait for the other. The first
+  // in the queue merges; the other meets its work on the new base (as a merge
+  // conflict, or as tests that now fail) when its turn comes.
   return undefined;
 }

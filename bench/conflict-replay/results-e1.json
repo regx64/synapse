@@ -1,0 +1,498 @@
+{
+  "repos": [
+    {
+      "name": "requests",
+      "pairs": 600,
+      "sharedFile": 197,
+      "collide": 119,
+      "score": {
+        "file": {
+          "refused": 197,
+          "needless": 78,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 7,
+          "needless": 3,
+          "missed": 115
+        },
+        "symbol+file": {
+          "refused": 184,
+          "needless": 68,
+          "missed": 3
+        },
+        "line": {
+          "refused": 125,
+          "needless": 7,
+          "missed": 1
+        },
+        "line+symbol": {
+          "refused": 127,
+          "needless": 9,
+          "missed": 1
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "3c7baaa05a 76dfda3dbb",
+            "611c6162cb 3c7baaa05a",
+            "8f8b212de8 6af0b94158"
+          ],
+          "symbol+file": [
+            "0859c01b16 a7e2da804c",
+            "ecaa10543f 28666e5d3a",
+            "908c3b01ee ecaa10543f"
+          ],
+          "line": [
+            "0859c01b16 a7e2da804c"
+          ],
+          "line+symbol": [
+            "0859c01b16 a7e2da804c"
+          ]
+        },
+        "needless": {
+          "file": [
+            "e50e594529 1190afd14f",
+            "5691f59613 e511bc7277",
+            "6404f345e5 2144213c30"
+          ],
+          "symbol+file": [
+            "6360477c52 cbce031327",
+            "27f8b40d5c 392b01f26e",
+            "0c2bbe7398 733b2018a3"
+          ],
+          "symbol": [
+            "8bce583b95 2d5517682b",
+            "f4818b2010 a559d62f17",
+            "10915e3b0d 7e297ed95b"
+          ],
+          "line+symbol": [
+            "8bce583b95 2d5517682b",
+            "687ff0eb36 4d2875da11",
+            "54cefc901c e231de6ddc"
+          ],
+          "line": [
+            "687ff0eb36 4d2875da11",
+            "54cefc901c e231de6ddc",
+            "a559d62f17 e976ea839b"
+          ]
+        }
+      },
+      "seconds": 13
+    },
+    {
+      "name": "click",
+      "pairs": 411,
+      "sharedFile": 180,
+      "collide": 112,
+      "score": {
+        "file": {
+          "refused": 180,
+          "needless": 68,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 43,
+          "needless": 13,
+          "missed": 82
+        },
+        "symbol+file": {
+          "refused": 130,
+          "needless": 30,
+          "missed": 12
+        },
+        "line": {
+          "refused": 118,
+          "needless": 6,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 129,
+          "needless": 17,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "831c8f0948 fed9049f7a",
+            "19fd4d6e18 831c8f0948",
+            "2468b70997 c5cced7b30"
+          ],
+          "symbol+file": [
+            "ebcc7cbe57 6fe4a8d6c3",
+            "780e0d6fdf 3978d0e3d9",
+            "bf1ddce0c8 64c4567d82"
+          ]
+        },
+        "needless": {
+          "file": [
+            "5b9630f50f fc6c7c47ed",
+            "73e1550065 5b9630f50f",
+            "c69643b60c 19fd4d6e18"
+          ],
+          "symbol+file": [
+            "c69643b60c 19fd4d6e18",
+            "c5cced7b30 c69643b60c",
+            "ddede2147c 2468b70997"
+          ],
+          "symbol": [
+            "6c4a77ba24 bb7be1f6a9",
+            "b8f5744820 c9633645dd",
+            "6e98e9bfc3 7d776de4eb"
+          ],
+          "line": [
+            "6c4a77ba24 bb7be1f6a9",
+            "0a3b97020d 4a758f5c38",
+            "520de5f029 d21738256b"
+          ],
+          "line+symbol": [
+            "6c4a77ba24 bb7be1f6a9",
+            "0a3b97020d 4a758f5c38",
+            "b8f5744820 c9633645dd"
+          ]
+        }
+      },
+      "seconds": 14
+    },
+    {
+      "name": "httpx",
+      "pairs": 600,
+      "sharedFile": 178,
+      "collide": 42,
+      "score": {
+        "file": {
+          "refused": 178,
+          "needless": 136,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 13,
+          "needless": 4,
+          "missed": 33
+        },
+        "symbol+file": {
+          "refused": 151,
+          "needless": 117,
+          "missed": 8
+        },
+        "line": {
+          "refused": 43,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 46,
+          "needless": 4,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "b55d463570 767cf6baa6",
+            "89599a9541 26d48e0634",
+            "1805ee0d22 2ea2286db4"
+          ],
+          "symbol+file": [
+            "1805ee0d22 2ea2286db4",
+            "6212e8fa3b 41597adffa",
+            "83a85189c7 6212e8fa3b"
+          ]
+        },
+        "needless": {
+          "file": [
+            "8ecb86f0d7 89599a9541",
+            "80960fa319 15e21e9ea3",
+            "a33c87852b 80960fa319"
+          ],
+          "symbol+file": [
+            "8ecb86f0d7 89599a9541",
+            "189fc4bcbe 47f4a96ffa",
+            "3849e1518f 95a9527ed6"
+          ],
+          "symbol": [
+            "6d852d319a 6045186f7d",
+            "4f6edf36e9 371b6e946c",
+            "0fc9009b90 e486fbceea"
+          ],
+          "line+symbol": [
+            "6d852d319a 6045186f7d",
+            "4f6edf36e9 371b6e946c",
+            "0fc9009b90 e486fbceea"
+          ],
+          "line": [
+            "0fc9009b90 e486fbceea"
+          ]
+        }
+      },
+      "seconds": 18
+    },
+    {
+      "name": "ky",
+      "pairs": 594,
+      "sharedFile": 264,
+      "collide": 56,
+      "score": {
+        "file": {
+          "refused": 264,
+          "needless": 208,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 73,
+          "needless": 38,
+          "missed": 21
+        },
+        "symbol+file": {
+          "refused": 186,
+          "needless": 140,
+          "missed": 10
+        },
+        "line": {
+          "refused": 57,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 94,
+          "needless": 38,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "deb5a331d0 4cc6698cf3",
+            "0a9cbb1a3f bd0e26f27c",
+            "23ca56439a a0eeae216e"
+          ],
+          "symbol+file": [
+            "deb5a331d0 4cc6698cf3",
+            "0a9cbb1a3f bd0e26f27c",
+            "23ca56439a a0eeae216e"
+          ]
+        },
+        "needless": {
+          "file": [
+            "e75f7fc0e8 7b7dab8ea1",
+            "13c8da559c 7f0137dc42",
+            "33462fcbf8 58233f1320"
+          ],
+          "symbol": [
+            "13c8da559c 7f0137dc42",
+            "33462fcbf8 58233f1320",
+            "6e275943bf deb5a331d0"
+          ],
+          "symbol+file": [
+            "13c8da559c 7f0137dc42",
+            "33462fcbf8 58233f1320",
+            "6e275943bf deb5a331d0"
+          ],
+          "line+symbol": [
+            "13c8da559c 7f0137dc42",
+            "33462fcbf8 58233f1320",
+            "6e275943bf deb5a331d0"
+          ],
+          "line": [
+            "0bc6fb1a84 0b93fa8cbe"
+          ]
+        }
+      },
+      "seconds": 29
+    },
+    {
+      "name": "zod",
+      "pairs": 600,
+      "sharedFile": 127,
+      "collide": 34,
+      "score": {
+        "file": {
+          "refused": 127,
+          "needless": 93,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 36,
+          "needless": 18,
+          "missed": 16
+        },
+        "symbol+file": {
+          "refused": 67,
+          "needless": 38,
+          "missed": 5
+        },
+        "line": {
+          "refused": 42,
+          "needless": 9,
+          "missed": 1
+        },
+        "line+symbol": {
+          "refused": 54,
+          "needless": 21,
+          "missed": 1
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "f1ffdf5557 a66e69814d",
+            "8fb2faf058 bacad518c4",
+            "9d5e60f162 34a626f307"
+          ],
+          "symbol+file": [
+            "8fb2faf058 bacad518c4",
+            "6ec3d04326 870433f3a8",
+            "973b1b44e1 78b523f0e8"
+          ],
+          "line": [
+            "8fb2faf058 bacad518c4"
+          ],
+          "line+symbol": [
+            "8fb2faf058 bacad518c4"
+          ]
+        },
+        "needless": {
+          "file": [
+            "4690a905c2 55a0f6fbc8",
+            "81e631457e 4690a905c2",
+            "8ec9df612f 9120e97787"
+          ],
+          "symbol": [
+            "d0e9ecbeee c2f7775808",
+            "2a343ed2a4 5c2b41f2d6",
+            "c5ce5f60c1 90bf57b8e9"
+          ],
+          "symbol+file": [
+            "d0e9ecbeee c2f7775808",
+            "2a343ed2a4 5c2b41f2d6",
+            "c5ce5f60c1 90bf57b8e9"
+          ],
+          "line+symbol": [
+            "d0e9ecbeee c2f7775808",
+            "2a343ed2a4 5c2b41f2d6",
+            "c5ce5f60c1 90bf57b8e9"
+          ],
+          "line": [
+            "b2ef983e07 8fb2faf058",
+            "ca0229a404 cc4cd4ee9c",
+            "d2b135cfb7 f1448f7cee"
+          ]
+        }
+      },
+      "seconds": 41
+    },
+    {
+      "name": "express",
+      "pairs": 600,
+      "sharedFile": 311,
+      "collide": 122,
+      "score": {
+        "file": {
+          "refused": 311,
+          "needless": 189,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 4,
+          "needless": 1,
+          "missed": 119
+        },
+        "symbol+file": {
+          "refused": 289,
+          "needless": 174,
+          "missed": 7
+        },
+        "line": {
+          "refused": 124,
+          "needless": 2,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 124,
+          "needless": 2,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "98bd4cd96b 3b7e39fe74",
+            "cb19f04170 90ec6206d3",
+            "a479419b16 c9ecf7b658"
+          ],
+          "symbol+file": [
+            "98c85eb0dd 3910323d09",
+            "78e50547f1 509ebb1aff",
+            "dcc4eaabe8 78e50547f1"
+          ]
+        },
+        "needless": {
+          "file": [
+            "6d2df035a9 a419aa7350",
+            "cf6722bf89 6d2df035a9",
+            "9efc29e280 8c2fcfcb7d"
+          ],
+          "symbol": [
+            "6d2df035a9 a419aa7350"
+          ],
+          "symbol+file": [
+            "6d2df035a9 a419aa7350",
+            "cf6722bf89 6d2df035a9",
+            "3b7e39fe74 7ef98448f8"
+          ],
+          "line": [
+            "6d2df035a9 a419aa7350",
+            "142462d539 7f6c7a19c6"
+          ],
+          "line+symbol": [
+            "6d2df035a9 a419aa7350",
+            "142462d539 7f6c7a19c6"
+          ]
+        }
+      },
+      "seconds": 23
+    }
+  ],
+  "total": {
+    "pairs": 3405,
+    "sharedFile": 1257,
+    "collide": 485,
+    "score": {
+      "file": {
+        "refused": 1257,
+        "needless": 772,
+        "missed": 0
+      },
+      "symbol": {
+        "refused": 176,
+        "needless": 77,
+        "missed": 386
+      },
+      "symbol+file": {
+        "refused": 1007,
+        "needless": 567,
+        "missed": 45
+      },
+      "line": {
+        "refused": 509,
+        "needless": 26,
+        "missed": 2
+      },
+      "line+symbol": {
+        "refused": 574,
+        "needless": 91,
+        "missed": 2
+      }
+    }
+  },
+  "rules": [
+    "file",
+    "symbol",
+    "symbol+file",
+    "line",
+    "line+symbol"
+  ],
+  "maxPairs": 600
+}

@@ -26,8 +26,8 @@
     root.replaceChildren();
     root.className = "detail";
     const { state, connected, selected } = msg;
-    if (!connected || !state) {
-      root.append(h("div", { class: "empty" }, [h("p", {}, [t("core.notRunning")])]));
+    if (!state || (!connected && !msg.starting)) {
+      root.append(h("div", { class: "empty" }, [h("p", { class: msg.starting ? "muted" : "", role: "status" }, [msg.starting ? t("core.starting") : t("core.notRunning")])]));
       return;
     }
     const a = state.agents.find((x) => x.id === selected);

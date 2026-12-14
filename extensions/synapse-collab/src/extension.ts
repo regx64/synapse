@@ -28,6 +28,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   if (!repoRoot) return;
 
   const conn = new CoreConnection(repoRoot, context);
+  // The core first: it starts in its own process while the views are set up.
+  if (vscode.workspace.getConfiguration("synapse").get<boolean>("autoStartCore", true)) {
+    conn.connect(true).catch((err: Error) => void vscode.window.showErrorMessage(l("Synapse could not start synapse-core: {0}", err.message)));
+  } else {
+    conn.connect(false).catch(() => {});
+  }
   const selection = new Selection(conn, context.workspaceState);
   const translator = new Translator(context);
   const deps = { conn, selection, context, translator };
@@ -368,11 +374,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     void vscode.commands.executeCommand("workbench.action.openWalkthrough", `${context.extension.id}#synapse.gettingStarted`, false);
   }
 
-  if (vscode.workspace.getConfiguration("synapse").get<boolean>("autoStartCore", true)) {
-    conn.connect(true).catch((err: Error) => void vscode.window.showErrorMessage(l("Synapse could not start synapse-core: {0}", err.message)));
-  } else {
-    conn.connect(false).catch(() => {});
-  }
 }
 
 export function deactivate(): void {
