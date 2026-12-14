@@ -271,7 +271,10 @@ export function refersTo(
   const fam = family(callPath);
   const sameDir = posix.dirname(callPath) === posix.dirname(defPath);
   const resolves = (b: ImportBinding) =>
-    moduleMatches(callPath, b.source, defPath) || (fam === "rust" && b.kind === "named" && moduleMatches(callPath, `${b.source}::${b.imported}`, defPath));
+    moduleMatches(callPath, b.source, defPath) ||
+    (fam === "rust" && b.kind === "named" && moduleMatches(callPath, `${b.source}::${b.imported}`, defPath)) ||
+    // Python `from . import models` / `from pkg import models`: the name can be a module of the package.
+    (fam === "python" && b.kind === "named" && moduleMatches(callPath, b.source.endsWith(".") ? `${b.source}${b.imported}` : `${b.source}.${b.imported}`, defPath));
   const wildcard = () => parsed.imports.some((b) => b.kind === "wildcard" && resolves(b));
 
   // Through a module, package or class name.
