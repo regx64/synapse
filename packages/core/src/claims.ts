@@ -90,23 +90,12 @@ export class ClaimService {
     if (!others.length) return undefined;
     const base = await this.baseText(me, rel);
     if (base === undefined) return undefined;
-    const editHunks = diffLines(edit.before ?? "", edit.after);
-    if (!editHunks?.length) return undefined;
-    // The edit's lines, in the base version: through what this agent already changed.
-    const mine = this.ownership.detailsFor(agentId).get(rel);
-    const beforeFromBase = mine && mine.newText !== null ? diffLines(base ?? "", edit.before ?? "") : diffLines(base ?? "", edit.before ?? base ?? "");
-    if (!beforeFromBase) return undefined;
-    const editRanges = oldRanges(editHunks).map(([s, e]) => mapToBase(s, e, beforeFromBase));
     for (const other of others) {
       const d = this.ownership.detailsFor(other.id).get(rel)!;
       // Only comparable when both started from the same version of the file.
       if ((d.oldText ?? null) !== (base ?? null)) continue;
-      const theirs = diffLines(d.oldText ?? "", d.newText ?? "");
-      if (!theirs?.length) continue;
-      const hit = touching(editRanges, oldRanges(theirs));
-      if (!hit) continue;
-      // Touching lines often merge all the same (the same change on both sides, a line added next to a changed one).
-      if (await addsConflict(base, d.newText, edit.before, edit.after)) return { holder: other.id, path: rel, lines: hit, taskId: other.currentTaskId };
+      const hit = await editCollides(base, d.newText, edit.before, edit.after);
+      if (hit) return { holder: other.id, path: rel, lines: hit, taskId: other.currentTaskId };
     }
     return undefined;
   }
@@ -358,6 +347,36 @@ const toPosix = (p: string) => p.split(path.sep).join("/");
  * adds a conflict. Text null is no file. Conflicts that were there before
  * (an overlap the person allowed) do not count again.
  */
+/**
+ * Whether an edit (the file `before` → `after`) collides with another
+ * agent's version of the same file (`theirs`), both made from `base`. Cheap
+ * first: only an edit whose lines overlap or touch theirs (in the base
+ * version) can collide; then git's three-way merge decides, and only a
+ * conflict the edit adds counts. A file too large to diff in memory goes
+ * straight to git. Returns the other agent's lines it touches (base version,
+ * 1-based), or undefined when the edit is free. The same function decides in
+ * the app and in the replay (bench/conflict-replay).
+ */
+export async function editCollides(base: string | null, theirs: string | null, before: string | null, after: string): Promise<[number, number] | undefined> {
+  const editHunks = diffLines(before ?? "", after);
+  if (editHunks && !editHunks.length) return undefined;
+  const theirHunks = diffLines(base ?? "", theirs ?? "");
+  if (theirHunks && !theirHunks.length) return undefined;
+  const beforeFromBase = diffLines(base ?? "", before ?? "");
+  let hit: [number, number] | undefined;
+  if (editHunks && theirHunks && beforeFromBase) {
+    const editRanges = oldRanges(editHunks).map(([s, e]) => mapToBase(s, e, beforeFromBase));
+    // Git can align ambiguous lines (blank lines, closing braces) a line or two
+    // differently from this diff, so changes up to 3 lines apart go to git too;
+    // git's merge, not this distance, decides (experiment E1).
+    hit = touching(editRanges, oldRanges(theirHunks), 3);
+    if (!hit) return undefined;
+  }
+  if (!(await addsConflict(base, theirs, before, after))) return undefined;
+  // Too large to diff here: git found the conflict, the lines are not known.
+  return hit ?? [1, Math.max(1, (base ?? "").split("\n").length)];
+}
+
 export async function addsConflict(base: string | null, theirs: string | null, before: string | null, after: string | null): Promise<boolean> {
   const n = await conflicts(base, theirs, after);
   if (n === 0) return false;

@@ -94,14 +94,31 @@ export function detectConflicts(input: DetectInput): Conflict[] {
           owner.files.some((f) => f.path !== file.path && samePackage(f.path) && f.symbols.some((x) => x.change === "added" && x.kind === sym.kind && x.name === sym.name))
         )
           continue;
-        const ambiguous = sym.kind === "method" && !!input.ambiguousMethods?.has(`${file.path}::${sym.name}`);
+        const ownerOf = (name: string) => name.slice(0, Math.max(0, name.lastIndexOf(".")));
+        const fileDetail = input.details(owner.agentId).get(file.path);
+        const ambiguous =
+          sym.kind === "method" &&
+          (!!input.ambiguousMethods?.has(`${file.path}::${sym.name}`) ||
+            // Another type in the same file has a method of that name.
+            [fileDetail?.oldParsed, fileDetail?.newParsed].some((p) =>
+              p?.symbols.some((x) => x.kind === "method" && ownerOf(x.name) !== ownerOf(sym.name) && shortNameOf(x.name) === shortName),
+            ));
         for (const other of own) {
           if (other.agentId === owner.agentId) continue;
           const newParams =
             sym.change === "removed" ? undefined : input.details(owner.agentId).get(file.path)?.newParsed?.symbols.find((s) => s.name === sym.name)?.params;
           const className = sym.kind === "method" && sym.name.includes(".") ? sym.name.slice(0, sym.name.lastIndexOf(".")).split(".").pop() : undefined;
+          // The calling agent's own work may define a method of that name on another type.
+          const shared =
+            ambiguous ||
+            (sym.kind === "method" &&
+              [...input.details(other.agentId).values()].some((d) => d.newParsed?.symbols.some((x) => x.kind === "method" && x.name !== sym.name && shortNameOf(x.name) === shortName)));
           const sites = findCallSites(other.agentId, input.details(other.agentId), shortName, file.path, sym.kind === "method", className).filter(
-            (c) => !ambiguous || !c.member || (c.object !== undefined && (c.object === className || (c.path === file.path && /^(this|self)$/.test(c.object)))),
+            (c) =>
+              !shared ||
+              !c.member ||
+              (c.object !== undefined && (c.object === className || (c.path === file.path && /^(this|self)$/.test(c.object)))) ||
+              (className !== undefined && receiverIs(className, shortName, c.text, input.details(other.agentId).get(c.path)?.newText ?? "", family(c.path))),
           );
           // A call that already fits the new signature is not a problem.
           const newSites = sites.filter((s) => s.isNew && !(sym.change !== "removed" && fits(s.argCount, newParams))).map(({ member: _m, object: _o, ...site }) => site);
@@ -165,6 +182,42 @@ export function detectConflicts(input: DetectInput): Conflict[] {
   return conflicts.sort((a, b) => order[a.severity] - order[b.severity] || a.path.localeCompare(b.path));
 }
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether the calling code states that a method call's receiver is an
+ * instance of `cls`: `new Cls().m()`, a cast `((Cls) x).m()`, or a receiver
+ * variable declared or annotated with that type in the calling file
+ * (`x: Cls`, `x *Cls`, `Cls x`, `x = Cls(…)`, `x = new Cls(…)`, `x := &Cls{…}`).
+ * Lets a call to a method whose name other types share count when the type
+ * is written down.
+ */
+export function receiverIs(cls: string, method: string, callText: string, fileText: string, fam: string | undefined): boolean {
+  const at = callText.lastIndexOf(`.${method}`);
+  if (at <= 0) return false;
+  // The call text can hold the whole statement (`return obj.close()`): look at what ends right before `.method`.
+  const before = callText.slice(0, at).trimEnd();
+  const C = escapeRe(cls);
+  const G = "(<[^<>]*>)?";
+  if (
+    new RegExp(`new\\s+${C}\\s*${G}\\s*\\([^()]*\\)$`).test(before) ||
+    new RegExp(`\\(\\s*\\(\\s*${C}\\s*${G}\\s*\\)\\s*[\\w$.]*\\s*\\)$`).test(before) ||
+    new RegExp(`(^|[^\\w$.])${C}\\s*\\([^()]*\\)$`).test(before) ||
+    new RegExp(`(^|[^\\w$.])&?${C}\\s*\\{[^{}]*\\}$`).test(before)
+  )
+    return true;
+  const m = /(^|[^\w$.])([A-Za-z_$][\w$]*)$/.exec(before);
+  if (!m) return false;
+  const x = escapeRe(m[2]!);
+  const typed: string[] = [];
+  if (fam === "js") typed.push(`\\b${x}\\s*[?!]?:\\s*(Readonly<)?${C}\\b`, `\\b${x}\\s*=\\s*new\\s+${C}\\b`);
+  else if (fam === "python") typed.push(`\\b${x}\\s*:\\s*(Optional\\[|["'])?${C}\\b`, `\\b${x}\\s*=\\s*${C}\\s*\\(`);
+  else if (fam === "go") typed.push(`\\b${x}\\s+\\*?${C}\\b`, `\\b${x}\\s*:?=\\s*&?${C}\\s*\\{`, `\\bvar\\s+${x}\\s+\\*?${C}\\b`);
+  else if (fam === "java") typed.push(`\\b${C}${G}\\s+${x}\\b`);
+  else if (fam === "rust") typed.push(`\\b${x}\\s*:\\s*&?(mut\\s+)?${C}\\b`, `\\b${x}\\s*=\\s*${C}::`);
+  return typed.some((t) => new RegExp(t).test(fileText));
+}
+
 const shortNameOf = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : name).replace(/~\d+$/, "");
 
 function fits(argCount: number | undefined, params: { min: number; max: number } | undefined): boolean {
@@ -226,7 +279,10 @@ export function refersTo(
   const fam = family(callPath);
   const sameDir = posix.dirname(callPath) === posix.dirname(defPath);
   const resolves = (b: ImportBinding) =>
-    moduleMatches(callPath, b.source, defPath) || (fam === "rust" && b.kind === "named" && moduleMatches(callPath, `${b.source}::${b.imported}`, defPath));
+    moduleMatches(callPath, b.source, defPath) ||
+    (fam === "rust" && b.kind === "named" && moduleMatches(callPath, `${b.source}::${b.imported}`, defPath)) ||
+    // Python `from . import models` / `from pkg import models`: the name can be a module of the package.
+    (fam === "python" && b.kind === "named" && moduleMatches(callPath, b.source.endsWith(".") ? `${b.source}${b.imported}` : `${b.source}.${b.imported}`, defPath));
   const wildcard = () => parsed.imports.some((b) => b.kind === "wildcard" && resolves(b));
 
   // Through a module, package or class name.
@@ -242,6 +298,11 @@ export function refersTo(
       return resolves(ns);
     }
   }
+
+  // A method is only reached through an object or class (`x.m()`, `this.m()`, `Cls.m()`); a bare
+  // `m()` in another file is a function of that name, never the method. Except Java's static
+  // imports (`import static pkg.Cls.m;` or `.*`), which bring a static method in by its bare name.
+  if (isMethod && !call.member && !(fam === "java" && (binding ? resolves(binding) : wildcard()))) return false;
 
   // A method, or a call through an object: the calling file must be able to see the definition.
   if (call.member || isMethod) {

@@ -1,701 +1,520 @@
 {
-  "mode": "merges",
-  "maxPairs": 300,
-  "maxFiles": 1000,
-  "repos": [
-    {
-      "name": "vscode",
-      "pairs": 268,
-      "sharedFile": 90,
-      "collide": 0,
-      "skippedLarge": 32,
-      "score": {
-        "file": {
-          "refused": 90,
-          "needless": 90,
-          "missed": 0
-        },
-        "symbol": {
-          "refused": 46,
-          "needless": 46,
-          "missed": 0
-        },
-        "symbol+file": {
-          "refused": 59,
-          "needless": 59,
-          "missed": 0
-        },
-        "line": {
-          "refused": 5,
-          "needless": 5,
-          "missed": 0
-        },
-        "line+symbol": {
-          "refused": 46,
-          "needless": 46,
-          "missed": 0
-        },
-        "line+merge": {
-          "refused": 0,
-          "needless": 0,
-          "missed": 0
-        }
-      },
-      "examples": {
-        "missed": {},
-        "needless": {
-          "file": [
-            "660fa762f2",
-            "bb01c29218",
-            "8077fb93ee"
-          ],
-          "symbol": [
-            "8077fb93ee",
-            "856f94a47a",
-            "c649fb49ab"
-          ],
-          "symbol+file": [
-            "8077fb93ee",
-            "856f94a47a",
-            "c649fb49ab"
-          ],
-          "line+symbol": [
-            "8077fb93ee",
-            "856f94a47a",
-            "c649fb49ab"
-          ],
-          "line": [
-            "3d2d9159d1",
-            "a17a803bd8",
-            "090942ac23"
-          ]
-        }
-      },
-      "semantic": {
-        "clean": 268,
-        "fixedInMerge": 0,
-        "fixedInMergeCode": 0,
-        "signature": 11,
-        "signatureAndFixed": 0,
-        "fixed": [],
-        "signatureOnly": [
-          {
-            "merge": "2d5ba815e49b",
-            "signature": [
-              "y changed the signature of `AgentHostAuthTokenCache.authenticate` from `(resource: string, scopes: readonly string[] | undefined, token: string, authenticate: () => Promise<unknown>, accountId?: string, entitlement?: IAgentEntitlementHint, target?: AuthenticateTarget) : Promise<boolean>` to `(resource: string, scopes: readonly string[] | undefined, token: string, authenticate: () => Promise<unknown>, accountId?: string, entitlement?: IAgentEntitlementHint, target?: AuthenticateTarget, identity?: IForwardedAuthenticationIdentity) : Promise<boolean>` in src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostAuth.ts, but x's work calls it (src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.ts:1117). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "7142a1b40333",
-            "signature": [
-              "y removed `lookupPrimaryCommandKeybinding` in src/vs/workbench/contrib/sessions/browser/views/sessionsList.ts, but x's work calls it (src/vs/workbench/contrib/sessions/browser/views/sessionsList.ts:5118, src/vs/workbench/contrib/sessions/browser/views/sessionsList.ts:5120). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "f18b2f2c6ba3",
-            "signature": [
-              "x changed the signature of `SessionsService._openQuickChat` from `(options: ICreateNewSessionOptions | undefined, intent: SessionNavigationIntent, preserveFocus?: boolean) : IActiveSession | undefined` to `(options: ICreateNewSessionOptions | undefined, intent: SessionNavigationIntent, preserveFocus?: boolean) : ISession | undefined` in src/vs/workbench/contrib/sessions/browser/sessionsService.ts, but y's work calls it (src/vs/workbench/contrib/sessions/browser/chat/newChatWidget.ts:649). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "191219532c89",
-            "signature": [
-              "y changed the signature of `WindowCanvasService.reveal` from `(id: string, preserveFocus: boolean) : Promise<void>` to `(id: string, preserveFocus: boolean, isCurrent = () => true) : Promise<boolean>` in src/vs/sessions/services/canvas/browser/windowCanvasService.ts, but x's work calls it (src/vs/sessions/contrib/sessions/browser/views/sessionsList.ts:5193). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "56cd2a580a56",
-            "signature": [
-              "x changed the signature of `ChatPetWidget._getAriaLabel` from `(onTheRun: boolean, achievementUnlocked: boolean, isGeneratingImage = false) : string` to `(achievementUnlocked: boolean, isGeneratingImage = false) : string` in src/vs/workbench/contrib/chat/browser/widget/chatPetWidget.ts, but y's work calls it (src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts:1374, src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts:1452, src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts:1463). The merge may be clean as text and still break.",
-              "x changed the signature of `IChatSessionItemController.refresh` from `(token: CancellationToken) : Promise<void>` to `(token: CancellationToken, reason?: ChatSessionRefreshReason) : Promise<void>` in src/vs/workbench/contrib/chat/common/chatSessionsService.ts, but y's work calls it (src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts:1177, src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts:2133). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "3ed16242a42a",
-            "signature": [
-              "x changed the signature of `shouldShowGitHubWorkspaceGroupSignIn` from `(signedIn: boolean, allowSignedOutWhenUsable: boolean) : boolean` to `(signedIn: boolean) : boolean` in src/vs/sessions/browser/sessionsAuthGate.ts, but y's work calls it (src/vs/sessions/contrib/chat/browser/newChatWidget.ts:375). The merge may be clean as text and still break.",
-              "x removed `isAllowSignedOutWhenUsableEnabled` in src/vs/sessions/browser/sessionsAuthGate.ts, but y's work calls it (src/vs/sessions/contrib/chat/browser/newChatWidget.ts:377). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "0c18ff29b7b6",
-            "signature": [
-              "x removed `Disposable._register` in extensions/copilot/test/simulation/fixtures/fix/issue-7544/notebookMulticursor.ts, but y's work calls it (src/vs/sessions/contrib/chat/browser/sessionWorkspacePicker.ts:239, src/vs/sessions/contrib/chat/browser/sessionWorkspacePicker.ts:241, src/vs/sessions/contrib/chat/browser/sessionWorkspacePicker.ts:243, \u2026). The merge may be clean as text and still break.",
-              "x removed `Disposable.dispose` in extensions/copilot/test/simulation/fixtures/fix/issue-7544/notebookMulticursor.ts, but y's work calls it (src/vs/sessions/browser/parts/mobile/mobilePickerSheet.ts:430, src/vs/sessions/services/sessions/browser/sessionsRecentWorkspacesService.ts:322, src/vs/sessions/services/sessions/browser/sessionsRecentWorkspacesService.ts:422, \u2026). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "1d9af647eb4e",
-            "signature": [
-              "x removed `Disposable._register` in extensions/copilot/test/simulation/fixtures/fix/issue-7544/notebookMulticursor.ts, but y's work calls it (src/vs/sessions/contrib/providers/agentHost/browser/baseAgentHostSessionsProvider.ts:4429, src/vs/sessions/contrib/providers/agentHost/browser/baseAgentHostSessionsProvider.ts:4432, src/vs/sessions/contrib/providers/agentHost/browser/baseAgentHostSessionsProvider.ts:4433, \u2026). The merge may be clean as text and still break.",
-              "x removed `Disposable.dispose` in extensions/copilot/test/simulation/fixtures/fix/issue-7544/notebookMulticursor.ts, but y's work calls it (src/vs/platform/agentHost/node/agentHostWorktreeCleanupService.ts:169, src/vs/platform/agentHost/node/protocolServerHandler.ts:1107, src/vs/platform/agentHost/node/protocolServerHandler.ts:4094). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "4fa65773aba3",
-            "signature": [
-              "x removed `Disposable._register` in extensions/copilot/test/simulation/fixtures/fix/issue-7544/notebookMulticursor.ts, but y's work calls it (src/vs/workbench/contrib/chat/browser/chatSlashCommands.ts:83, src/vs/workbench/contrib/chat/browser/chatSlashCommands.ts:95, src/vs/workbench/contrib/chat/browser/chatSlashCommands.ts:113). The merge may be clean as text and still break.",
-              "x removed `Disposable.dispose` in extensions/copilot/test/simulation/fixtures/fix/issue-7544/notebookMulticursor.ts, but y's work calls it (src/vs/workbench/contrib/chat/browser/widget/chatWidget.ts:3607, src/vs/workbench/contrib/chat/browser/widget/chatWidget.ts:3617, src/vs/workbench/contrib/chat/browser/widget/chatWidget.ts:4107, \u2026). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "d4dd44c1926b",
-            "signature": [
-              "x removed `ISessionsListDndDelegate.isHeaderReorderable` in src/vs/sessions/contrib/sessions/browser/views/sessionsList.ts, but y's work calls it (src/vs/sessions/contrib/sessions/browser/views/sessionsList.ts:4614). The merge may be clean as text and still break.",
-              "x removed `SessionsList.isHeaderReorderable` in src/vs/sessions/contrib/sessions/browser/views/sessionsList.ts, but y's work calls it (src/vs/sessions/contrib/sessions/browser/views/sessionsList.ts:4614). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "787a821c0749",
-            "signature": [
-              "y removed `onExtensionCompilationStart` in build/gulpfile.extensions.ts, but x's work calls it (build/gulpfile.extensions.ts:204). The merge may be clean as text and still break.",
-              "y removed `onExtensionCompilationEnd` in build/gulpfile.extensions.ts, but x's work calls it (build/gulpfile.extensions.ts:213, build/gulpfile.extensions.ts:217). The merge may be clean as text and still break."
-            ]
-          }
-        ]
-      },
-      "seconds": 1474
+ "mode": "merges",
+ "maxPairs": 300,
+ "maxFiles": 1000,
+ "repos": [
+  {
+   "name": "vscode",
+   "pairs": 268,
+   "sharedFile": 90,
+   "collide": 0,
+   "skippedLarge": 32,
+   "score": {
+    "file": {
+     "refused": 90,
+     "needless": 90,
+     "missed": 0
     },
-    {
-      "name": "numpy",
-      "pairs": 300,
-      "sharedFile": 31,
-      "collide": 0,
-      "skippedLarge": 0,
-      "score": {
-        "file": {
-          "refused": 31,
-          "needless": 31,
-          "missed": 0
-        },
-        "symbol": {
-          "refused": 2,
-          "needless": 2,
-          "missed": 0
-        },
-        "symbol+file": {
-          "refused": 20,
-          "needless": 20,
-          "missed": 0
-        },
-        "line": {
-          "refused": 2,
-          "needless": 2,
-          "missed": 0
-        },
-        "line+symbol": {
-          "refused": 4,
-          "needless": 4,
-          "missed": 0
-        },
-        "line+merge": {
-          "refused": 0,
-          "needless": 0,
-          "missed": 0
-        }
-      },
-      "examples": {
-        "missed": {},
-        "needless": {
-          "file": [
-            "688c9a9b1a",
-            "5caab366e3",
-            "a0d033e67b"
-          ],
-          "symbol+file": [
-            "a0d033e67b",
-            "c60f172b33",
-            "f7000fb83d"
-          ],
-          "symbol": [
-            "c60f172b33",
-            "f00a71980b"
-          ],
-          "line+symbol": [
-            "c60f172b33",
-            "f00a71980b",
-            "dfb0fc6f8a"
-          ],
-          "line": [
-            "dfb0fc6f8a",
-            "de338efc94"
-          ]
-        }
-      },
-      "semantic": {
-        "clean": 300,
-        "fixedInMerge": 0,
-        "fixedInMergeCode": 0,
-        "signature": 0,
-        "signatureAndFixed": 0,
-        "fixed": [],
-        "signatureOnly": []
-      },
-      "seconds": 108
+    "symbol": {
+     "refused": 46,
+     "needless": 46,
+     "missed": 0
     },
-    {
-      "name": "git",
-      "pairs": 263,
-      "sharedFile": 169,
-      "collide": 23,
-      "skippedLarge": 20,
-      "score": {
-        "file": {
-          "refused": 169,
-          "needless": 146,
-          "missed": 0
-        },
-        "symbol": {
-          "refused": 0,
-          "needless": 0,
-          "missed": 23
-        },
-        "symbol+file": {
-          "refused": 169,
-          "needless": 146,
-          "missed": 0
-        },
-        "line": {
-          "refused": 28,
-          "needless": 5,
-          "missed": 0
-        },
-        "line+symbol": {
-          "refused": 28,
-          "needless": 5,
-          "missed": 0
-        },
-        "line+merge": {
-          "refused": 23,
-          "needless": 0,
-          "missed": 0
-        }
-      },
-      "examples": {
-        "missed": {
-          "symbol": [
-            "e132e64e3d",
-            "1efe770f82",
-            "dfff948288"
-          ]
-        },
-        "needless": {
-          "file": [
-            "277012b39d",
-            "e3a878fe58",
-            "c180157a51"
-          ],
-          "symbol+file": [
-            "277012b39d",
-            "e3a878fe58",
-            "c180157a51"
-          ],
-          "line": [
-            "e3a878fe58",
-            "ed0aed1e17",
-            "2526487566"
-          ],
-          "line+symbol": [
-            "e3a878fe58",
-            "ed0aed1e17",
-            "2526487566"
-          ]
-        }
-      },
-      "semantic": {
-        "clean": 240,
-        "fixedInMerge": 0,
-        "fixedInMergeCode": 0,
-        "signature": 0,
-        "signatureAndFixed": 0,
-        "fixed": [],
-        "signatureOnly": []
-      },
-      "seconds": 105
+    "symbol+file": {
+     "refused": 59,
+     "needless": 59,
+     "missed": 0
     },
-    {
-      "name": "kubernetes",
-      "pairs": 260,
-      "sharedFile": 93,
-      "collide": 0,
-      "skippedLarge": 40,
-      "score": {
-        "file": {
-          "refused": 93,
-          "needless": 93,
-          "missed": 0
-        },
-        "symbol": {
-          "refused": 26,
-          "needless": 26,
-          "missed": 0
-        },
-        "symbol+file": {
-          "refused": 61,
-          "needless": 61,
-          "missed": 0
-        },
-        "line": {
-          "refused": 0,
-          "needless": 0,
-          "missed": 0
-        },
-        "line+symbol": {
-          "refused": 26,
-          "needless": 26,
-          "missed": 0
-        },
-        "line+merge": {
-          "refused": 0,
-          "needless": 0,
-          "missed": 0
-        }
-      },
-      "examples": {
-        "missed": {},
-        "needless": {
-          "file": [
-            "2e9613925f",
-            "80d51ceb32",
-            "77cc4f1c86"
-          ],
-          "symbol+file": [
-            "2e9613925f",
-            "80d51ceb32",
-            "77cc4f1c86"
-          ],
-          "symbol": [
-            "80d51ceb32",
-            "1b47312162",
-            "2b40648ce6"
-          ],
-          "line+symbol": [
-            "80d51ceb32",
-            "1b47312162",
-            "2b40648ce6"
-          ]
-        }
-      },
-      "semantic": {
-        "clean": 260,
-        "fixedInMerge": 0,
-        "fixedInMergeCode": 0,
-        "signature": 18,
-        "signatureAndFixed": 0,
-        "fixed": [],
-        "signatureOnly": [
-          {
-            "merge": "2b40648ce66b",
-            "signature": [
-              "y changed the signature of `MockRuntime_InitializeActuatedPod_Call.Run` from `(run func(logger klog.Logger, allocatedPod *v10.Pod)) *MockRuntime_InitializeActuatedPod_Call` to `(run func(logger klog.Logger, allocatedPod *v10.Pod, podStatus *container.PodStatus)) *MockRuntime_InitializeActuatedPod_Call` in pkg/kubelet/container/testing/mocks.go, but x's work calls it (pkg/kubelet/allocation/allocation_manager_test.go:2937, pkg/kubelet/allocation/allocation_manager_test.go:3255, pkg/kubelet/allocation/allocation_manager_test.go:3542). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "e78e335fad4f",
-            "signature": [
-              "x changed the signature of `manager.Set` from `(id kubecontainer.ContainerID, result Result, pod *v1.Pod)` to `(ctx context.Context, id kubecontainer.ContainerID, result Result, pod *v1.Pod)` in pkg/kubelet/prober/results/results_manager.go, but y's work calls it (pkg/scheduler/framework/plugins/dynamicresources/dynamicresources.go:1045, pkg/scheduler/framework/plugins/dynamicresources/dynamicresources.go:1292, pkg/scheduler/framework/plugins/dynamicresources/dynamicresources_test.go:5394). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "1e19ce6f5c43",
-            "signature": [
-              "y changed the signature of `NewKubeGenericRuntimeManager` from `( ctx context.Context, recorder record.EventRecorderLogger, livenessManager proberesults.Manager, readinessManager proberesults.Manager, startupManager proberesults.Manager, rootDirectory string, podLogsDirectory string, machineInfo *cadvisorapi.MachineInfo, podStateProvider podStateProvider, maxPods int32, osInterface kubecontainer.OSInterface, runtimeHelper kubecontainer.RuntimeHelper, insecureContainerLifecycleHTTPClient types.HTTPDoer, imageBackOff *flowcontrol.Backoff, serializeImagePulls bool, maxParallelImagePulls *int32, imagePullQPS float32, imagePullBurst int, imagePullsCredentialVerificationPolicy string, preloadedImagesCredentialVerificationWhitelist []string, imageCredentialProviderConfigPath string, imageCredentialProviderBinDir string, singleProcessOOMKill *bool, cpuCFSQuota bool, cpuCFSQuotaPeriod metav1.Duration, defaultPodSysctls map[string]string, runtimeService internalapi.RuntimeService, imageService internalapi.ImageManagerService, containerManager cm.ContainerManager, logManager logs.ContainerLogManager, runtimeClassManager *runtimeclass.Manager, seccompDefault bool, memorySwapBehavior string, getNodeAllocatable func() v1.ResourceList, memoryThrottlingFactor *float64, memoryReservationPolicy kubeletconfiginternal.MemoryReservationPolicy, podPullingTimeRecorder images.ImagePodPullingTimeRecorder, tracerProvider trace.TracerProvider, tokenManager *token.Manager, getServiceAccount plugin.GetServiceAccountFunc, podInitContainerTimeRecorder PodInitContainerTimeRecorder, actuatedState state.State, nodeIPs []net.IP, ) (KubeGenericRuntime, []images.PostImageGCHook, error)` to `( ctx context.Context, recorder record.EventRecorderLogger, livenessManager proberesults.Manager, readinessManager proberesults.Manager, startupManager proberesults.Manager, probeLifecycle kubecontainer.ContainerProbeLifecycle, rootDirectory string, podLogsDirectory string, machineInfo *cadvisorapi.MachineInfo, podStateProvider podStateProvider, maxPods int32, osInterface kubecontainer.OSInterface, runtimeHelper kubecontainer.RuntimeHelper, insecureContainerLifecycleHTTPClient types.HTTPDoer, imageBackOff *flowcontrol.Backoff, serializeImagePulls bool, maxParallelImagePulls *int32, imagePullQPS float32, imagePullBurst int, imagePullsCredentialVerificationPolicy string, preloadedImagesCredentialVerificationWhitelist []string, imageCredentialProviderConfigPath string, imageCredentialProviderBinDir string, singleProcessOOMKill *bool, cpuCFSQuota bool, cpuCFSQuotaPeriod metav1.Duration, defaultPodSysctls map[string]string, runtimeService internalapi.RuntimeService, imageService internalapi.ImageManagerService, containerManager cm.ContainerManager, logManager logs.ContainerLogManager, runtimeClassManager *runtimeclass.Manager, seccompDefault bool, memorySwapBehavior string, getNodeAllocatable func() v1.ResourceList, memoryThrottlingFactor *float64, memoryReservationPolicy kubeletconfiginternal.MemoryReservationPolicy, podPullingTimeRecorder images.ImagePodPullingTimeRecorder, tracerProvider trace.TracerProvider, tokenManager *token.Manager, getServiceAccount plugin.GetServiceAccountFunc, podInitContainerTimeRecorder PodInitContainerTimeRecorder, actuatedState state.State, nodeIPs []net.IP, ) (KubeGenericRuntime, []images.PostImageGCHook, error)` in pkg/kubelet/kuberuntime/kuberuntime_manager.go, but x's work calls it (pkg/kubelet/kubelet.go:841). The merge may be clean as text and still break.",
-              "y changed the signature of `manager.SyncPod` from `(ctx context.Context, pod *v1.Pod)` to `(ctx context.Context, pod *v1.Pod, _ *kubecontainer.PodStatus)` in pkg/kubelet/prober/prober_manager.go, but x's work calls it (pkg/kubelet/kuberuntime/kuberuntime_actuated_test.go:129, pkg/kubelet/kuberuntime/kuberuntime_actuated_test.go:200, pkg/kubelet/kuberuntime/kuberuntime_actuated_test.go:206). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "ec3d174db081",
-            "signature": [
-              "x removed `NodeAllocatableMappedResources.DeepCopyInto` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/apis/storage/zz_generated.deepcopy.go:229, pkg/apis/storage/zz_generated.deepcopy.go:273). The merge may be clean as text and still break.",
-              "x removed `NodeAllocatableOverheadResources.DeepCopyInto` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/apis/storage/zz_generated.deepcopy.go:229, pkg/apis/storage/zz_generated.deepcopy.go:273). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "77ee2b903a7b",
-            "signature": [
-              "x removed `NodeAllocatableMappedResources.DeepCopy` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (test/integration/scheduler/preemption/deferred_resize_preemption_test.go:471). The merge may be clean as text and still break.",
-              "x removed `NodeAllocatableResourceClaimStatus.DeepCopy` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (test/integration/scheduler/preemption/deferred_resize_preemption_test.go:471). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "3630851ee18c",
-            "signature": [
-              "x removed `NodeAllocatableMappedResources.DeepCopy` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/kubelet/kubelet_test.go:2184, pkg/kubelet/kubelet_test.go:2225, pkg/kubelet/kubelet_test.go:2225). The merge may be clean as text and still break.",
-              "x removed `NodeAllocatableResourceClaimStatus.DeepCopy` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/kubelet/kubelet_test.go:2184, pkg/kubelet/kubelet_test.go:2225, pkg/kubelet/kubelet_test.go:2225). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "c6af4c702bf0",
-            "signature": [
-              "y changed the signature of `FakeRuntime.SyncPod` from `(_ context.Context, pod *v1.Pod, _ *kubecontainer.PodStatus, _ []v1.Secret, backOff *flowcontrol.Backoff, _ bool) (result kubecontainer.PodSyncResult)` to `(ctx context.Context, pod *v1.Pod, _ *kubecontainer.PodStatus, _ []v1.Secret, backOff *flowcontrol.Backoff, _ bool) (result kubecontainer.PodSyncResult)` in pkg/kubelet/container/testing/fake_runtime.go, but x's work calls it (pkg/kubelet/kubelet_test.go:1699, pkg/kubelet/kubelet_test.go:1707, pkg/kubelet/kubelet_test.go:1716). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "dca631b2e1b6",
-            "signature": [
-              "x changed the signature of `NewKubeGenericRuntimeManager` from `( ctx context.Context, recorder record.EventRecorderLogger, livenessManager proberesults.Manager, readinessManager proberesults.Manager, startupManager proberesults.Manager, rootDirectory string, podLogsDirectory string, machineInfo *cadvisorapi.MachineInfo, podStateProvider podStateProvider, maxPods int32, osInterface kubecontainer.OSInterface, runtimeHelper kubecontainer.RuntimeHelper, insecureContainerLifecycleHTTPClient types.HTTPDoer, imageBackOff *flowcontrol.Backoff, serializeImagePulls bool, maxParallelImagePulls *int32, imagePullQPS float32, imagePullBurst int, imagePullsCredentialVerificationPolicy string, preloadedImagesCredentialVerificationWhitelist []string, imageCredentialProviderConfigPath string, imageCredentialProviderBinDir string, singleProcessOOMKill *bool, cpuCFSQuota bool, cpuCFSQuotaPeriod metav1.Duration, defaultPodSysctls map[string]string, runtimeService internalapi.RuntimeService, imageService internalapi.ImageManagerService, containerManager cm.ContainerManager, logManager logs.ContainerLogManager, runtimeClassManager *runtimeclass.Manager, seccompDefault bool, memorySwapBehavior string, getNodeAllocatable func() v1.ResourceList, memoryThrottlingFactor *float64, memoryReservationPolicy kubeletconfiginternal.MemoryReservationPolicy, podPullingTimeRecorder images.ImagePodPullingTimeRecorder, tracerProvider trace.TracerProvider, tokenManager *token.Manager, getServiceAccount plugin.GetServiceAccountFunc, podInitContainerTimeRecorder PodInitContainerTimeRecorder, actuatedState state.State, ) (KubeGenericRuntime, []images.PostImageGCHook, error)` to `( ctx context.Context, recorder record.EventRecorderLogger, livenessManager proberesults.Manager, readinessManager proberesults.Manager, startupManager proberesults.Manager, rootDirectory string, podLogsDirectory string, machineInfo *cadvisorapi.MachineInfo, podStateProvider podStateProvider, maxPods int32, osInterface kubecontainer.OSInterface, runtimeHelper kubecontainer.RuntimeHelper, insecureContainerLifecycleHTTPClient types.HTTPDoer, imageBackOff *flowcontrol.Backoff, serializeImagePulls bool, maxParallelImagePulls *int32, imagePullQPS float32, imagePullBurst int, imagePullsCredentialVerificationPolicy string, preloadedImagesCredentialVerificationWhitelist []string, imageCredentialProviderConfigPath string, imageCredentialProviderBinDir string, singleProcessOOMKill *bool, cpuCFSQuota bool, cpuCFSQuotaPeriod metav1.Duration, defaultPodSysctls map[string]string, runtimeService internalapi.RuntimeService, imageService internalapi.ImageManagerService, containerManager cm.ContainerManager, logManager logs.ContainerLogManager, runtimeClassManager *runtimeclass.Manager, seccompDefault bool, memorySwapBehavior string, getNodeAllocatable func() v1.ResourceList, memoryThrottlingFactor *float64, memoryReservationPolicy kubeletconfiginternal.MemoryReservationPolicy, podPullingTimeRecorder images.ImagePodPullingTimeRecorder, tracerProvider trace.TracerProvider, tokenManager *token.Manager, getServiceAccount plugin.GetServiceAccountFunc, podInitContainerTimeRecorder PodInitContainerTimeRecorder, actuatedState state.State, nodeIPs []net.IP, ) (KubeGenericRuntime, []images.PostImageGCHook, error)` in pkg/kubelet/kuberuntime/kuberuntime_manager.go, but y's work calls it (pkg/kubelet/kubelet.go:833). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "4fcd51a4c4e1",
-            "signature": [
-              "y changed the signature of `newWatchCache` from `( keyFunc func(runtime.Object) (string, error), eventHandler func(*watchCacheEvent), getAttrsFunc func(runtime.Object) (labels.Set, fields.Set, error), versioner storage.Versioner, indexers *cache.Indexers, clock clock.WithTicker, eventFreshDuration time.Duration, groupResource schema.GroupResource, progressRequester *progress.ConditionalProgressRequester, getCurrentRV func(context.Context) (uint64, error), ) *watchCache` to `( keyFunc func(runtime.Object) (string, error), eventHandler func(*watchCacheEvent), getAttrsFunc func(runtime.Object) (labels.Set, fields.Set, error), versioner storage.Versioner, indexers *cache.Indexers, clock clock.WithTicker, eventFreshDuration time.Duration, maxEvents int, groupResource schema.GroupResource, progressRequester *progress.ConditionalProgressRequester, getCurrentRV func(context.Context) (uint64, error), ) (*watchCache, error)` in staging/src/k8s.io/apiserver/pkg/storage/cacher/watch_cache.go, but x's work calls it (staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher.go:489). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "007e21c66e7f",
-            "signature": [
-              "x removed `PodVolumeHealth.DeepCopyInto` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/apis/resource/zz_generated.deepcopy.go:599, pkg/apis/resource/zz_generated.deepcopy.go:606, pkg/apis/resource/zz_generated.deepcopy.go:617). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "693185fdbac8",
-            "signature": [
-              "y removed `manager.SetAllocatedResources` in pkg/kubelet/allocation/allocation_manager.go, but x's work calls it (pkg/kubelet/allocation/allocation_manager_test.go:2894). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "4281d93a4f46",
-            "signature": [
-              "x removed `containerRestartRulesInUse` in pkg/api/pod/util.go, but y's work calls it (pkg/api/pod/util.go:769). The merge may be clean as text and still break.",
-              "y removed `rroInUse` in pkg/api/pod/util.go, but x's work calls it (pkg/api/pod/util.go:390, pkg/api/pod/util.go:649). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "e3d37bb9fb1d",
-            "signature": [
-              "y changed the signature of `newCacheWatcher` from `( chanSize int, filter watchEventFilter, forget func(bool), versioner storage.Versioner, deadline time.Time, allowWatchBookmarks bool, groupResource schema.GroupResource, watcherMetrics *metrics.WatcherMetricsObservers, clk clock.Clock, identifier string, selector watchSelector, requiredResourceVersion uint64, ) *cacheWatcher` to `( chanSize int, filter watchEventFilter, forget func(bool), versioner storage.Versioner, deadline time.Time, allowWatchBookmarks bool, groupResource schema.GroupResource, watcherMetrics *metrics.WatcherMetricsObservers, clk clock.Clock, identifier string, selector watchSelector, requiredResourceVersion uint64, matchedValues []storage.MatchValue, ) *cacheWatcher` in staging/src/k8s.io/apiserver/pkg/storage/cacher/cache_watcher.go, but x's work calls it (staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher.go:618, staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher_whitebox_test.go:2949). The merge may be clean as text and still break.",
-              "x changed the signature of `watchersMap.addWatcher` from `(w *cacheWatcher, number int)` to `(w *cacheWatcher)` in staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher.go, but y's work calls it (staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher_whitebox_test.go:2969). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "fadb6229e9bf",
-            "signature": [
-              "x removed `PodVolumeHealth.DeepCopy` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/apis/apps/validation/validation_test.go:1146, pkg/apis/apps/validation/validation_test.go:1149, pkg/apis/apps/validation/validation_test.go:1167, \u2026). The merge may be clean as text and still break.",
-              "x removed `PodVolumeHealth.DeepCopy` in staging/src/k8s.io/api/core/v1/zz_generated.deepcopy.go, but y's work calls it (pkg/apis/core/validation/validation.go:6502, pkg/apis/core/validation/validation.go:6611). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "3a92e6afd515",
-            "signature": [
-              "x removed `PodVolumeHealth.DeepCopyInto` in pkg/apis/core/zz_generated.deepcopy.go, but y's work calls it (pkg/apis/batch/zz_generated.deepcopy.go:518). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "76b79e4536f4",
-            "signature": [
-              "x removed `inPlacePodVerticalScalingInUse` in pkg/api/pod/util.go, but y's work calls it (pkg/api/pod/util.go:1046). The merge may be clean as text and still break.",
-              "y removed `PodVolumeHealth.DeepCopy` in pkg/apis/core/zz_generated.deepcopy.go, but x's work calls it (pkg/apis/core/validation/validation.go:2570, pkg/apis/core/validation/validation.go:2571, pkg/apis/core/validation/validation.go:6575, \u2026). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "07a2685af0b1",
-            "signature": [
-              "x removed `freshnessWaiter.waitUntilFreshLocked` in staging/src/k8s.io/apiserver/pkg/storage/cacher/watch_cache_freshness.go, but y's work calls it (staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher.go:628). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "c056500f5708",
-            "signature": [
-              "x removed `fakeAssumeAndReserveRecorderPlugin.Name` in pkg/scheduler/schedule_one_podgroup_test.go, but y's work calls it (test/integration/scheduler/podgroup/podgroup_test.go:53, test/integration/scheduler/podgroup/podgroup_test.go:55, test/integration/scheduler/podgroup/podgroup_test.go:56, \u2026). The merge may be clean as text and still break.",
-              "x removed `placementStateTracker.Name` in pkg/scheduler/schedule_one_podgroup_test.go, but y's work calls it (test/integration/scheduler/podgroup/podgroup_test.go:53, test/integration/scheduler/podgroup/podgroup_test.go:55, test/integration/scheduler/podgroup/podgroup_test.go:56, \u2026). The merge may be clean as text and still break."
-            ]
-          }
-        ]
-      },
-      "seconds": 796
+    "line": {
+     "refused": 5,
+     "needless": 5,
+     "missed": 0
     },
-    {
-      "name": "moby",
-      "pairs": 291,
-      "sharedFile": 59,
-      "collide": 0,
-      "skippedLarge": 9,
-      "score": {
-        "file": {
-          "refused": 59,
-          "needless": 59,
-          "missed": 0
-        },
-        "symbol": {
-          "refused": 4,
-          "needless": 4,
-          "missed": 0
-        },
-        "symbol+file": {
-          "refused": 56,
-          "needless": 56,
-          "missed": 0
-        },
-        "line": {
-          "refused": 2,
-          "needless": 2,
-          "missed": 0
-        },
-        "line+symbol": {
-          "refused": 4,
-          "needless": 4,
-          "missed": 0
-        },
-        "line+merge": {
-          "refused": 0,
-          "needless": 0,
-          "missed": 0
-        }
-      },
-      "examples": {
-        "missed": {},
-        "needless": {
-          "file": [
-            "85f55995bb",
-            "a1af507b45",
-            "fd807619e8"
-          ],
-          "symbol+file": [
-            "85f55995bb",
-            "a1af507b45",
-            "fd807619e8"
-          ],
-          "symbol": [
-            "a1af507b45",
-            "b0e1abe292",
-            "1f4db24e32"
-          ],
-          "line": [
-            "a1af507b45",
-            "b0e1abe292"
-          ],
-          "line+symbol": [
-            "a1af507b45",
-            "b0e1abe292",
-            "1f4db24e32"
-          ]
-        }
-      },
-      "semantic": {
-        "clean": 291,
-        "fixedInMerge": 0,
-        "fixedInMergeCode": 0,
-        "signature": 3,
-        "signatureAndFixed": 0,
-        "fixed": [],
-        "signatureOnly": [
-          {
-            "merge": "89fbabdfde12",
-            "signature": [
-              "x removed `httpError.Error` in client/errors.go, but y's work calls it (daemon/daemon.go:977, daemon/daemon.go:1019). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "1f4db24e3208",
-            "signature": [
-              "x removed `Controller.Stop` in daemon/libnetwork/controller.go, but y's work calls it (daemon/daemon.go:667). The merge may be clean as text and still break."
-            ]
-          },
-          {
-            "merge": "fae7dd19ada4",
-            "signature": [
-              "y removed `Controller.Stop` in daemon/libnetwork/controller.go, but x's work calls it (daemon/daemon.go:667). The merge may be clean as text and still break.",
-              "x removed `status.String` in vendor/github.com/go-openapi/validate/pools_debug.go, but y's work calls it (daemon/internal/ocihook/ocihook_linux_test.go:45, daemon/internal/ocihook/ocihook_linux_test.go:238, daemon/internal/ocihook/ocihook_linux_test.go:440, \u2026). The merge may be clean as text and still break."
-            ]
-          }
-        ]
-      },
-      "seconds": 79
+    "line+symbol": {
+     "refused": 46,
+     "needless": 46,
+     "missed": 0
     },
-    {
-      "name": "spring-boot",
-      "pairs": 51,
-      "sharedFile": 9,
-      "collide": 5,
-      "skippedLarge": 249,
-      "score": {
-        "file": {
-          "refused": 9,
-          "needless": 4,
-          "missed": 0
-        },
-        "symbol": {
-          "refused": 2,
-          "needless": 1,
-          "missed": 4
-        },
-        "symbol+file": {
-          "refused": 8,
-          "needless": 3,
-          "missed": 0
-        },
-        "line": {
-          "refused": 6,
-          "needless": 1,
-          "missed": 0
-        },
-        "line+symbol": {
-          "refused": 6,
-          "needless": 1,
-          "missed": 0
-        },
-        "line+merge": {
-          "refused": 5,
-          "needless": 0,
-          "missed": 0
-        }
-      },
-      "examples": {
-        "missed": {
-          "symbol": [
-            "96d971a6e5",
-            "a73f9bf0f8",
-            "d114022444"
-          ]
-        },
-        "needless": {
-          "file": [
-            "8402cf4096",
-            "9be97e6b81",
-            "82fb23132b"
-          ],
-          "symbol+file": [
-            "8402cf4096",
-            "82fb23132b",
-            "16697f8204"
-          ],
-          "symbol": [
-            "82fb23132b"
-          ],
-          "line": [
-            "82fb23132b"
-          ],
-          "line+symbol": [
-            "82fb23132b"
-          ]
-        }
-      },
-      "semantic": {
-        "clean": 46,
-        "fixedInMerge": 3,
-        "fixedInMergeCode": 0,
-        "signature": 0,
-        "signatureAndFixed": 0,
-        "fixed": [],
-        "signatureOnly": []
-      },
-      "seconds": 75
+    "line+merge": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    },
+    "synapse": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
     }
-  ],
-  "signatureRecheck": {
-    "note": "The merges the signature rule fired on, replayed again after the precision fixes (commit \"Signature check: fewer false alarms on large codebases\").",
-    "vscode": {
-      "before": 11,
-      "after": 0
-    },
-    "kubernetes": {
-      "before": 18,
-      "after": 0
-    },
-    "moby": {
-      "before": 3,
-      "after": 0
+   },
+   "examples": {
+    "missed": {},
+    "needless": {
+     "file": [
+      "660fa762f2",
+      "bb01c29218",
+      "8077fb93ee"
+     ],
+     "symbol": [
+      "8077fb93ee",
+      "856f94a47a",
+      "c649fb49ab"
+     ],
+     "symbol+file": [
+      "8077fb93ee",
+      "856f94a47a",
+      "c649fb49ab"
+     ],
+     "line+symbol": [
+      "8077fb93ee",
+      "856f94a47a",
+      "c649fb49ab"
+     ],
+     "line": [
+      "3d2d9159d1",
+      "a17a803bd8",
+      "090942ac23"
+     ]
     }
+   },
+   "semantic": {
+    "clean": 268,
+    "fixedInMerge": 0,
+    "fixedInMergeCode": 0,
+    "signature": 0,
+    "signatureAndFixed": 0,
+    "fixed": [],
+    "signatureOnly": []
+   },
+   "seconds": 1474,
+   "note": "Rerun on 2026-12-14 with the current code (log only; the run was stopped after this repository): synapse 0/0/0, signature rule fires 0."
+  },
+  {
+   "name": "kubernetes",
+   "pairs": 260,
+   "sharedFile": 93,
+   "collide": 0,
+   "skippedLarge": 40,
+   "score": {
+    "file": {
+     "refused": 93,
+     "needless": 93,
+     "missed": 0
+    },
+    "symbol": {
+     "refused": 26,
+     "needless": 26,
+     "missed": 0
+    },
+    "symbol+file": {
+     "refused": 61,
+     "needless": 61,
+     "missed": 0
+    },
+    "line": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    },
+    "line+symbol": {
+     "refused": 26,
+     "needless": 26,
+     "missed": 0
+    },
+    "line+merge": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    },
+    "synapse": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    }
+   },
+   "examples": {
+    "missed": {},
+    "needless": {
+     "file": [
+      "2e9613925f",
+      "80d51ceb32",
+      "77cc4f1c86"
+     ],
+     "symbol+file": [
+      "2e9613925f",
+      "80d51ceb32",
+      "77cc4f1c86"
+     ],
+     "symbol": [
+      "80d51ceb32",
+      "1b47312162",
+      "2b40648ce6"
+     ],
+     "line+symbol": [
+      "80d51ceb32",
+      "1b47312162",
+      "2b40648ce6"
+     ]
+    }
+   },
+   "semantic": {
+    "clean": 260,
+    "fixedInMerge": 0,
+    "fixedInMergeCode": 0,
+    "signature": 0,
+    "signatureAndFixed": 0,
+    "fixed": [],
+    "signatureOnly": []
+   },
+   "seconds": 691
+  },
+  {
+   "name": "moby",
+   "pairs": 291,
+   "sharedFile": 59,
+   "collide": 0,
+   "skippedLarge": 9,
+   "score": {
+    "file": {
+     "refused": 59,
+     "needless": 59,
+     "missed": 0
+    },
+    "symbol": {
+     "refused": 4,
+     "needless": 4,
+     "missed": 0
+    },
+    "symbol+file": {
+     "refused": 56,
+     "needless": 56,
+     "missed": 0
+    },
+    "line": {
+     "refused": 2,
+     "needless": 2,
+     "missed": 0
+    },
+    "line+symbol": {
+     "refused": 4,
+     "needless": 4,
+     "missed": 0
+    },
+    "line+merge": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    },
+    "synapse": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    }
+   },
+   "examples": {
+    "missed": {},
+    "needless": {
+     "file": [
+      "85f55995bb",
+      "a1af507b45",
+      "fd807619e8"
+     ],
+     "symbol+file": [
+      "85f55995bb",
+      "a1af507b45",
+      "fd807619e8"
+     ],
+     "symbol": [
+      "a1af507b45",
+      "b0e1abe292",
+      "1f4db24e32"
+     ],
+     "line": [
+      "a1af507b45",
+      "b0e1abe292"
+     ],
+     "line+symbol": [
+      "a1af507b45",
+      "b0e1abe292",
+      "1f4db24e32"
+     ]
+    }
+   },
+   "semantic": {
+    "clean": 291,
+    "fixedInMerge": 0,
+    "fixedInMergeCode": 0,
+    "signature": 0,
+    "signatureAndFixed": 0,
+    "fixed": [],
+    "signatureOnly": []
+   },
+   "seconds": 82
+  },
+  {
+   "name": "numpy",
+   "pairs": 300,
+   "sharedFile": 31,
+   "collide": 0,
+   "skippedLarge": 0,
+   "score": {
+    "file": {
+     "refused": 31,
+     "needless": 31,
+     "missed": 0
+    },
+    "symbol": {
+     "refused": 2,
+     "needless": 2,
+     "missed": 0
+    },
+    "symbol+file": {
+     "refused": 20,
+     "needless": 20,
+     "missed": 0
+    },
+    "line": {
+     "refused": 2,
+     "needless": 2,
+     "missed": 0
+    },
+    "line+symbol": {
+     "refused": 4,
+     "needless": 4,
+     "missed": 0
+    },
+    "line+merge": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    },
+    "synapse": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 0
+    }
+   },
+   "examples": {
+    "missed": {},
+    "needless": {
+     "file": [
+      "688c9a9b1a",
+      "5caab366e3",
+      "a0d033e67b"
+     ],
+     "symbol+file": [
+      "a0d033e67b",
+      "c60f172b33",
+      "f7000fb83d"
+     ],
+     "symbol": [
+      "c60f172b33",
+      "f00a71980b"
+     ],
+     "line+symbol": [
+      "c60f172b33",
+      "f00a71980b",
+      "dfb0fc6f8a"
+     ],
+     "line": [
+      "dfb0fc6f8a",
+      "de338efc94"
+     ]
+    }
+   },
+   "semantic": {
+    "clean": 300,
+    "fixedInMerge": 0,
+    "fixedInMergeCode": 0,
+    "signature": 0,
+    "signatureAndFixed": 0,
+    "fixed": [],
+    "signatureOnly": []
+   },
+   "seconds": 92
+  },
+  {
+   "name": "spring-boot",
+   "pairs": 51,
+   "sharedFile": 9,
+   "collide": 5,
+   "skippedLarge": 249,
+   "score": {
+    "file": {
+     "refused": 9,
+     "needless": 4,
+     "missed": 0
+    },
+    "symbol": {
+     "refused": 2,
+     "needless": 1,
+     "missed": 4
+    },
+    "symbol+file": {
+     "refused": 8,
+     "needless": 3,
+     "missed": 0
+    },
+    "line": {
+     "refused": 6,
+     "needless": 1,
+     "missed": 0
+    },
+    "line+symbol": {
+     "refused": 6,
+     "needless": 1,
+     "missed": 0
+    },
+    "line+merge": {
+     "refused": 5,
+     "needless": 0,
+     "missed": 0
+    },
+    "synapse": {
+     "refused": 5,
+     "needless": 0,
+     "missed": 0
+    }
+   },
+   "examples": {
+    "missed": {
+     "symbol": [
+      "96d971a6e5",
+      "a73f9bf0f8",
+      "d114022444"
+     ]
+    },
+    "needless": {
+     "file": [
+      "8402cf4096",
+      "9be97e6b81",
+      "82fb23132b"
+     ],
+     "symbol+file": [
+      "8402cf4096",
+      "82fb23132b",
+      "16697f8204"
+     ],
+     "symbol": [
+      "82fb23132b"
+     ],
+     "line": [
+      "82fb23132b"
+     ],
+     "line+symbol": [
+      "82fb23132b"
+     ]
+    }
+   },
+   "semantic": {
+    "clean": 46,
+    "fixedInMerge": 3,
+    "fixedInMergeCode": 0,
+    "signature": 0,
+    "signatureAndFixed": 0,
+    "fixed": [],
+    "signatureOnly": []
+   },
+   "seconds": 79
+  },
+  {
+   "name": "git",
+   "pairs": 263,
+   "sharedFile": 169,
+   "collide": 23,
+   "skippedLarge": 20,
+   "score": {
+    "file": {
+     "refused": 169,
+     "needless": 146,
+     "missed": 0
+    },
+    "symbol": {
+     "refused": 0,
+     "needless": 0,
+     "missed": 23
+    },
+    "symbol+file": {
+     "refused": 169,
+     "needless": 146,
+     "missed": 0
+    },
+    "line": {
+     "refused": 28,
+     "needless": 5,
+     "missed": 0
+    },
+    "line+symbol": {
+     "refused": 28,
+     "needless": 5,
+     "missed": 0
+    },
+    "line+merge": {
+     "refused": 23,
+     "needless": 0,
+     "missed": 0
+    },
+    "synapse": {
+     "refused": 23,
+     "needless": 0,
+     "missed": 0
+    }
+   },
+   "examples": {
+    "missed": {
+     "symbol": [
+      "e132e64e3d",
+      "1efe770f82",
+      "dfff948288"
+     ]
+    },
+    "needless": {
+     "file": [
+      "277012b39d",
+      "e3a878fe58",
+      "c180157a51"
+     ],
+     "symbol+file": [
+      "277012b39d",
+      "e3a878fe58",
+      "c180157a51"
+     ],
+     "line": [
+      "e3a878fe58",
+      "ed0aed1e17",
+      "2526487566"
+     ],
+     "line+symbol": [
+      "e3a878fe58",
+      "ed0aed1e17",
+      "2526487566"
+     ]
+    }
+   },
+   "semantic": {
+    "clean": 240,
+    "fixedInMerge": 0,
+    "fixedInMergeCode": 0,
+    "signature": 0,
+    "signatureAndFixed": 0,
+    "fixed": [],
+    "signatureOnly": []
+   },
+   "seconds": 119
   }
+ ],
+ "signatureRecheck": {
+  "note": "The merges the signature rule fired on, replayed again after the precision fixes (commit \"Signature check: fewer false alarms on large codebases\").",
+  "vscode": {
+   "before": 11,
+   "after": 0
+  },
+  "kubernetes": {
+   "before": 18,
+   "after": 0
+  },
+  "moby": {
+   "before": 3,
+   "after": 0
+  }
+ }
 }

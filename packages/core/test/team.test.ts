@@ -166,3 +166,24 @@ test("team mode can be turned on from the UI; it is written to the local config"
     await core.close();
   }
 });
+
+test("a sync asked for while one is running fetches again afterwards, so it sees what was just published", async () => {
+  const { alice, bob } = team();
+  for (const [repo, name] of [[alice, "alice"], [bob, "bob"]] as const) write(repo, ".synapse/config.json", JSON.stringify({ team: { enabled: true, name, intervalSec: 3600 } }));
+  const A = await SynapseCore.open({ workspace: alice, ephemeral: true });
+  const B = await SynapseCore.open({ workspace: bob, ephemeral: true });
+  try {
+    // Bob's sync starts before Alice has published anything.
+    const early = B.handlers()["team.sync"]();
+    await A.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    await A.refreshOwnership();
+    await A.handlers()["team.sync"]();
+    // Asked while the early one may still run: it must see Alpha.
+    const late = await B.handlers()["team.sync"]();
+    await early;
+    assert.ok(late.peers.some((p) => p.person === "alice" && p.agents.some((a) => a.agentId === "alpha")), "the later sync sees Alice's agent");
+  } finally {
+    await A.close();
+    await B.close();
+  }
+});

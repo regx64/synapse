@@ -606,6 +606,8 @@ function collectImports(lang: LangId, node: TsNode, out: ImportBinding[], flags:
       const source = stringValue(node.childForFieldName("source"));
       if (!source) return;
       const clause = node.namedChildren.find((c) => c?.type === "import_clause");
+      // `import "./x";` loads the module for its effects: the file can see it, with no name bound.
+      if (!clause) out.push({ local: "", imported: "*", source, kind: "namespace" });
       for (const part of clause?.namedChildren ?? []) {
         if (!part) continue;
         if (part.type === "identifier") out.push({ local: part.text, imported: "default", source, kind: "default" });

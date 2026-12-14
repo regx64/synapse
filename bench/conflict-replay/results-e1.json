@@ -5,6 +5,7 @@
       "pairs": 600,
       "sharedFile": 197,
       "collide": 119,
+      "skippedLarge": 0,
       "score": {
         "file": {
           "refused": 197,
@@ -32,6 +33,11 @@
           "missed": 1
         },
         "line+merge": {
+          "refused": 119,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
           "refused": 119,
           "needless": 0,
           "missed": 0
@@ -84,13 +90,14 @@
           ]
         }
       },
-      "seconds": 23
+      "seconds": 47
     },
     {
       "name": "click",
       "pairs": 411,
       "sharedFile": 180,
       "collide": 112,
+      "skippedLarge": 0,
       "score": {
         "file": {
           "refused": 180,
@@ -121,6 +128,11 @@
           "refused": 112,
           "needless": 1,
           "missed": 1
+        },
+        "synapse": {
+          "refused": 112,
+          "needless": 1,
+          "missed": 1
         }
       },
       "examples": {
@@ -131,6 +143,9 @@
             "2468b70997 c5cced7b30"
           ],
           "line+merge": [
+            "777260815d 0a3b97020d"
+          ],
+          "synapse": [
             "777260815d 0a3b97020d"
           ],
           "symbol+file": [
@@ -167,16 +182,20 @@
           ],
           "line+merge": [
             "0a3b97020d 4a758f5c38"
+          ],
+          "synapse": [
+            "0a3b97020d 4a758f5c38"
           ]
         }
       },
-      "seconds": 23
+      "seconds": 44
     },
     {
       "name": "httpx",
       "pairs": 600,
       "sharedFile": 178,
       "collide": 42,
+      "skippedLarge": 0,
       "score": {
         "file": {
           "refused": 178,
@@ -204,6 +223,11 @@
           "missed": 0
         },
         "line+merge": {
+          "refused": 42,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
           "refused": 42,
           "needless": 0,
           "missed": 0
@@ -248,13 +272,14 @@
           ]
         }
       },
-      "seconds": 25
+      "seconds": 49
     },
     {
       "name": "ky",
       "pairs": 594,
       "sharedFile": 264,
       "collide": 56,
+      "skippedLarge": 0,
       "score": {
         "file": {
           "refused": 264,
@@ -282,6 +307,11 @@
           "missed": 0
         },
         "line+merge": {
+          "refused": 56,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
           "refused": 56,
           "needless": 0,
           "missed": 0
@@ -326,13 +356,14 @@
           ]
         }
       },
-      "seconds": 44
+      "seconds": 91
     },
     {
       "name": "zod",
       "pairs": 600,
       "sharedFile": 127,
       "collide": 34,
+      "skippedLarge": 0,
       "score": {
         "file": {
           "refused": 127,
@@ -360,6 +391,11 @@
           "missed": 1
         },
         "line+merge": {
+          "refused": 34,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
           "refused": 34,
           "needless": 0,
           "missed": 0
@@ -412,13 +448,14 @@
           ]
         }
       },
-      "seconds": 65
+      "seconds": 113
     },
     {
       "name": "express",
       "pairs": 600,
       "sharedFile": 311,
       "collide": 122,
+      "skippedLarge": 0,
       "score": {
         "file": {
           "refused": 311,
@@ -449,6 +486,11 @@
           "refused": 121,
           "needless": 0,
           "missed": 1
+        },
+        "synapse": {
+          "refused": 121,
+          "needless": 0,
+          "missed": 1
         }
       },
       "examples": {
@@ -464,6 +506,9 @@
             "dcc4eaabe8 78e50547f1"
           ],
           "line+merge": [
+            "0bb00e1906 4a2175dfc9"
+          ],
+          "synapse": [
             "0bb00e1906 4a2175dfc9"
           ]
         },
@@ -491,13 +536,14 @@
           ]
         }
       },
-      "seconds": 47
+      "seconds": 100
     }
   ],
   "total": {
     "pairs": 3405,
     "sharedFile": 1257,
     "collide": 485,
+    "skippedLarge": 0,
     "score": {
       "file": {
         "refused": 1257,
@@ -528,6 +574,11 @@
         "refused": 484,
         "needless": 1,
         "missed": 2
+      },
+      "synapse": {
+        "refused": 484,
+        "needless": 1,
+        "missed": 2
       }
     }
   },
@@ -537,7 +588,8 @@
     "symbol+file",
     "line",
     "line+symbol",
-    "line+merge"
+    "line+merge",
+    "synapse"
   ],
   "maxPairs": 600
 }

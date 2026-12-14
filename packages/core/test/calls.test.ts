@@ -66,3 +66,23 @@ test("JavaScript and Python: method calls need the defining module in view", asy
     ["legacy.apply(3)", false],
   ]);
 });
+
+test("a receiver whose type is written down: new, casts, annotations, declarations", async () => {
+  const { receiverIs } = await import("../src/conflicts.js");
+  assert.equal(receiverIs("Cart", "add", "new Cart().add(1)", "", "js"), true);
+  assert.equal(receiverIs("Cart", "add", "c.add(1)", "function f(c: Cart) {}", "js"), true);
+  assert.equal(receiverIs("Cart", "add", "c.add(1)", "const c = new Cart();", "js"), true);
+  assert.equal(receiverIs("Cart", "add", "c.add(1)", "const c = new Other();", "js"), false);
+  assert.equal(receiverIs("Response", "close", "obj.close()", "def f(obj: Response):", "python"), true);
+  assert.equal(receiverIs("Response", "close", "obj.close()", "obj = Response()", "python"), true);
+  assert.equal(receiverIs("Response", "close", "obj.close()", "def f(obj: Session):", "python"), false);
+  assert.equal(receiverIs("Privileges", "Less", "x.Less(0, 0)", "func f(x *Privileges) {", "go"), true);
+  assert.equal(receiverIs("Privileges", "Less", "x.Less(0, 0)", "func f(x *Other) {", "go"), false);
+  assert.equal(receiverIs("Action", "run", "((Action) null).run()", "", "java"), true);
+  assert.equal(receiverIs("Action", "run", "a.run()", "void f(Action a) {", "java"), true);
+  assert.equal(receiverIs("Action", "run", "a.run()", "void f(Runner a) {", "java"), false);
+  // The call text can be the whole statement.
+  assert.equal(receiverIs("Response", "close", "return obj.close()", "def f(obj: Response):", "python"), true);
+  assert.equal(receiverIs("ZodType", "pipe", "return new ZodType().pipe(0);", "", "js"), true);
+  assert.equal(receiverIs("Response", "close", "x = make(obj).close()", "def f(obj: Response):", "python"), false);
+});

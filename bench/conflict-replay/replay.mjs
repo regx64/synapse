@@ -20,9 +20,11 @@
 //   symbol+file   symbol, and files it cannot parse refuse as file
 //   line          changed lines overlap or touch (in A's version of the file)
 //   line+symbol   line, or both change a symbol
-//   line+merge    what Synapse does: line, confirmed by git's three-way merge of
-//                 that one file (synapse-core's addsConflict); files git does not
-//                 diff line by line (binary) go straight to the merge
+//   line+merge    line (git's diff), confirmed by git's three-way merge of that
+//                 one file (synapse-core's addsConflict); files git does not diff
+//                 line by line (binary) go straight to the merge
+//   synapse       exactly what the app runs on an edit: synapse-core's
+//                 editCollides (its own line diff, then git's merge) on each file
 //
 //   node bench/conflict-replay/replay.mjs <repo dir>... [--pairs 600] [--gap 1] [--out results.json]
 //
@@ -42,7 +44,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { analyzeSnapshot } = await import(path.join(root, "packages/core/dist/src/ownership.js"));
 const { runGit } = await import(path.join(root, "packages/core/dist/src/git.js"));
-const { addsConflict } = await import(path.join(root, "packages/core/dist/src/claims.js"));
+const { addsConflict, editCollides } = await import(path.join(root, "packages/core/dist/src/claims.js"));
 const { detectConflictsChecked } = await import(path.join(root, "packages/core/dist/src/conflicts.js"));
 const { languageFor } = await import(path.join(root, "packages/core/dist/src/symbols.js"));
 
@@ -74,7 +76,7 @@ if (!repos.length) {
   process.exit(2);
 }
 
-const RULES = ["file", "symbol", "symbol+file", "line", "line+symbol", "line+merge"];
+const RULES = ["file", "symbol", "symbol+file", "line", "line+symbol", "line+merge", "synapse"];
 const git = async (cwd, a) => {
   const r = await runGit(cwd, a);
   return r;
@@ -167,6 +169,7 @@ async function replay(repo) {
     let unparsed = false;
     let line = false;
     let merge = false;
+    let synapse = false;
     for (const f of shared) {
       const fa = aFiles.get(f.path);
       if (!f.parsed || !fa.parsed) unparsed = true;
@@ -177,6 +180,11 @@ async function replay(repo) {
       const [ra, rc] = await Promise.all([hunks(repo, pair.hx[0], pair.hx[1], f.path, pair.hx[2]), hunks(repo, pair.hy[0], pair.hy[1], f.path, pair.hy[2])]);
       const touches = touching(ra, rc);
       if (touches) line = true;
+      if (!synapse) {
+        const [tb, tx, ty] = await Promise.all([textAt(repo, pair.base, f.path), textAt(repo, pair.x, f.path), textAt(repo, pair.y, f.path)]);
+        // An edit writes a file; a deleted file goes to git's merge as it is.
+        if (ty === null ? await addsConflict(tb, tx, tb, null) : await editCollides(tb, tx, tb, ty)) synapse = true;
+      }
       // Binary files have no hunks: only the merge can tell.
       if (!merge && (touches || (!ra.length && !rc.length))) {
         const [tb, tx, ty] = await Promise.all([textAt(repo, pair.base, f.path), textAt(repo, pair.x, f.path), textAt(repo, pair.y, f.path)]);
@@ -188,6 +196,7 @@ async function replay(repo) {
     decide.line = line;
     decide["line+symbol"] = line || symbol;
     decide["line+merge"] = merge;
+    decide.synapse = synapse;
     if (merges && !collide) {
       // Synapse's signature-change rule, both ways.
       const ownership = [{ agentId: "x", files: da.files }, { agentId: "y", files: dc.files }];

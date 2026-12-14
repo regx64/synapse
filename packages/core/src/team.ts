@@ -74,6 +74,8 @@ export class TeamService {
   private readonly analyses = new Map<string, { files: FileChange[]; details: Map<string, FileDetail> }>();
   private peerAgents: PeerAgent[] = [];
   private syncing?: Promise<TeamState>;
+  /** A sync asked for while one runs: it runs after that one, once, for everyone who asked meanwhile. */
+  private again?: Promise<TeamState>;
   private saved: TeamFile = { claims: [], dismissed: [] };
   /** Publish soon after local work changes, at most every 15 s. */
   readonly syncSoon = debounce(() => void this.sync().catch(() => {}), 15_000);
@@ -165,7 +167,12 @@ export class TeamService {
   async sync(): Promise<TeamState> {
     const s = this.settings();
     if (!s.enabled) throw new RpcError(ErrorCodes.InvalidParams, 'Team mode is off. Set "team": { "enabled": true } in synapse.config.json.');
-    if (this.syncing) return this.syncing;
+    // A sync already running may have fetched before what the caller is waiting for (a teammate's
+    // publish that just happened): run once more after it, shared by everyone who asks meanwhile.
+    if (this.syncing) return (this.again ??= this.syncing.then(() => {
+      this.again = undefined;
+      return this.sync();
+    }));
     this.syncing = (async () => {
       try {
         // Viewers only watch: nothing of theirs is published.

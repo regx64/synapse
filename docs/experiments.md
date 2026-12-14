@@ -68,6 +68,12 @@ Per repository, the line rule stopped needlessly 7 (requests), 6 (click),
   are files moved to another folder, where git's rename detection decides;
   an agent's edit writes a file's content and never renames one, so this
   does not come up at edit time.
+- The check the app runs at each edit (`editCollides` in `claims.ts`) was
+  replayed as well, as rule *synapse*: 484 stopped, 1 needless, 2 missed,
+  the same as *line+merge*. Two fixes got it there: Synapse's own line diff
+  and git's can line up a change differently, so changes up to 3 lines apart
+  now go to git's merge (2 collisions were missed at 1 line); and a file the
+  other agent deleted goes straight to the merge.
 - How much this helps live depends on how often two agents make the same
   change, which in this replay comes mostly from history that undoes
   itself. The merge only runs when lines touch (about one pair in
@@ -215,6 +221,7 @@ spring-projects/spring-boot (`cdbfc33cddc8`, Java), git/git
 | line | 147 | 10 | 0 |
 | line+symbol | 169 | 32 | 0 |
 | **line+merge** | **139** | **2** | **0** |
+| synapse (the app's own check) | 139 | 2 | 0 |
 
 **Results, merges.** 1,433 merges; 451 change a common file; 28 collide (23
 in git, 5 in spring-boot: the projects that merge by hand; GitHub only
@@ -228,6 +235,7 @@ merges pull requests that merge cleanly).
 | line | 43 | 15 | 0 |
 | line+symbol | 114 | 86 | 0 |
 | **line+merge** | **28** | **0** | **0** |
+| synapse (the app's own check) | 28 | 0 | 0 |
 
 - The ranking is the same as in E1 at this scale: a file lock stops
   hundreds of edits for nothing; symbols alone miss most collisions; Synapse's
@@ -244,6 +252,10 @@ merges pull requests that merge cleanly).
   wrote count; calls through an object are not attributed to a method other
   types also define; moves within a package are not removals), the same 32
   merges give **0** alarms.
+- Rerun with the code after E5's fixes (bare calls, receiver types,
+  imports, same-file ambiguity): still **0** signature alarms on all 1,433
+  merges, and the app's own edit-time check matches *line+merge* on both
+  replays.
 
 **Limits.** No ground truth for code that merges cleanly and still breaks:
 GitHub merge commits never differ from git's merge, and the 3 hand-edited
@@ -258,4 +270,80 @@ Run it again:
 ```
 node bench/conflict-replay/replay.mjs <clone>... --pairs 600
 node bench/conflict-replay/replay.mjs <clone>... --merges --pairs 300 --max-files 1000
+```
+
+## E5: does the signature rule catch real breaks, and only those?
+
+**Question.** E4 showed the signature rule (one agent changes or removes a
+function, another writes a call that no longer fits) stopped firing for
+nothing, but had no breaks to catch. How many real breaks does it catch, and
+does it still stay quiet on calls that are fine?
+
+**Method.** `bench/signature-cases/run.mjs`. From each repository, 40
+functions and methods with a fixed number of parameters are sampled from up
+to 900 source files. For each, two agents start from the same commit: agent
+1 changes the definition, agent 2 adds a new file next to it that calls it.
+The right answer is known by construction, at the level of argument counts:
+
+| Case | Agent 1 | Agent 2 | Right answer |
+| --- | --- | --- | --- |
+| required | adds a required parameter | calls with the old count | stop |
+| removed | removes the function | calls it | stop |
+| optional | adds a parameter with a default (TS, JS, Python) | calls with the old count | allow |
+| fits | adds a required parameter | already passes it | allow |
+| decoy | changes the function | calls its own function of that name | allow |
+| decoy-m | changes the method | calls a method of that name on its own class, typed | allow |
+| untyped | adds a required parameter to a method | calls it on an object whose type is not written (`def f(obj): obj.m()`) | stop |
+
+Each case goes through `detectConflictsChecked`, the function the app runs
+at edit time and after each turn.
+
+**Data.** The E1 clones of zod, ky, requests, httpx and click, and the E4
+clones of moby and spring-boot (TypeScript, Python, Go, Java). 280 functions
+sampled; 215 could be called from a new file next to them (in TypeScript,
+only exported functions and classes). Raw results:
+`bench/signature-cases/results-e5.json`.
+
+**Results.**
+
+| Case | Cases | Stopped |
+| --- | ---: | ---: |
+| required | 215 | **215** |
+| removed | 215 | **215** |
+| optional | 136 | **0** |
+| fits | 215 | **0** |
+| decoy | 240 | **0** |
+| decoy-m | 168 | **0** |
+| untyped | 100 | 76 |
+
+- All 430 breaks with a typed or direct call are caught, and none of the 759
+  fine calls is stopped.
+- Before the fixes below, the first run caught 339 of 430, and a later one
+  stopped 20 fine calls. The fixes:
+  a call without an object (`pipe(0)`) was matched to a method of that name
+  (only Java's static imports can do that); the receiver's type was not read
+  when written in the code (`new Cls()`, a parameter or variable declared
+  with the type, a cast); a side-effect import (`import "./x"`) and Python's
+  `from . import module` did not make a module's names visible to the file.
+- Of the untyped calls, 76 of 100 are caught: those whose method name no
+  other type defines. The 24 left are names other types also define, in
+  another file or the same one: common names (`pipe`, `default`, `close`,
+  `run`, `convert`), overrides in a class hierarchy (`_parse`, `decode`,
+  `to_info_dict`), test methods repeated across test classes. Without the
+  receiver's type the call could be any of them, and stopping it would bring
+  back the false alarms E4 removed; these are left to the tests run on the
+  combined work. (Counting another type in the same file as ambiguous too,
+  as for other files, took this from 83 to 76: those 7 were caught by luck.)
+
+**Limits.** Truth is by argument count: a call with the right count and the
+wrong types, or a change in behaviour, is not a case here. The calls are
+written into a new file; a call added inside an existing function goes
+through the same matching. Go and Java have no untyped case (receivers are
+always typed there); Rust and plain C are not covered.
+
+Run it again:
+
+```
+npm run build
+node bench/signature-cases/run.mjs <clone>... --per-repo 40 --files 900 --out results.json
 ```

@@ -235,3 +235,26 @@ test("a method name other types define too: calls through an object are not attr
     await core.close();
   }
 });
+
+test("a method name another type in the same file defines: calls through an untyped object are not attributed to it", async () => {
+  const files = {
+    "src/a.ts": "export class Engine {\n  stop(): void {}\n}\n\nexport class Timer {\n  stop(): void {}\n}\n",
+    "src/use.ts": 'import "./a";\n\nexport function run(x: any): void {}\n',
+    "package.json": '{ "name": "x", "private": true }\n',
+  };
+  const repo = makeRepo(files);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    const b = await core.agents.add({ preset: "mock", id: "beta", name: "Beta" });
+    write(a.worktree.path, "src/a.ts", files["src/a.ts"].replace("stop(): void {}", "stop(force: boolean): void {}"));
+    write(b.worktree.path, "src/use.ts", files["src/use.ts"].replace("x: any): void {}", "x: any): void {\n  x.stop();\n}"));
+    await core.refreshOwnership();
+    assert.deepEqual(sigConflicts(core), [], "x.stop() may be Timer's");
+    write(b.worktree.path, "src/use.ts", 'import { Engine } from "./a";\n\nexport function run(): void {\n  new Engine().stop();\n}\n');
+    await core.refreshOwnership();
+    assert.equal(sigConflicts(core).length, 1, "new Engine().stop() is Engine's");
+  } finally {
+    await core.close();
+  }
+});
