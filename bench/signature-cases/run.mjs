@@ -13,6 +13,7 @@
 //   fine   optional  agent 1 adds a parameter with a default (TS, JS, Python); old count
 //   fine   fits      agent 1 adds a required parameter; agent 2 already passes it
 //   fine   decoy     agent 2 calls its own function of the same name, not agent 1's
+//   fine   decoy-m   (methods) agent 2 calls a method of that name on its own class, typed as such
 //
 // Each case goes through synapse-core's detectConflictsChecked, the function
 // the app runs at edit time (claims.ts) and after each turn (core.ts).
@@ -117,13 +118,32 @@ const argsOf = (n) => Array.from({ length: n }, () => "0").join(", ");
  * A new file next to the definition that calls it (or, for a decoy, its own
  * function of the same name). Undefined when the language or symbol does not fit.
  */
-function probe(lang, defPath, defText, sym, n, decoy) {
+function probe(lang, defPath, defText, sym, n, decoy, decoyMethod) {
   const dir = path.posix.dirname(defPath);
   const base = path.posix.basename(defPath).replace(/\.[^.]+$/, "");
   const isMethod = sym.kind === "method";
   const cls = isMethod ? sym.name.slice(0, sym.name.lastIndexOf(".")).split(".").pop() : undefined;
   const name = sym.shortName;
   const call = isMethod ? undefined : `${name}(${argsOf(n)})`;
+  if (decoyMethod) {
+    if (!isMethod) return undefined;
+    if (lang === "ts" || lang === "javascript") {
+      const ext = lang === "ts" ? ".ts" : ".js";
+      return { file: path.posix.join(dir, `synapse_probe${ext}`), text: `class SynapseOther {\n  ${name}(...a${lang === "ts" ? ": unknown[]" : ""}) { return a; }\n}\n\nexport function synapseProbe() {\n  const o${lang === "ts" ? ": SynapseOther" : ""} = new SynapseOther();\n  return o.${name}(${argsOf(n)});\n}\n` };
+    }
+    if (lang === "python") return { file: path.posix.join(dir, "synapse_probe.py"), text: `class SynapseOther:\n    def ${name}(self, *a):\n        return a\n\n\ndef synapse_probe(obj: SynapseOther):\n    return obj.${name}(${argsOf(n)})\n` };
+    if (lang === "go") {
+      const pkg = /^package\s+(\w+)/m.exec(defText)?.[1];
+      if (!pkg) return undefined;
+      return { file: path.posix.join(dir, "synapse_probe.go"), text: `package ${pkg}\n\ntype synapseOther struct{}\n\nfunc (o *synapseOther) ${name}(a ...int) {}\n\nfunc synapseProbe(x *synapseOther) {\n\tx.${name}(${argsOf(n)})\n}\n` };
+    }
+    if (lang === "java") {
+      const pkg = /^package\s+([\w.]+)\s*;/m.exec(defText)?.[1];
+      if (!pkg) return undefined;
+      return { file: path.posix.join(dir, "SynapseProbe.java"), text: `package ${pkg};\n\nclass SynapseProbe {\n\tstatic class SynapseOther {\n\t\tvoid ${name}(int... a) {}\n\t}\n\n\tvoid probe(SynapseOther o) {\n\t\to.${name}(${argsOf(n)});\n\t}\n}\n` };
+    }
+    return undefined;
+  }
   if (lang === "ts" || lang === "javascript") {
     const ext = lang === "ts" ? ".ts" : ".js";
     const file = path.posix.join(dir, `synapse_probe${ext}`);
@@ -192,8 +212,8 @@ async function detect(repo, rev, defPath, oldText, newText, probeFile) {
   return conflicts.filter((c) => c.kind === "signature-change");
 }
 
-const KINDS = ["required", "removed", "optional", "fits", "decoy"];
-const TRUTH = { required: true, removed: true, optional: false, fits: false, decoy: false };
+const KINDS = ["required", "removed", "optional", "fits", "decoy", "decoy-m"];
+const TRUTH = { required: true, removed: true, optional: false, fits: false, decoy: false, "decoy-m": false };
 const dumped = [];
 
 async function run(repo) {
@@ -233,7 +253,7 @@ async function run(repo) {
       else newText = withParam(c.text, c.parens, "req");
       if (newText === undefined) continue;
       if (kind === "fits") n = c.n + 1;
-      const pf = probe(lang, c.path, c.text, c.sym, n, kind === "decoy");
+      const pf = probe(lang, c.path, c.text, c.sym, n, kind === "decoy", kind === "decoy-m");
       if (!pf) continue;
       const found = await detect(repo, rev, c.path, c.text, newText, pf);
       if (!found) continue;
@@ -245,7 +265,7 @@ async function run(repo) {
   }
   const tp = score.required.flagged + score.removed.flagged;
   const fn = score.required.cases - score.required.flagged + (score.removed.cases - score.removed.flagged);
-  const fp = score.optional.flagged + score.fits.flagged + score.decoy.flagged;
+  const fp = score.optional.flagged + score.fits.flagged + score.decoy.flagged + score["decoy-m"].flagged;
   return { name, candidates: cands.length, functions: picked.length, score, tp, fn, fp };
 }
 
@@ -261,7 +281,7 @@ for (const r of results) {
   t.tp += r.tp;
   t.fn += r.fn;
   t.fp += r.fp;
-  t.fine += r.score.optional.cases + r.score.fits.cases + r.score.decoy.cases;
+  t.fine += r.score.optional.cases + r.score.fits.cases + r.score.decoy.cases + r.score["decoy-m"].cases;
 }
 console.log(`all: caught ${t.tp}/${t.tp + t.fn} breaks (recall ${((100 * t.tp) / Math.max(1, t.tp + t.fn)).toFixed(1)}%), false alarms ${t.fp}/${t.fine} fine cases (precision ${((100 * t.tp) / Math.max(1, t.tp + t.fp)).toFixed(1)}%)`);
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ repos: results, total: t, perRepo, maxFiles }, null, 2) + "\n");

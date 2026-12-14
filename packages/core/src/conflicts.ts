@@ -100,8 +100,17 @@ export function detectConflicts(input: DetectInput): Conflict[] {
           const newParams =
             sym.change === "removed" ? undefined : input.details(owner.agentId).get(file.path)?.newParsed?.symbols.find((s) => s.name === sym.name)?.params;
           const className = sym.kind === "method" && sym.name.includes(".") ? sym.name.slice(0, sym.name.lastIndexOf(".")).split(".").pop() : undefined;
+          // The calling agent's own work may define a method of that name on another type.
+          const shared =
+            ambiguous ||
+            (sym.kind === "method" &&
+              [...input.details(other.agentId).values()].some((d) => d.newParsed?.symbols.some((x) => x.kind === "method" && x.name !== sym.name && shortNameOf(x.name) === shortName)));
           const sites = findCallSites(other.agentId, input.details(other.agentId), shortName, file.path, sym.kind === "method", className).filter(
-            (c) => !ambiguous || !c.member || (c.object !== undefined && (c.object === className || (c.path === file.path && /^(this|self)$/.test(c.object)))),
+            (c) =>
+              !shared ||
+              !c.member ||
+              (c.object !== undefined && (c.object === className || (c.path === file.path && /^(this|self)$/.test(c.object)))) ||
+              (className !== undefined && receiverIs(className, shortName, c.text, input.details(other.agentId).get(c.path)?.newText ?? "", family(c.path))),
           );
           // A call that already fits the new signature is not a problem.
           const newSites = sites.filter((s) => s.isNew && !(sym.change !== "removed" && fits(s.argCount, newParams))).map(({ member: _m, object: _o, ...site }) => site);
@@ -163,6 +172,33 @@ export function detectConflicts(input: DetectInput): Conflict[] {
 
   const order = { error: 0, warning: 1, info: 2 } as const;
   return conflicts.sort((a, b) => order[a.severity] - order[b.severity] || a.path.localeCompare(b.path));
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether the calling code states that a method call's receiver is an
+ * instance of `cls`: `new Cls().m()`, a cast `((Cls) x).m()`, or a receiver
+ * variable declared or annotated with that type in the calling file
+ * (`x: Cls`, `x *Cls`, `Cls x`, `x = Cls(…)`, `x = new Cls(…)`, `x := &Cls{…}`).
+ * Lets a call to a method whose name other types share count when the type
+ * is written down.
+ */
+export function receiverIs(cls: string, method: string, callText: string, fileText: string, fam: string | undefined): boolean {
+  const at = callText.lastIndexOf(`.${method}`);
+  if (at <= 0) return false;
+  const recv = callText.slice(0, at).trim();
+  const C = escapeRe(cls);
+  if (new RegExp(`^new\\s+${C}\\b`).test(recv) || new RegExp(`^\\(\\s*\\(\\s*${C}(<[^>]*>)?\\s*\\)`).test(recv) || new RegExp(`^${C}\\s*\\(`).test(recv) || new RegExp(`^&?${C}\\s*\\{`).test(recv)) return true;
+  if (!/^[A-Za-z_$][\w$]*$/.test(recv)) return false;
+  const x = escapeRe(recv);
+  const typed: string[] = [];
+  if (fam === "js") typed.push(`\\b${x}\\s*[?!]?:\\s*(Readonly<)?${C}\\b`, `\\b${x}\\s*=\\s*new\\s+${C}\\b`);
+  else if (fam === "python") typed.push(`\\b${x}\\s*:\\s*(Optional\\[|["'])?${C}\\b`, `\\b${x}\\s*=\\s*${C}\\s*\\(`);
+  else if (fam === "go") typed.push(`\\b${x}\\s+\\*?${C}\\b`, `\\b${x}\\s*:?=\\s*&?${C}\\s*\\{`, `\\bvar\\s+${x}\\s+\\*?${C}\\b`);
+  else if (fam === "java") typed.push(`\\b${C}(<[^>]*>)?\\s+${x}\\b`);
+  else if (fam === "rust") typed.push(`\\b${x}\\s*:\\s*&?(mut\\s+)?${C}\\b`, `\\b${x}\\s*=\\s*${C}::`);
+  return typed.some((t) => new RegExp(t).test(fileText));
 }
 
 const shortNameOf = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : name).replace(/~\d+$/, "");
