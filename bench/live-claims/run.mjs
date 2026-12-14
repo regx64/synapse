@@ -4,8 +4,9 @@
 // ("off"). Both tasks change the same function and the same test file.
 //
 // Each run: both tasks start together; when both agents have finished their
-// turns, the merge queue merges A's work, then B's (B is told when A's lines
-// are free and moved onto the merged code, with claims on). Recorded: whether
+// turns, the merge queue merges what has changes; an agent that was stopped
+// is told when the lines are free (and moved onto the merged code) and takes
+// another turn, whose work is merged in turn. Recorded: whether
 // each agent's work merged, whether the tests pass on main afterwards, how
 // many edits were stopped, how many times the person was asked, and how long
 // it took.
@@ -59,8 +60,7 @@ async function run(mode, i) {
   const repo = makeRepo({ ...FILES, "synapse.config.json": JSON.stringify({ testCommand: "node test.js", claims: mode, testsCombined: false }) });
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   const t0 = Date.now();
-  const r = { mode, run: i, merged: { a: false, b: false }, testsPassOnMain: false, stopped: 0, asked: 0, turns: { a: 0, b: 0 }, seconds: 0, notes: [] };
-  const turnsSeen = { a: 0, b: 0 };
+  const r = { mode, run: i, merged: { a: false, b: false }, testsPassOnMain: false, stopped: 0, asked: 0, turns: { a: 1, b: 1 }, seconds: 0, notes: [] };
   const watcher = setInterval(() => {
     // The person, in this experiment, declines what Synapse asks about overlapping lines.
     for (const ap of core.store.listApprovals().filter((x) => x.status === "pending")) {
@@ -82,29 +82,30 @@ async function run(mode, i) {
     }
     for (const id of ["a", "b"]) await h["tasks.start"]({ id: tasks[id].id });
     const idle = (id) => core.store.getAgent(id).status === "idle";
-    const turnEnded = (id) => (core.store.getAgent(id).turn?.endedAt ? 1 : 0);
     await sleep(3000);
     await until(() => idle("a") && idle("b"), 900_000, "both turns");
-    r.turns.a = 1;
-    r.turns.b = 1;
-    // A's work first, then B's (with claims, B is moved onto A's merged work and continues).
-    const qa = await h["queue.add"]({ agentId: "a", taskId: tasks.a.id });
-    await until(() => ["merged", "failed"].includes(core.store.listQueue().find((e) => e.id === qa.id).status), 600_000, "A merged");
-    const ea = core.store.listQueue().find((e) => e.id === qa.id);
-    r.merged.a = ea.status === "merged";
-    if (!r.merged.a) r.notes.push(`A not merged: ${ea.error}`);
-    // B may be told its lines are free and take another turn.
-    await sleep(8000);
-    if (!idle("b")) {
-      r.turns.b++;
-      await until(() => idle("b"), 900_000, "B's follow-up");
+    // Merge whatever has changes; an agent that was stopped is told when the
+    // lines are free (and moved onto the merged code) and takes another turn.
+    // Repeat until nothing is left to merge or nobody is working.
+    for (let round = 0; round < 4; round++) {
+      let queued = 0;
+      for (const id of ["a", "b"]) {
+        await core.refreshOwnership(id);
+        if (!core.store.getOwnership(id)?.files.length) continue;
+        const q = await h["queue.add"]({ agentId: id, taskId: tasks[id].id });
+        queued++;
+        await until(() => ["merged", "failed"].includes(core.store.listQueue().find((e) => e.id === q.id).status), 600_000, `${id} merged`);
+        const e = core.store.listQueue().find((x) => x.id === q.id);
+        if (e.status === "merged") r.merged[id] = true;
+        else r.notes.push(`${id} not merged (round ${round + 1}): ${(e.error || "").split("\n")[0]}`);
+      }
+      // Follow-up turns after lines were freed.
+      await sleep(10_000);
+      const busy = ["a", "b"].filter((id) => !idle(id));
+      for (const id of busy) r.turns[id]++;
+      if (busy.length) await until(() => idle("a") && idle("b"), 900_000, "follow-up turns");
+      if (!queued && !busy.length) break;
     }
-    await core.refreshOwnership("b");
-    const qb = await h["queue.add"]({ agentId: "b", taskId: tasks.b.id });
-    await until(() => ["merged", "failed"].includes(core.store.listQueue().find((e) => e.id === qb.id).status), 600_000, "B merged");
-    const eb = core.store.listQueue().find((e) => e.id === qb.id);
-    r.merged.b = eb.status === "merged";
-    if (!r.merged.b) r.notes.push(`B not merged: ${(eb.error || "").split("\n")[0]}`);
     try {
       execFileSync("node", ["test.js"], { cwd: repo, stdio: "pipe" });
       r.testsPassOnMain = true;
@@ -113,8 +114,6 @@ async function run(mode, i) {
     }
     r.stopped = core.store.listAudit(undefined, 1000).filter((e) => e.rule === "claim" && e.outcome === "denied").length;
     r.mainLog = execFileSync("git", ["log", "--oneline"], { cwd: repo, encoding: "utf8" }).trim().split("\n");
-    void turnsSeen;
-    void turnEnded;
   } catch (err) {
     r.notes.push(`error: ${err.message}`);
   } finally {
