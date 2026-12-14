@@ -25,7 +25,9 @@ Rules: *file* (both change a file); *symbol* (both change a function,
 method or class, with Synapse's tree-sitter parser; files it cannot parse
 never stop anything); *symbol+file* (files it cannot parse stop as *file*);
 *line* (the changed lines overlap or touch, in A's version of the file);
-*line+symbol*.
+*line+symbol*; *line+merge* (what Synapse does now: *line*, then git's own
+three-way merge of that one file decides; files git does not merge line by
+line, such as images, go straight to the merge).
 
 **Data.** The latest 600 commit pairs (fewer where the linear history is
 shorter) of six repositories, cloned on 2026-12-14: psf/requests
@@ -41,12 +43,14 @@ and JavaScript. Raw results: `bench/conflict-replay/results-e1.json`.
 | file | 1,257 | 772 | 0 |
 | symbol | 176 | 77 | 386 |
 | symbol+file | 1,007 | 567 | 45 |
-| **line** | **509** | **26** | **2** |
+| line | 509 | 26 | 2 |
 | line+symbol | 574 | 91 | 2 |
+| **line+merge** | **484** | **1** | **2** |
 
 Per repository, the line rule stopped needlessly 7 (requests), 6 (click),
 1 (httpx), 1 (ky), 9 (zod), 2 (express) times and missed 1 (requests) and 1
-(zod) collision.
+(zod) collision. *line+merge* stopped needlessly once (click) and missed 1
+(click) and 1 (express).
 
 - A file lock stops 61% of its refusals for nothing (772 of 1,257).
 - Symbols alone miss most collisions (386 of 485): many changes are outside
@@ -55,13 +59,25 @@ Per repository, the line rule stopped needlessly 7 (requests), 6 (click),
 - Lines are the right unit. "Touch" must include adjacent lines, as git
   does: counting only overlapping lines misses 181 collisions; half a line
   of slack, 36.
-- Several of the line rule's "needless" stops are edits git merges only by
-  coincidence: in one, C deletes a line A had just added, and both sides
-  "delete" it. Stopping those is right.
+- The line rule's 26 needless stops: in 12, C undoes A outright, so both
+  sides end with the same text and git takes it; the other 14 share part of
+  the change (the same line deleted or moved on both sides) or add lines next
+  to a changed line in a way git still merges. Its 2 misses were images
+  (no lines to compare).
+- *line+merge* gets all of those right. What is left (1 needless, 2 missed)
+  are files moved to another folder, where git's rename detection decides;
+  an agent's edit writes a file's content and never renames one, so this
+  does not come up at edit time.
+- How much this helps live depends on how often two agents make the same
+  change, which in this replay comes mostly from history that undoes
+  itself. The merge only runs when lines touch (about one pair in
+  seven here), so it costs nothing on the rest.
 
 **Decision.** Synapse stops an edit when it changes lines that overlap or
-touch lines another agent has changed (in the base version of the file):
-the *line* rule. See [the user guide](user-guide.md#overlapping-edits).
+touch lines another agent has changed (in the base version of the file)
+and git's three-way merge of that file then finds a conflict the edit adds:
+the *line+merge* rule (until 2026-12-14, *line* alone). See
+[the user guide](user-guide.md#overlapping-edits).
 
 **Limits.** Pairs of consecutive commits stand in for two agents; real
 agents' edits are spread over a turn and can be larger. Ground truth is

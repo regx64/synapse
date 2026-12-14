@@ -99,7 +99,8 @@ can still fix it. `"testsCombined": false` turns it off.
 Conflicts above are found after the fact. Edits that would collide are also
 stopped before they happen: when an agent goes to change lines that another
 agent has already changed (lines that overlap or touch, in the version both
-started from), Synapse refuses the edit and tells the agent why, who holds
+started from) and git could not merge the two changes, Synapse refuses the
+edit and tells the agent why, who holds
 the lines, and what it can work on instead. Other parts of the same file
 stay free. If the agent comes back to the same lines, you decide (an
 approval card says whose lines it would overlap). When the other agent's
@@ -108,10 +109,14 @@ free; it is first moved onto the latest base (its own work kept), so it
 changes the merged version. Agents that wait for each other's lines are
 reported.
 
-Lines, not files or functions, because that is what git cannot merge: on
-3,405 pairs of real commits, a line rule stopped 26 edits needlessly and
-missed 2 of 485 collisions, where a file lock stopped 772 for nothing and
-functions alone missed 386 ([experiment E1](experiments.md)).
+Lines, not files or functions, because that is what git cannot merge; and
+when lines only touch, git's own three-way merge of the file has the last
+word (the same change on both sides, or a line added next to a changed
+one, goes through). On 3,405 pairs of real commits this stopped 1 edit
+needlessly and missed 2 of 485 collisions (both files moved to another
+folder, which an edit never does), where lines alone stopped 26 needlessly,
+a file lock 772, and functions alone missed 386
+([experiment E1](experiments.md)).
 
 `"claims"` in `synapse.config.json`: `"refuse"` (default), `"ask"` (you
 always decide), or `"off"` (edits go through; conflicts are still
