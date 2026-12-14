@@ -196,7 +196,7 @@ export class CollabService {
       text += `\n\nThe person approved this plan. Carry it out:\n${t.plan.text}`;
     }
     const before = this.store.getOwnership(agentId)?.snapshot;
-    this.deps.agents.prompt(agentId, this.composePrompt(agentId, text, true)); // throws if not running or busy
+    this.deps.agents.prompt(agentId, this.composePrompt(agentId, text, true), { kind: planning ? "plan" : "task", taskId: t.id }); // throws if not running or busy
     this.store.updateAgent(agentId, { currentTaskId: t.id });
     if (planning) this.planSnapshots.set(t.id, before);
     const plan = planning ? { state: "drafting" as const, rounds: (t.plan?.rounds ?? 0) + 1 } : t.plan;
@@ -392,7 +392,7 @@ export class CollabService {
         t ? this.taskPrompt(t) : `The request ${from.name} was working on:\n${request}`,
       ].join("\n");
       const prompt = this.composePrompt(toId, intro, !!t);
-      agents.prompt(toId, prompt);
+      agents.prompt(toId, prompt, t ? { kind: "task", taskId: t.id } : undefined);
       if (t) this.store.updateAgent(toId, { currentTaskId: t.id });
       this.deps.log(`${toId} took over ${t ? t.id : "a request"} from ${fromId} (${files.length} file(s), ${commit.slice(0, 10)})`);
       return { from: this.store.getAgent(fromId)!, to: this.store.getAgent(toId)!, task: task && this.store.getTask(task.id), commit, files };
@@ -431,7 +431,7 @@ export class CollabService {
       "",
       task ? this.taskPrompt(task) : `What ${peer.name} was asked to do is not known; work from the changes and the note.`,
     ].join("\n");
-    this.deps.agents.prompt(toId, this.composePrompt(toId, intro, true));
+    this.deps.agents.prompt(toId, this.composePrompt(toId, intro, true), task ? { kind: "task", taskId: task.id } : undefined);
     if (task) this.store.updateAgent(toId, { currentTaskId: task.id });
     this.deps.log(`${toId} continues ${peer.id} (${files.length} file(s), ${peer.snapshot.slice(0, 10)})`);
     return { to: this.store.getAgent(toId)!, task: task && this.store.getTask(task.id), commit: peer.snapshot, files };

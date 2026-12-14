@@ -19,8 +19,9 @@ export function titleStatus(s: CoreState | undefined): TitleStatus | undefined {
   if (!s) return undefined;
   return {
     working: s.agents.filter((a) => a.status === "working").length,
-    needs: s.approvals.filter((a) => a.status === "pending").length,
-    review: s.tasks.filter((t) => t.status === "review").length,
+    // A proposed plan waits for the person: it needs them, it is not work to review.
+    needs: s.approvals.filter((a) => a.status === "pending").length + s.tasks.filter((t) => t.status === "review" && t.plan?.state === "proposed").length,
+    review: s.tasks.filter((t) => t.status === "review" && t.plan?.state !== "proposed").length,
     conflicts: s.conflicts.filter((c) => c.severity !== "info").length,
     labels: { working: l("Working"), needs: l("Needs you"), review: l("To review"), conflicts: l("Conflict"), tooltip: l("Open Synapse home") },
   };
@@ -89,6 +90,7 @@ export function attention(conn: CoreConnection): vscode.Disposable {
 
   const prev = new Map<string, AgentState["status"]>();
   const taskStatus = new Map<string, Task["status"]>();
+  const planNotified = new Set<string>();
   const name = (id: string) => conn.state?.agents.find((a) => a.id === id)?.name ?? id;
   disposables.push(
     conn.onEvent((ev) => {
@@ -111,6 +113,14 @@ export function attention(conn: CoreConnection): vscode.Disposable {
           const t = ev.data as Task;
           const before = taskStatus.get(t.id);
           taskStatus.set(t.id, t.status);
+          if (t.status === "review" && t.plan?.state === "proposed") {
+            const key = `${t.id}:plan:${t.plan.rounds}`;
+            if (before && !planNotified.has(key)) {
+              planNotified.add(key);
+              void notify("approvals", () => l("{0} proposed a plan", t.agentId ? name(t.agentId) : t.id), t.title, { label: l("Review the plan"), run: () => vscode.commands.executeCommand("synapse.openHome") });
+            }
+            return;
+          }
           if (t.status === "review" && before && before !== "review") {
             void notify("finished", () => l("{0} finished", t.agentId ? name(t.agentId) : t.id), t.title, { label: l("Review & merge"), run: () => vscode.commands.executeCommand("synapse.prepareReview") });
           }
@@ -137,7 +147,10 @@ export function attention(conn: CoreConnection): vscode.Disposable {
     conn.onState((s) => {
       // Seed what we compare against, so a reconnect doesn't notify about old news.
       for (const a of s?.agents ?? []) if (!prev.has(a.id)) prev.set(a.id, a.status);
-      for (const t of s?.tasks ?? []) if (!taskStatus.has(t.id)) taskStatus.set(t.id, t.status);
+      for (const t of s?.tasks ?? []) {
+        if (!taskStatus.has(t.id)) taskStatus.set(t.id, t.status);
+        if (t.plan?.state === "proposed") planNotified.add(`${t.id}:plan:${t.plan.rounds}`);
+      }
     }),
   );
   return vscode.Disposable.from(...disposables);

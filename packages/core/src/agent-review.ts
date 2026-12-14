@@ -63,7 +63,7 @@ export class AgentReviewService {
       "```",
       'Use "blocker" for what must change and "suggestion" for the rest.',
     ].join("\n");
-    this.agents.prompt(reviewerId, prompt); // throws if not running or busy
+    this.agents.prompt(reviewerId, prompt, { kind: "review", targetId }); // throws if not running or busy
     this.pending.set(reviewerId, targetId);
     return this.store.getAgent(reviewerId)!;
   }

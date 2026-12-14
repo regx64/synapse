@@ -88,7 +88,7 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
   commands with their own tools. Synapse sees those edits (file watching and
   snapshots) but cannot stop a shell command from writing outside the
   worktree. That needs the phase 3 permission model and OS sandboxing.
-- **Upstream branding in the UI.** The build renames "VS Code" to Synapse in UI text (`build/rebrand.mjs`). Left: phrases naming Microsoft's real products, "Microsoft" for its own services, help links to Microsoft's documentation, and translations from language packs; see [branding-audit.md](branding-audit.md).
+- **Upstream branding in the UI.** The build renames "VS Code" to Synapse in UI text (`build/rebrand.mjs`). Left: phrases naming Microsoft's real products, "Microsoft" for its own services, and help links to Microsoft's documentation; see [branding-audit.md](branding-audit.md).
 - **No built-in AI chat.** The built-in GitHub Copilot is removed (patch 0002) and the editor's own AI features (chat, Agents window) are off by default (`chat.disableAIFeatures`). Synapse's agents work through its own views, not that chat.
 - **Same-user processes.** An agent's shell can read `.synapse/core.json`
   and talk to the core as the person. Only OS-level isolation (containers,

@@ -28,6 +28,7 @@ test("an agent splits a goal into tasks; the person edits and accepts; tasks are
 
     const g = await h["goals.split"]({ goal: "Store money as integer cents everywhere", agentId: "planner" });
     assert.equal(g.status, "splitting");
+    assert.deepEqual(core.store.getAgent("planner")!.turn!.purpose, { kind: "goal-split", goalId: g.id, goal: "Store money as integer cents everywhere" });
     assert.match(core.store.getAgent("planner")!.turn!.prompt, /Split this goal[\s\S]*do not change any files[\s\S]*- beta: Beta/);
     await waitFor(() => (core.store.getGoal(g.id)!.status === "proposed" ? true : undefined), "proposal");
     const proposed = core.store.getGoal(g.id)!.tasks;

@@ -30,6 +30,7 @@ test("one agent reviews another's changes and its comments land on the reviewed 
     await h["agents.review"]({ reviewerId: "rev", targetId: "alpha" });
     const prompt = core.store.getAgent("rev")!.turn!.prompt;
     assert.match(prompt, /Review the changes Alpha made\. Do not change any files\./);
+    assert.deepEqual(core.store.getAgent("rev")!.turn!.purpose, { kind: "review", targetId: "alpha" });
     assert.match(prompt, /=== src\/pricing\.ts \(modified\)/);
     assert.match(prompt, /\s+2\+ {3}return total - Math\.min/);
 

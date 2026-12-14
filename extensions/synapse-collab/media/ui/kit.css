@@ -121,7 +121,7 @@ button.card[aria-current="true"] { border-color: var(--sy-fg2); }
 .dot.lg { width: 10px; height: 10px; }
 .status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; }
 .st-working { color: var(--sy-working); }
-.st-needs { color: var(--sy-needs); }
+.st-needs, .st-plan { color: var(--sy-needs); }
 .st-review { color: var(--sy-review); }
 .st-error { color: var(--sy-error); }
 .st-idle, .st-stopped { color: var(--sy-idle); }

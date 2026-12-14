@@ -61,7 +61,7 @@ if (koMain && fs.existsSync(koMain)) {
   const ko = [];
   const walk = (o) => Object.values(o).forEach((v) => (typeof v === "string" ? ko.push(v) : v && typeof v === "object" && walk(v)));
   walk(JSON.parse(fs.readFileSync(koMain, "utf8")));
-  const left = ko.filter((m) => /\bVisual Studio Code\b|\bVS ?Code\b/.test(m) && !/(Visual Studio Code|VS ?Code)\s*마켓플레이스|웹용 VS ?Code|VS ?Code\s*(Insiders|참가자|안정)|VS Code for the Web|marketplace/i.test(m));
+  const left = ko.filter((m) => /\bVisual Studio Code\b|\bVS ?Code\b/.test(m) && !/(Visual Studio Code|VS ?Code)\s*마켓플레이스|웹용 VS ?Code|VS ?Code\s*(Insiders|참가자|안정)|(Stable|Insiders) VS ?Code|VS Code for the Web|marketplace/i.test(m));
   check('Korean messages say "Synapse", not "VS Code"', left.length === 0, left.slice(0, 2).join(" | "));
 }
 

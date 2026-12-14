@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import type { AddAgentParams, AgentPolicy, AgentState, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, WorktreeInfo } from "@synapse/protocol";
+import type { AddAgentParams, AgentPolicy, AgentState, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
 import { CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import { AcpAgentProcess, type AcpMcpServerStdio, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpPlanUpdate, type AcpSessionUpdate, type AcpToolCallUpdate } from "./acp.js";
 import type { StateStore } from "./store.js";
@@ -199,7 +199,8 @@ export class AgentManager {
     return this.start(id);
   }
 
-  prompt(id: string, text: string): void {
+  /** @param purpose why Synapse sends this prompt (absent: the person's own) */
+  prompt(id: string, text: string, purpose?: TurnPurpose): void {
     const agent = this.require(id);
     const proc = this.procs.get(id);
     if (!proc?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
@@ -209,7 +210,7 @@ export class AgentManager {
     // Guidance left over (the agent stopped before it could be given) rides along.
     const pending = agent.guidance ?? [];
     const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
-    this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso() }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined });
+    this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}` });
     this.runTurn(id, proc, full);
   }
@@ -346,7 +347,7 @@ export class AgentManager {
         status: "working",
         guidance: undefined,
         error: undefined,
-        turn: { prompt: turn?.prompt ?? text, startedAt: turn?.startedAt ?? nowIso(), steered: (turn?.steered ?? 0) + 1 },
+        turn: { prompt: turn?.prompt ?? text, startedAt: turn?.startedAt ?? nowIso(), steered: (turn?.steered ?? 0) + 1, purpose: turn?.purpose },
       });
       this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}` });
       this.runTurn(id, proc, text);

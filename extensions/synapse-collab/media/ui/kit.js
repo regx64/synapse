@@ -15,7 +15,38 @@
    */
   function t(key, ...args) {
     const s = (STRINGS[lang] && STRINGS[lang][key]) ?? (STRINGS.en && STRINGS.en[key]) ?? key;
-    return s.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ""));
+    const out = s.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ""));
+    return lang === "ko" ? josa(out) : out;
+  }
+
+  /**
+   * Korean particles after a name: "Zeta이(가)" → "Zeta가", "Alpha을(를)" →
+   * "Alpha를". Whether the word ends in a final consonant decides; for Latin
+   * letters and digits, by how they are usually read.
+   * @param {string} text
+   */
+  function josa(text) {
+    const pairs = { "이(가)": ["이", "가"], "을(를)": ["을", "를"], "은(는)": ["은", "는"], "과(와)": ["과", "와"], "와(과)": ["과", "와"], "으로(로)": ["으로", "로"], "이에요(예요)": ["이에요", "예요"] };
+    return text.replace(/(.)(이\(가\)|을\(를\)|은\(는\)|과\(와\)|와\(과\)|으로\(로\)|이에요\(예요\))/g, (m, ch, p) => {
+      const fin = finalOf(ch);
+      if (fin === undefined) return m;
+      const [withFinal, without] = pairs[p];
+      // 으로/로: ㄹ takes 로.
+      if (p === "으로(로)") return ch + (fin && fin !== "l" ? withFinal : without);
+      return ch + (fin ? withFinal : without);
+    });
+  }
+  /** "" (no final consonant), "l" (ㄹ), "y" (another), or undefined (can't tell). @param {string} ch */
+  function finalOf(ch) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0xac00 && c <= 0xd7a3) {
+      const jong = (c - 0xac00) % 28;
+      return jong === 0 ? "" : jong === 8 ? "l" : "y";
+    }
+    if (/[0-9]/.test(ch)) return { 0: "y", 1: "l", 2: "", 3: "y", 4: "", 5: "", 6: "y", 7: "l", 8: "l", 9: "" }[ch];
+    if (/[a-z]/i.test(ch)) return /[lL]/.test(ch) ? "l" : /[mnMN]/.test(ch) ? "y" : "";
+    if (ch === ")" || ch === "\"" || ch === "'" || ch === "”" || ch === "’") return undefined;
+    return undefined;
   }
 
   /** @param {string} tag @param {Record<string, any>} [attrs] @param {any[]} [children] @returns {HTMLElement} */
@@ -124,7 +155,8 @@
     if (agent.status === "working" || agent.status === "starting") return "working";
     if (agent.status === "error") return "error";
     const task = (state?.tasks || []).find((x) => x.agentId === agent.id && x.status === "review");
-    if (task) return "review";
+    // A proposed plan waits for the person; it is not finished work.
+    if (task) return task.plan && task.plan.state === "proposed" ? "plan" : "review";
     return agent.status === "stopped" ? "stopped" : "idle";
   }
   /** @param {string} st */
@@ -133,12 +165,39 @@
     return h("span", { class: `status st-${st}` }, [h("span", { class: `dot${st === "working" ? " pulse" : ""}`, "aria-hidden": "true" }), statusLabel(st)]);
   }
 
-  /** The agent's current task, else the first line of its prompt. */
+  /**
+   * What the agent is on: its current task, else what Synapse asked of it
+   * (named in the person's language, not the prompt sent to the agent), else
+   * the first line of the person's own prompt.
+   */
   function taskOf(agent, state) {
-    const task = agent.currentTaskId ? (state?.tasks || []).find((x) => x.id === agent.currentTaskId) : (state?.tasks || []).find((x) => x.agentId === agent.id && x.status === "review");
+    const tasks = state?.tasks || [];
+    const task = agent.currentTaskId ? tasks.find((x) => x.id === agent.currentTaskId) : tasks.find((x) => x.agentId === agent.id && x.status === "review");
     if (task) return { title: task.title, task };
-    if (agent.turn && agent.turn.prompt) return { title: agent.turn.prompt.split("\n")[0].slice(0, 120) };
+    const turn = agent.turn;
+    const p = turn && turn.purpose;
+    if (p) {
+      if (p.kind === "review") {
+        const target = (state?.agents || []).find((x) => x.id === p.targetId);
+        return { title: t("activity.review", target ? target.name : p.targetId) };
+      }
+      if (p.kind === "goal-split") return { title: t("activity.goalSplit", p.goal) };
+      // A task's turn whose task is over: nothing current.
+      return { title: "" };
+    }
+    if (turn && turn.prompt) return { title: turn.prompt.split("\n")[0].slice(0, 120) };
     return { title: "" };
+  }
+  /** The last line of an agent's message worth showing: code blocks left out. @param {string} [message] */
+  function lastLine(message) {
+    const text = (message || "").replace(/```[\s\S]*?(```|$)/g, "\n").trim();
+    return text.split("\n").map((x) => x.trim()).filter(Boolean).pop() || "";
+  }
+  /** A permission option's label: the agent's own name for it, localized for the standard kinds. */
+  function optionLabel(o) {
+    const key = `option.${o.kind}`;
+    const s = t(key);
+    return s === key ? o.name : s;
   }
   function planOf(agent) {
     const plan = agent.plan || [];
@@ -265,5 +324,5 @@
     return { el: ta, clear };
   }
 
-  /** @type {any} */ (window).SynapseUI = { t, lang, h, append, icon, iconButton, button, segmented, dot, statusOf, statusLabel, statusEl, taskOf, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, draftArea };
+  /** @type {any} */ (window).SynapseUI = { t, lang, h, append, icon, iconButton, button, segmented, dot, statusOf, statusLabel, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, draftArea };
 })();

@@ -5,7 +5,9 @@
 //     Downloads each pinned pack (checking its sha256) and puts it in the
 //     upstream checkout's extensions/, so the build ships it like any
 //     built-in extension. Its icon (a product logo) is left out, and its MIT
-//     license is added.
+//     license is added. Strings the pack lacks are filled in from
+//     build/translations/<language>.json (Synapse's own translations); the
+//     pack's translation wins where both have one.
 //
 //   node build/language-packs.mjs --index <VSCode-platform-arch>
 //     Writes out/synapse-languagepacks.json in a built app: which languages
@@ -46,10 +48,14 @@ if (process.argv.includes("--prepare")) {
     delete manifest.icon;
     delete manifest.scripts;
     manifest.license = "MIT";
+    // A pack made for a newer editor than the pinned upstream: accept it (strings it has for newer features go unused).
+    const editor = readJson(path.join(VSCODE, "package.json")).version;
+    manifest.engines = { ...manifest.engines, vscode: `^${editor}` };
+    const added = fillGaps(p.language, dst, manifest);
     fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
     fs.copyFileSync(path.join(ROOT, "build", "licenses", "vscode-loc-LICENSE.md"), path.join(dst, "LICENSE.md"));
     fs.rmSync(tmp, { recursive: true, force: true });
-    console.log(`language pack: ${p.language} (${p.id} ${p.version}) in extensions/${folderOf(p)}`);
+    console.log(`language pack: ${p.language} (${p.id} ${p.version}) in extensions/${folderOf(p)}, ${added} strings from build/translations`);
   }
 } else if (process.argv.includes("--index")) {
   const dir = process.argv[process.argv.indexOf("--index") + 1];
@@ -81,6 +87,33 @@ if (process.argv.includes("--prepare")) {
   console.log(`language packs: ${Object.keys(index).join(", ")} indexed in out/synapse-languagepacks.json`);
 } else {
   fail("usage: node build/language-packs.mjs --prepare | --index <built app folder>");
+}
+
+/**
+ * Adds Synapse's own translations (build/translations/<language>.json) for
+ * strings the pack lacks, into its translation of the editor itself.
+ * Returns how many were added.
+ */
+function fillGaps(language, dir, manifest) {
+  const file = path.join(ROOT, "build", "translations", `${language}.json`);
+  if (!fs.existsSync(file)) return 0;
+  const { strings } = readJson(file);
+  const loc = (manifest.contributes?.localizations ?? []).find((l) => l.languageId === language);
+  const tr = loc?.translations?.find((t) => t.id === "vscode");
+  if (!tr) fail(`language pack for ${language}: no translation of the editor itself`);
+  const target = path.join(dir, tr.path);
+  const data = readJson(target);
+  let added = 0;
+  for (const [mod, keys] of Object.entries(strings)) {
+    const into = (data.contents[mod] ??= {});
+    for (const [key, { text }] of Object.entries(keys)) {
+      if (into[key] !== undefined) continue;
+      into[key] = text;
+      added++;
+    }
+  }
+  fs.writeFileSync(target, JSON.stringify(data));
+  return added;
 }
 
 function sha256(file) {

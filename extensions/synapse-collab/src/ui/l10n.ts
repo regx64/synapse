@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { josa } from "./josa.js";
 
 /**
  * Translations of the extension's messages (l10n/bundle.l10n.<lang>.json).
@@ -30,6 +31,6 @@ export function initL10n(extensionPath: string): void {
  */
 export function l(message: string, ...args: (string | number | boolean)[]): string {
   const translated = own?.[message];
-  if (translated === undefined) return vscode.l10n.t(message, ...args);
-  return translated.replace(/\{(\d+)\}/g, (m, i: string) => (Number(i) < args.length ? String(args[Number(i)]) : m));
+  const text = translated === undefined ? vscode.l10n.t(message, ...args) : translated.replace(/\{(\d+)\}/g, (m, i: string) => (Number(i) < args.length ? String(args[Number(i)]) : m));
+  return vscode.env.language.toLowerCase().startsWith("ko") ? josa(text) : text;
 }

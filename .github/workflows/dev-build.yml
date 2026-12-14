@@ -72,6 +72,9 @@ jobs:
           else
             node build/smoke-app.mjs "$app" --screenshot smoke-${{ matrix.platform }}.png
           fi
+      - name: Editor strings still in English (Korean)
+        shell: bash
+        run: node build/translations.mjs --missing "$SYNAPSE_VSCODE_DIR/../VSCode-${{ matrix.platform }}-${{ matrix.arch }}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
