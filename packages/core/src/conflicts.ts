@@ -187,16 +187,25 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function receiverIs(cls: string, method: string, callText: string, fileText: string, fam: string | undefined): boolean {
   const at = callText.lastIndexOf(`.${method}`);
   if (at <= 0) return false;
-  const recv = callText.slice(0, at).trim();
+  // The call text can hold the whole statement (`return obj.close()`): look at what ends right before `.method`.
+  const before = callText.slice(0, at).trimEnd();
   const C = escapeRe(cls);
-  if (new RegExp(`^new\\s+${C}\\b`).test(recv) || new RegExp(`^\\(\\s*\\(\\s*${C}(<[^>]*>)?\\s*\\)`).test(recv) || new RegExp(`^${C}\\s*\\(`).test(recv) || new RegExp(`^&?${C}\\s*\\{`).test(recv)) return true;
-  if (!/^[A-Za-z_$][\w$]*$/.test(recv)) return false;
-  const x = escapeRe(recv);
+  const G = "(<[^<>]*>)?";
+  if (
+    new RegExp(`new\\s+${C}\\s*${G}\\s*\\([^()]*\\)$`).test(before) ||
+    new RegExp(`\\(\\s*\\(\\s*${C}\\s*${G}\\s*\\)\\s*[\\w$.]*\\s*\\)$`).test(before) ||
+    new RegExp(`(^|[^\\w$.])${C}\\s*\\([^()]*\\)$`).test(before) ||
+    new RegExp(`(^|[^\\w$.])&?${C}\\s*\\{[^{}]*\\}$`).test(before)
+  )
+    return true;
+  const m = /(^|[^\w$.])([A-Za-z_$][\w$]*)$/.exec(before);
+  if (!m) return false;
+  const x = escapeRe(m[2]!);
   const typed: string[] = [];
   if (fam === "js") typed.push(`\\b${x}\\s*[?!]?:\\s*(Readonly<)?${C}\\b`, `\\b${x}\\s*=\\s*new\\s+${C}\\b`);
   else if (fam === "python") typed.push(`\\b${x}\\s*:\\s*(Optional\\[|["'])?${C}\\b`, `\\b${x}\\s*=\\s*${C}\\s*\\(`);
   else if (fam === "go") typed.push(`\\b${x}\\s+\\*?${C}\\b`, `\\b${x}\\s*:?=\\s*&?${C}\\s*\\{`, `\\bvar\\s+${x}\\s+\\*?${C}\\b`);
-  else if (fam === "java") typed.push(`\\b${C}(<[^>]*>)?\\s+${x}\\b`);
+  else if (fam === "java") typed.push(`\\b${C}${G}\\s+${x}\\b`);
   else if (fam === "rust") typed.push(`\\b${x}\\s*:\\s*&?(mut\\s+)?${C}\\b`, `\\b${x}\\s*=\\s*${C}::`);
   return typed.some((t) => new RegExp(t).test(fileText));
 }
