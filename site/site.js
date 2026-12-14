@@ -15,8 +15,8 @@
     { name: "Synapse 규칙", needless: 3, missed: 2, us: true },
   ];
   const max = Math.max(...rules.map((r) => Math.max(r.needless, r.missed)));
-  // The longest bar takes 72% of its column, leaving room for its number beside it.
-  const pct = (v) => (v / max) * 72;
+  // Bars are a share of their column after room for the number beside them (styles.css).
+  const pct = (v) => v / max;
   const fmt = (v) => v.toLocaleString("ko-KR");
   const rows = document.getElementById("rows");
   const el = (tag, cls, text) => {
@@ -29,11 +29,11 @@
     const row = el("div", "row" + (r.us ? " us" : ""));
     const left = el("div", "l");
     const lb = el("span", "b");
-    lb.style.setProperty("--w", pct(r.needless) + "%");
+    lb.style.setProperty("--r", pct(r.needless));
     left.append(el("span", "v", fmt(r.needless)), lb);
     const right = el("div", "r");
     const rb = el("span", "b");
-    rb.style.setProperty("--w", pct(r.missed) + "%");
+    rb.style.setProperty("--r", pct(r.missed));
     right.append(rb, el("span", "v", fmt(r.missed)));
     row.append(left, el("div", "name", r.name), right);
     rows.append(row);
@@ -82,6 +82,12 @@
       if (s) spy.observe(s);
     }
   }
+
+  // --- A hairline under the top bar once the page scrolls (DESIGN.md: nav-bar) -
+  const nav = document.getElementById("nav");
+  const onScroll = () => nav?.classList.toggle("scrolled", scrollY > 4);
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
 
   // --- The edit-check console: lines come in one by one, then again ----------
   const log = document.getElementById("log");
