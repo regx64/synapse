@@ -221,6 +221,7 @@ spring-projects/spring-boot (`cdbfc33cddc8`, Java), git/git
 | line | 147 | 10 | 0 |
 | line+symbol | 169 | 32 | 0 |
 | **line+merge** | **139** | **2** | **0** |
+| synapse (the app's own check) | 139 | 2 | 0 |
 
 **Results, merges.** 1,433 merges; 451 change a common file; 28 collide (23
 in git, 5 in spring-boot: the projects that merge by hand; GitHub only

@@ -36,6 +36,11 @@
           "refused": 5,
           "needless": 0,
           "missed": 0
+        },
+        "synapse": {
+          "refused": 5,
+          "needless": 0,
+          "missed": 0
         }
       },
       "examples": {
@@ -71,7 +76,7 @@
           ]
         }
       },
-      "seconds": 299
+      "seconds": 346
     },
     {
       "name": "kubernetes",
@@ -109,6 +114,11 @@
           "refused": 18,
           "needless": 0,
           "missed": 0
+        },
+        "synapse": {
+          "refused": 18,
+          "needless": 0,
+          "missed": 0
         }
       },
       "examples": {
@@ -142,7 +152,7 @@
           ]
         }
       },
-      "seconds": 44
+      "seconds": 58
     },
     {
       "name": "moby",
@@ -177,6 +187,11 @@
           "missed": 0
         },
         "line+merge": {
+          "refused": 42,
+          "needless": 1,
+          "missed": 0
+        },
+        "synapse": {
           "refused": 42,
           "needless": 1,
           "missed": 0
@@ -223,10 +238,13 @@
           ],
           "line+merge": [
             "04bcdf9030 b4ea31e1de"
+          ],
+          "synapse": [
+            "04bcdf9030 b4ea31e1de"
           ]
         }
       },
-      "seconds": 39
+      "seconds": 50
     },
     {
       "name": "numpy",
@@ -264,6 +282,11 @@
           "refused": 10,
           "needless": 0,
           "missed": 0
+        },
+        "synapse": {
+          "refused": 10,
+          "needless": 0,
+          "missed": 0
         }
       },
       "examples": {
@@ -287,7 +310,7 @@
           ]
         }
       },
-      "seconds": 122
+      "seconds": 154
     },
     {
       "name": "spring-boot",
@@ -322,6 +345,11 @@
           "missed": 0
         },
         "line+merge": {
+          "refused": 22,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
           "refused": 22,
           "needless": 0,
           "missed": 0
@@ -361,7 +389,7 @@
           ]
         }
       },
-      "seconds": 85
+      "seconds": 120
     },
     {
       "name": "git",
@@ -399,6 +427,11 @@
           "refused": 42,
           "needless": 1,
           "missed": 0
+        },
+        "synapse": {
+          "refused": 42,
+          "needless": 1,
+          "missed": 0
         }
       },
       "examples": {
@@ -432,10 +465,13 @@
           ],
           "line+merge": [
             "9c8ce7397b 5f95c9f850"
+          ],
+          "synapse": [
+            "9c8ce7397b 5f95c9f850"
           ]
         }
       },
-      "seconds": 69
+      "seconds": 119
     }
   ],
   "total": {
@@ -473,6 +509,11 @@
         "refused": 139,
         "needless": 2,
         "missed": 0
+      },
+      "synapse": {
+        "refused": 139,
+        "needless": 2,
+        "missed": 0
       }
     }
   },
@@ -482,8 +523,8 @@
     "symbol+file",
     "line",
     "line+symbol",
-    "line+merge"
+    "line+merge",
+    "synapse"
   ],
-  "maxPairs": 600,
-  "mode": "pairs"
+  "maxPairs": 600
 }
