@@ -430,6 +430,7 @@ export class SynapseCore {
       },
       "review.discard": (p) => this.reviews.discard(req(p, "id")),
       "agents.setPolicy": (p) => this.agents.setPolicy(req(p, "id"), req(p, "policy")),
+      "agents.setAppearance": (p) => this.agents.setAppearance(req(p, "id"), { color: p.color, icon: p.icon }),
       "policy.evaluate": (p) => this.agents.evaluate(req(p, "agentId"), req(p, "query")),
       "audit.list": (p) => this.store.listAudit(p?.agentId, p?.limit),
       "tasks.list": () => this.collab.listTasks(),

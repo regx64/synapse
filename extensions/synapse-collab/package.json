@@ -155,6 +155,11 @@
         "category": "Synapse"
       },
       {
+        "command": "synapse.agentAppearance",
+        "title": "%cmd.agentAppearance%",
+        "category": "Synapse"
+      },
+      {
         "command": "synapse.newTask",
         "title": "%cmd.newTask%",
         "category": "Synapse"

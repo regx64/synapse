@@ -21,6 +21,7 @@
   "cmd.resetAgent": "에이전트 작업 공간을 기준으로 되돌리기",
   "cmd.agentMenu": "에이전트 작업…",
   "cmd.editPolicy": "에이전트 권한 정책 편집",
+  "cmd.agentAppearance": "에이전트 색과 아이콘 바꾸기",
   "cmd.newTask": "새 작업…",
   "cmd.initConfig": "synapse.config.json 만들기",
   "cmd.pinDecision": "여기에 결정 고정…",

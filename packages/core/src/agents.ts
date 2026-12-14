@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import type { AddAgentParams, AgentPolicy, AgentState, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
-import { CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
+import type { AddAgentParams, AgentIcon, AgentPolicy, AgentState, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
+import { AGENT_ICONS, CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import { AcpAgentProcess, type AcpMcpServerStdio, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpPlanUpdate, type AcpSessionUpdate, type AcpToolCallUpdate } from "./acp.js";
 import type { StateStore } from "./store.js";
 import type { WorktreeManager } from "./worktrees.js";
@@ -96,6 +96,8 @@ export class AgentManager {
       params.color ??
       (preset && !usedColors.has(preset.color) ? preset.color : AGENT_COLORS.find((c) => !usedColors.has(c)) ?? AGENT_COLORS[existing.size % AGENT_COLORS.length]!);
 
+    if (params.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(params.color)) throw new RpcError(ErrorCodes.InvalidParams, `Color must be #rrggbb, not "${params.color}"`);
+    if (params.icon !== undefined && !(AGENT_ICONS as readonly string[]).includes(params.icon)) throw new RpcError(ErrorCodes.InvalidParams, `Unknown icon "${params.icon}" (one of ${AGENT_ICONS.join(", ")})`);
     if (params.policy) this.checkedPolicy(mergePolicy(this.deps.defaultPolicy(), params.policy));
     for (const v of Object.values(params.env ?? {})) addSecret(v);
     const worktree = await this.deps.worktrees.create(id, this.store.baseRef);
@@ -104,7 +106,8 @@ export class AgentManager {
       {
         id,
         name: params.name ?? (preset ? (id === preset.id ? preset.name : `${preset.name} ${id.slice(preset.id.length + 1)}`) : id),
-        color,
+        color: color.toLowerCase(),
+        ...(params.icon && params.icon !== "dot" ? { icon: params.icon } : {}),
         preset: preset?.id,
         command,
         args: params.args ?? preset?.args ?? [],
@@ -432,6 +435,24 @@ export class AgentManager {
     });
     this.refreshApprovalStatus(approval.agentId);
     return resolved;
+  }
+
+  /** The agent's color and mark, as the person picks them; null puts the default back. */
+  setAppearance(id: string, p: { color?: string | null; icon?: AgentIcon | null }): AgentState {
+    const agent = this.require(id);
+    const patch: Partial<AgentState> = {};
+    if (p.color !== undefined) {
+      if (p.color === null) {
+        const used = new Set(this.store.listAgents().filter((a) => a.id !== id).map((a) => a.color));
+        patch.color = AGENT_COLORS.find((c) => !used.has(c)) ?? AGENT_COLORS[0]!;
+      } else if (/^#[0-9a-fA-F]{6}$/.test(p.color)) patch.color = p.color.toLowerCase();
+      else throw new RpcError(ErrorCodes.InvalidParams, `Color must be #rrggbb, not "${p.color}"`);
+    }
+    if (p.icon !== undefined) {
+      if (p.icon !== null && !(AGENT_ICONS as readonly string[]).includes(p.icon)) throw new RpcError(ErrorCodes.InvalidParams, `Unknown icon "${p.icon}" (one of ${AGENT_ICONS.join(", ")})`);
+      patch.icon = p.icon === null || p.icon === "dot" ? undefined : p.icon;
+    }
+    return this.store.updateAgent(agent.id, patch)!;
   }
 
   setPolicy(id: string, patch: Partial<AgentPolicy>): AgentState {

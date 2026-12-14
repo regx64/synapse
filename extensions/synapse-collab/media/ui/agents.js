@@ -64,7 +64,7 @@
               oncontextmenu: (e) => (e.preventDefault(), cmd("synapse.agentMenu", a.id)),
             },
             [
-              h("span", { class: "row" }, [dot(a.color), h("span", { class: "name" }, [a.name]), h("span", { class: "tiny muted ell" }, [a.agentInfo?.name || a.preset || ""]), h("span", { class: "spacer" }), statusEl(st)]),
+              h("span", { class: "row" }, [dot(a), h("span", { class: "name" }, [a.name]), h("span", { class: "tiny muted ell" }, [a.agentInfo?.name || a.preset || ""]), h("span", { class: "spacer" }), statusEl(st)]),
               h("span", { class: "task ell small fg2" }, [title || t("agents.noTask")]),
               plan.total || a.tests ? h("span", { class: "row indent" }, [plan.total ? progress(plan.done, plan.total, a.color) : h("span", { class: "spacer" }), testsEl(a)]) : null,
             ],
@@ -89,7 +89,7 @@
         return h(
           "button",
           { class: "icon-btn dotbtn", "aria-current": String(a.id === selected), "aria-label": `${a.name}, ${t(`status.${st}`)}`, title: `${a.name} · ${t(`status.${st}`)}`, onclick: () => post({ type: "select", id: a.id, show: "detail" }) },
-          [dot(a.color, "lg"), h("span", { class: `badge st-${st}${st === "working" ? " pulse" : ""}` })],
+          [dot(a, "lg"), h("span", { class: `badge st-${st}${st === "working" ? " pulse" : ""}` })],
         );
       }),
     );
@@ -113,7 +113,7 @@
         h("div", { class: "peer" }, [
           h("div", { class: "row small" }, [h("span", { class: "avatar", "aria-hidden": "true" }, [p.person.slice(0, 1).toUpperCase()]), h("span", {}, [p.person]), p.stale ? h("span", { class: "tiny muted" }, [t("team.stale")]) : null]),
           ...p.agents.map((a) =>
-            h("div", { class: "row tiny fg2 indent" }, [dot(a.color, "sm"), h("span", { class: "ell" }, [`${a.name.replace(/ \([^)]*\)$/, "")}${a.task ? ` · ${a.task}` : ""}`]), a.claimedBy ? h("span", { class: "muted" }, [t("team.continuedBy", a.claimedBy)]) : null]),
+            h("div", { class: "row tiny fg2 indent" }, [dot(a, "sm"), h("span", { class: "ell" }, [`${a.name.replace(/ \([^)]*\)$/, "")}${a.task ? ` · ${a.task}` : ""}`]), a.claimedBy ? h("span", { class: "muted" }, [t("team.continuedBy", a.claimedBy)]) : null]),
           ),
         ]),
       );

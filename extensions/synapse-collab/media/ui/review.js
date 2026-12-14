@@ -13,7 +13,7 @@
     root.replaceChildren();
     root.className = "review-page";
     const agent = (id) => agents.find((a) => a.id === id) || { id, name: id, color: "var(--sy-idle)" };
-    const chip = (id) => h("span", { class: "row tiny fg2", style: { gap: "5px" } }, [dot(agent(id).color, "sm"), agent(id).name]);
+    const chip = (id) => h("span", { class: "row tiny fg2", style: { gap: "5px" } }, [dot(agent(id), "sm"), agent(id).name]);
     const blocking = r.conflicts.filter((c) => c.severity === "error");
     const testsOk = !r.tests || r.tests.passed;
     const canMerge = r.status === "ready";

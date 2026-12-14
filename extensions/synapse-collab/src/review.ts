@@ -98,7 +98,7 @@ export class ReviewPanel implements vscode.Disposable {
   }
 
   private render(): void {
-    const agents = (this.conn.state?.agents ?? []).map((a) => ({ id: a.id, name: a.name, color: a.color }));
+    const agents = (this.conn.state?.agents ?? []).map((a) => ({ id: a.id, name: a.name, color: a.color, icon: a.icon }));
     void this.panel.webview.postMessage({ type: "data", review: this.review, agents });
   }
 

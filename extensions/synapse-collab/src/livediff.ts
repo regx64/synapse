@@ -66,7 +66,7 @@ export class LiveDiffPanel implements vscode.Disposable {
         const diff = await this.conn.call("agents.diff", { id: this.agentId });
         const comments: CodeComment[] = (this.conn.state?.comments ?? []).filter((c) => c.agentId === this.agentId);
         const a = this.conn.state?.agents.find((x) => x.id === this.agentId);
-        const agent = { name: a?.name ?? this.agentId, color: a?.color ?? "", working: a?.status === "working" };
+        const agent = { name: a?.name ?? this.agentId, color: a?.color ?? "", icon: a?.icon, working: a?.status === "working" };
         const names = Object.fromEntries((this.conn.state?.agents ?? []).map((x) => [x.id, x.name]));
         void this.panel.webview.postMessage({ type: "data", diff, comments, agent, names, translation: this.translator.state() });
       } catch (err) {

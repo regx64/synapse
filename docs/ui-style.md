@@ -43,11 +43,13 @@ badge white on black), ready for review `#D4D4D8`, working `#A1A1AA`
 (pulsing dot), idle `#80808A`, conflict/error `#F87171`. Status always has
 a word next to it, so it never depends on the shade alone.
 
-Agents: greys of different brightness, neighbours differing most:
-`#F4F4F5`, `#A1A1AA`, `#D4D4D8`, `#8B8B94`, then four more (`AGENT_COLORS`
-in core). Agents are also told apart by name everywhere their colour
-shows. Agents saved with the earlier colours are mapped to these greys
-when Synapse loads.
+Agents: greys of different brightness by default, neighbours differing
+most: `#F4F4F5`, `#A1A1AA`, `#D4D4D8`, `#8B8B94`, then four more
+(`AGENT_COLORS` in core). The person can give any agent a colour and a
+mark (dot, circle, square, triangle, diamond, hexagon, star, bolt, heart,
+leaf, moon, flag; `AGENT_ICONS` in the protocol), drawn wherever the
+agent's dot is. Agents are also told apart by name everywhere. Agents
+saved before this (state version 1) get their grey once, on load.
 
 ## Type
 

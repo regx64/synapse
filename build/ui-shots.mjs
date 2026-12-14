@@ -3,7 +3,7 @@
 // working, one waiting for approval, one finished, one about to conflict),
 // tasks and a decision. No API keys; agents are the mock agent.
 //
-//   node build/ui-shots.mjs --exe <editor executable> --out <dir> [--locale en|ko] [--dev-extension <path>]
+//   node build/ui-shots.mjs --exe <editor executable> --out <dir> [--locale en|ko] [--dev-extension <path>] [--appearance]
 //
 // --exe is a built Synapse app's executable, or a stock editor with
 // --dev-extension pointing at extensions/synapse-collab (for local checks).
@@ -24,6 +24,8 @@ const exe = arg("exe");
 const out = path.resolve(arg("out", "ui-shots"));
 const locale = arg("locale", "en");
 const devExtension = arg("dev-extension");
+/** Give two agents a color and icon, as a person can (default: all black and white). */
+const appearance = process.argv.includes("--appearance");
 if (!exe || !fs.existsSync(exe)) {
   console.error("usage: node build/ui-shots.mjs --exe <editor executable> --out <dir> [--locale en|ko] [--dev-extension <path>]");
   process.exit(2);
@@ -132,6 +134,8 @@ try {
   const titles = { alpha: "Add a discount cap", beta: "Validate checkout input", gamma: "Store amounts as integer cents", delta: "Show tax at checkout" };
   for (const [id, name, turns] of agents) {
     await client.call("agents.add", { preset: "mock", id, name, args: script(id, turns), start: true });
+    if (appearance && id === "alpha") await client.call("agents.setAppearance", { id, color: "#ff7a66", icon: "star" });
+    if (appearance && id === "gamma") await client.call("agents.setAppearance", { id, icon: "hexagon" });
     const t = await client.call("tasks.create", { title: titles[id], description: "", agentId: id });
     await client.call("tasks.start", { id: t.id });
   }

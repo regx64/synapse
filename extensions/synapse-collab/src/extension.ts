@@ -1,6 +1,22 @@
 import { execFile } from "node:child_process";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { AGENT_ICONS, type AgentIcon } from "@synapse/protocol";
+
+const ICON_NAMES: Record<AgentIcon, string> = {
+  dot: "Dot (default)",
+  circle: "Circle",
+  square: "Square",
+  triangle: "Triangle",
+  diamond: "Diamond",
+  hexagon: "Hexagon",
+  star: "Star",
+  bolt: "Bolt",
+  heart: "Heart",
+  leaf: "Leaf",
+  moon: "Moon",
+  flag: "Flag",
+};
 import type { AgentState } from "@synapse/client";
 import { CoreConnection } from "./connection.js";
 import { LiveDiffPanel } from "./livediff.js";
@@ -267,12 +283,61 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { label: `$(debug-restart) ${l("Restart")}`, command: "synapse.restartAgent" },
       { label: `$(folder-opened) ${l("Open worktree in new window")}`, command: "synapse.openWorktree" },
       { label: `$(output) ${l("Show output")}`, command: "synapse.showOutput" },
+      { label: `$(symbol-color) ${l("Color and icon…")}`, command: "synapse.agentAppearance" },
       { label: `$(shield) ${l("Edit permission policy")}`, command: "synapse.editPolicy" },
       { label: `$(discard) ${l("Reset worktree to base")}`, command: "synapse.resetAgent" },
       { label: `$(trash) ${l("Remove agent")}`, command: "synapse.removeAgent" },
     ];
     const pick = await vscode.window.showQuickPick(items, { placeHolder: a });
     if (pick) await vscode.commands.executeCommand(pick.command, a);
+  });
+  register("synapse.agentAppearance", async (id) => {
+    const a = await pickAgent(id);
+    if (!a) return;
+    const agent = conn.state?.agents.find((x) => x.id === a);
+    type ColorItem = vscode.QuickPickItem & { value?: string | null; custom?: boolean };
+    const colors: ColorItem[] = [
+      { label: l("Keep as it is"), value: undefined },
+      { label: l("Default (a grey)"), value: null },
+      { label: "", kind: vscode.QuickPickItemKind.Separator },
+      ...(
+        [
+          ["White", "#f4f4f5"],
+          ["Light grey", "#d4d4d8"],
+          ["Grey", "#a1a1aa"],
+          ["Dark grey", "#71717a"],
+          ["Coral", "#ff7a66"],
+          ["Orange", "#f5a524"],
+          ["Yellow", "#e8d44d"],
+          ["Lime", "#a3e635"],
+          ["Mint", "#3ddbb4"],
+          ["Sky", "#7dd3fc"],
+          ["Blue", "#5b9dff"],
+          ["Violet", "#b08cff"],
+          ["Pink", "#f59ebb"],
+        ] as const
+      ).map(([name, hex]) => ({ label: l(name), description: hex === agent?.color ? `${hex} · ${l("current")}` : hex, value: hex })),
+      { label: l("Other color (#rrggbb)…"), custom: true },
+    ];
+    const c = await vscode.window.showQuickPick(colors, { placeHolder: l("Color for {0}", agent?.name ?? a) });
+    if (!c) return;
+    let color: string | null | undefined = c.value;
+    if (c.custom) {
+      color = await vscode.window.showInputBox({
+        prompt: l("Color for {0}", agent?.name ?? a),
+        value: agent?.color,
+        validateInput: (v) => (/^#[0-9a-fA-F]{6}$/.test(v.trim()) ? undefined : l("Use #rrggbb, for example #5b9dff")),
+      });
+      if (color === undefined) return;
+      color = color.trim();
+    }
+    const icons: (vscode.QuickPickItem & { value?: AgentIcon })[] = [
+      { label: l("Keep as it is") },
+      ...AGENT_ICONS.map((i) => ({ label: l(ICON_NAMES[i]), description: (agent?.icon ?? "dot") === i ? l("current") : undefined, value: i })),
+    ];
+    const ic = await vscode.window.showQuickPick(icons, { placeHolder: l("Mark for {0}", agent?.name ?? a) });
+    if (!ic) return;
+    await conn.call("agents.setAppearance", { id: a, ...(color !== undefined ? { color } : {}), ...(ic.value ? { icon: ic.value } : {}) });
   });
   register("synapse.editPolicy", async (id) => {
     const a = await pickAgent(id);

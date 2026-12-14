@@ -390,8 +390,10 @@ export class StateStore extends EventEmitter {
   load(): void {
     if (!this.stateFile || !fs.existsSync(this.stateFile)) return;
     const data = JSON.parse(fs.readFileSync(this.stateFile, "utf8")) as PersistedState;
+    // State saved before version 2 had colourful default agent colours: give those agents their grey, once.
+    const oldColors = (data.version ?? 1) < 2;
     for (const a of data.agents ?? []) {
-      this.agents.set(a.id, { ...a, color: migrateAgentColor(a.color), status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy() });
+      this.agents.set(a.id, { ...a, color: oldColors ? migrateAgentColor(a.color) : a.color, status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy() });
     }
     for (const r of data.reviews ?? []) this.reviews.set(r.id, r);
     this.conflicts = data.conflicts ?? [];
@@ -407,7 +409,7 @@ export class StateStore extends EventEmitter {
   persistNow(): void {
     if (!this.stateFile) return;
     const data: PersistedState = {
-      version: 1,
+      version: 2,
       agents: [...this.agents.values()].map(({ status: _s, sessionId: _sid, error: _e, currentTaskId: _t, ...rest }) => rest),
       reviews: [...this.reviews.values()].slice(-50),
       conflicts: this.conflicts,

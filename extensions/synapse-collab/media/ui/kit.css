@@ -119,6 +119,7 @@ button.card[aria-current="true"] { border-color: var(--sy-fg2); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
 .dot.sm { width: 6px; height: 6px; }
 .dot.lg { width: 10px; height: 10px; }
+.mark { flex: none; display: inline-block; vertical-align: -1px; }
 .status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; }
 .st-working { color: var(--sy-working); }
 .st-needs, .st-plan { color: var(--sy-needs); }

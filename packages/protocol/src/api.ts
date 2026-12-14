@@ -13,6 +13,10 @@
 
 export const CORE_API_VERSION = "0.1.0";
 
+/** Marks a person can give an agent, drawn in the agent's color ("dot" is the default). */
+export const AGENT_ICONS = ["dot", "circle", "square", "triangle", "diamond", "hexagon", "star", "bolt", "heart", "leaf", "moon", "flag"] as const;
+export type AgentIcon = (typeof AGENT_ICONS)[number];
+
 // ---------------------------------------------------------------------------
 // Agents
 
@@ -33,8 +37,10 @@ export interface AgentConfig {
   id: string;
   /** Display name. */
   name: string;
-  /** Display color, CSS hex (#rrggbb). Used on the board and in editor markers. */
+  /** Display color, CSS hex (#rrggbb). Used on the board and in editor markers. A grey unless the person picks one. */
   color: string;
+  /** Mark shown with the agent's name, in its color (AGENT_ICONS). None: a dot. */
+  icon?: AgentIcon;
   /** Preset name if created from one (claude, codex, gemini, mock). */
   preset?: string;
   /** Command that starts an ACP agent on stdio. */
@@ -816,6 +822,7 @@ export interface AddAgentParams {
   id?: string;
   name?: string;
   color?: string;
+  icon?: AgentIcon;
   /** Use a preset (claude, codex, gemini, mock). command/args override it. */
   preset?: string;
   command?: string;
@@ -941,6 +948,8 @@ export interface CoreMethods {
   "review.discard": { params: { id: string }; result: Review };
 
   "agents.setPolicy": { params: { id: string; policy: Partial<AgentPolicy> }; result: AgentState };
+  /** The agent's color (#rrggbb) and mark; null puts the default back (a grey, a dot). */
+  "agents.setAppearance": { params: { id: string; color?: string | null; icon?: AgentIcon | null }; result: AgentState };
   /** What the policy would decide for a request, without doing anything. */
   "policy.evaluate": { params: { agentId: string; query: PermissionQuery }; result: PolicyDecision };
   "audit.list": { params: { agentId?: string; limit?: number }; result: AuditEntry[] };

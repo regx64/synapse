@@ -51,7 +51,7 @@
     root.append(
       h("header", { class: "head" }, [
         h("div", { class: "row" }, [
-          dot(a.color, "lg"),
+          dot(a, "lg"),
           h("div", { class: "col tight grow" }, [
             h("div", { class: "row" }, [h("h1", { class: "name" }, [a.name]), statusEl(st), testsEl(a)]),
             h("div", { class: "mono tiny muted ell" }, [[a.agentInfo?.name || a.preset, a.worktree.branch].filter(Boolean).join(" · ")]),
@@ -111,7 +111,7 @@
       }
     }
     if (a.status === "working" && (!last || last.kind !== "message")) {
-      list.append(h("div", { class: "agent-msg muted" }, [dot(a.color, "sm pulse"), h("span", {}, [t("detail.working")])]));
+      list.append(h("div", { class: "agent-msg muted" }, [dot(a, "sm pulse"), h("span", {}, [t("detail.working")])]));
     }
     for (const ap of approvals) list.append(askCard(ap));
     body.append(list);
@@ -136,14 +136,14 @@
         return bubble(trText(e.text, 1500), e.mode === "now" ? t("detail.guidanceNow") : t("detail.guidanceNext"), e.at);
       case "message":
         {
-          if (!streaming) return h("div", { class: "agent-msg" }, [dot(a.color, "sm"), trBlock(e.text, (shown) => h("div", { class: "text" }, richText(shown)))]);
+          if (!streaming) return h("div", { class: "agent-msg" }, [dot(a, "sm"), trBlock(e.text, (shown) => h("div", { class: "text" }, richText(shown)))]);
           // While the agent is still writing, its own words; the translation comes when the message is complete.
           const parts = richText(e.text.trimEnd());
           const lastP = parts[parts.length - 1];
           const caret = h("span", { class: "caret", "aria-hidden": "true" });
           if (lastP && lastP.tagName === "P") lastP.append(caret);
           else parts.push(h("p", {}, [caret]));
-          return h("div", { class: "agent-msg" }, [dot(a.color, "sm"), h("div", { class: "text" }, parts)]);
+          return h("div", { class: "agent-msg" }, [dot(a, "sm"), h("div", { class: "text" }, parts)]);
         }
       case "thought":
         return h("details", { class: "thought" }, [h("summary", { class: "tiny muted" }, [t("detail.thinking")]), h("div", { class: "small fg2 pre" }, [e.text])]);
@@ -164,7 +164,7 @@
       case "review": {
         const reviewer = state.agents.find((x) => x.id === e.reviewer);
         return h("div", { class: "card task-card" }, [
-          h("div", { class: "row tiny muted label" }, [reviewer ? dot(reviewer.color, "sm") : null, t("detail.reviewBy", reviewer ? reviewer.name : e.reviewer || "")]),
+          h("div", { class: "row tiny muted label" }, [reviewer ? dot(reviewer, "sm") : null, t("detail.reviewBy", reviewer ? reviewer.name : e.reviewer || "")]),
           e.error ? h("div", { class: "small error-text" }, [e.error]) : e.text ? trBlock(e.text, (shown) => h("div", { class: "small" }, [shown])) : h("div", { class: "small" }, [t("detail.reviewNoSummary")]),
           e.comments ? h("button", { class: "link tiny", onclick: () => post({ type: "select", id: a.id, show: "diff" }) }, [t("detail.reviewComments", e.comments)]) : null,
         ]);
