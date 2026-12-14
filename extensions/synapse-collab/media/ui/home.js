@@ -141,6 +141,7 @@
         const c = state.conflicts.find((x) => x.id === a.ref);
         if (!c) return a.title;
         if (c.kind === "decision") return t("alert.conflictDecision", c.decisionId || "");
+        if (c.kind === "combined-tests") return t("alert.combined", c.agents.map((id) => nameOf(state, id)).join(t("cf.and")));
         const kind = t(`conflict.${c.kind}`);
         return t("alert.conflict", kind === `conflict.${c.kind}` ? c.kind : kind, where(c));
       }
@@ -271,7 +272,7 @@
               update(true);
             }, "", { disabled: told.has(key) || undefined });
           }),
-          c ? button(t("needs.openFile"), () => post("openFile", { path: c.path }), "ghost") : null,
+          c && c.path ? button(t("needs.openFile"), () => post("openFile", { path: c.path }), "ghost") : null,
         ];
       }
       case "agent-error":

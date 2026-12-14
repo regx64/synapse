@@ -22,7 +22,12 @@ export function computeAlerts(s: Omit<CoreState, "alerts">, now = Date.now()): A
       id: `conflict:${c.id}`,
       kind: "conflict",
       level: c.severity === "error" ? "urgent" : "action",
-      title: c.kind === "decision" ? `Pinned decision ${c.decisionId}: code being changed` : `${c.kind.replace("-", " ")} in ${c.path}${c.symbol ? ` › ${c.symbol}` : ""}`,
+      title:
+        c.kind === "decision"
+          ? `Pinned decision ${c.decisionId}: code being changed`
+          : c.kind === "combined-tests"
+            ? `${c.agents.map(name).join(" and ")}: tests fail together`
+            : `${c.kind.replace("-", " ")} in ${c.path}${c.symbol ? ` › ${c.symbol}` : ""}`,
       detail: c.message,
       agentId: c.agents[0],
       ref: c.id,

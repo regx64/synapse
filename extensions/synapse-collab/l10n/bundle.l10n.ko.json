@@ -106,5 +106,6 @@
   "Synapse translation uses Gemini, but no Gemini API key is set.": "Synapse 번역이 Gemini를 쓰도록 되어 있지만, Gemini API 키가 설정되지 않았습니다.",
   "Synapse: downloading the translator": "Synapse: 번역기 내려받는 중",
   "The translator stopped": "번역기가 멈췄습니다",
-  "Use Gemini instead": "대신 Gemini 사용"
+  "Use Gemini instead": "대신 Gemini 사용",
+  "{0}'s work passes its tests separately but not together.": "{0}의 작업은 각자 테스트를 통과하지만, 합치면 실패합니다."
 }

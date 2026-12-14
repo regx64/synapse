@@ -8,6 +8,7 @@ import { CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import type { AcpMcpServerStdio } from "./acp.js";
 import { AgentManager, type AcpDiffContent, type EditVerdict } from "./agents.js";
 import { ClaimService, proposedEdit } from "./claims.js";
+import { CombinedTests } from "./combined-tests.js";
 import { CollabService } from "./collab.js";
 import { DEFAULT_POLICY, mergePolicy } from "./policy.js";
 import { addSecret } from "./redact.js";
@@ -61,6 +62,7 @@ export class SynapseCore {
   readonly worktrees: WorktreeManager;
   readonly ownership: OwnershipService;
   readonly claims: ClaimService;
+  readonly combinedTests: CombinedTests;
   readonly agents: AgentManager;
   readonly reviews: ReviewService;
   readonly comments: CommentService;
@@ -106,6 +108,8 @@ export class SynapseCore {
           .then(() => this.goals.onTurnEnd(id, stopReason, error))
           .then(() => this.agentReviews.onTurnEnd(id, stopReason, error))
           .then(() => this.agentTests.onTurnEnd(id, stopReason))
+          .then(() => (stopReason === "end_turn" ? this.combinedTests.onTurnEnd(id) : undefined))
+          .then(() => this.moveAndTell(id))
           .then(() => this.mergeQueue.kick())
           .catch((e: Error) => this.log(`tests for ${id} failed to run: ${e.message}`));
       },
@@ -113,6 +117,7 @@ export class SynapseCore {
       checkEdit: (id, worktree, filePath, content, raw) => this.checkEdit(id, worktree, filePath, content, raw),
     });
     this.claims = new ClaimService(this.store, this.ownership, this.repoRoot, () => this.config.claims ?? "refuse");
+    this.combinedTests = new CombinedTests(this.store, this.repoRoot, () => this.config, this.log, () => this.scheduleConflictCheck());
     this.collab = new CollabService({
       store: this.store,
       agents: this.agents,
@@ -250,19 +255,36 @@ export class SynapseCore {
     return { action: "refuse", message: this.claims.explain(o) };
   }
 
-  /** Tells agents waiting for another agent's lines that they are free. */
+  /** Agents told lines are free while busy: moved onto the new base and told after their turn. */
+  private readonly toMove = new Map<string, string>();
+
+  /**
+   * Tells agents waiting for another agent's lines that they are free. The
+   * lines are usually free because that work was merged: the waiting agent is
+   * first moved onto the new base (keeping its own work), so it changes the
+   * merged version, not the old one.
+   */
   private releaseClaims(): void {
     for (const { agentId, overlap } of this.claims.released()) {
-      const a = this.store.getAgent(agentId);
-      if (!a) continue;
       const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
-      const text = `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`;
-      try {
-        if (a.status === "working" || a.status === "awaiting-approval") this.agents.steer(agentId, text, "next");
-        else if (a.status === "idle") this.agents.prompt(agentId, text);
-      } catch (err) {
-        this.log(`could not tell ${agentId} that lines are free: ${(err as Error).message}`);
-      }
+      this.toMove.set(agentId, `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`);
+      void this.moveAndTell(agentId);
+    }
+  }
+
+  private async moveAndTell(agentId: string): Promise<void> {
+    const text = this.toMove.get(agentId);
+    const a = this.store.getAgent(agentId);
+    if (!text || !a) return void this.toMove.delete(agentId);
+    if (a.status === "working" || a.status === "awaiting-approval" || a.status === "starting") return; // after its turn
+    this.toMove.delete(agentId);
+    try {
+      const moved = await this.agents.moveOntoBase(agentId);
+      const note = moved ? "" : " Your worktree could not be moved onto the latest base (your work does not merge onto it); the person decides what to do.";
+      if (!moved) this.log(`warning: ${a.name}'s work does not merge onto the latest ${this.store.baseRef}; it stays on its old base`);
+      if (a.status === "idle") this.agents.prompt(agentId, text + note);
+    } catch (err) {
+      this.log(`could not tell ${agentId} that lines are free: ${(err as Error).message}`);
     }
   }
 
@@ -294,6 +316,7 @@ export class SynapseCore {
       }).filter((c) => c.agents.some((a) => mine.has(a)));
       await this.collab.checkDecisionAnchors().catch((e: Error) => this.log(`decision anchor check failed: ${e.message}`));
       conflicts.push(...detectDecisionConflicts(this.store.listDecisions(), this.store.listAgents(), ownership));
+      conflicts.push(...this.combinedTests.conflicts().filter((c) => c.agents.some((a) => mine.has(a))));
       this.store.setConflicts(conflicts);
       this.releaseClaims();
     });

@@ -22,6 +22,8 @@ export function conflictText(c: Conflict, nameOf: (id: string) => string): strin
       return l("{0} are editing different parts of {1}.", names.join(and), c.path);
     case "decision":
       return l("{0} is changing {1}, which decision {2} is pinned to. Check that the change still follows it.", names[0] ?? "", c.symbol ? `${c.path} › ${c.symbol}` : c.path, c.decisionId ?? "");
+    case "combined-tests":
+      return l("{0}'s work passes its tests separately but not together.", names.join(and));
     default:
       return c.message;
   }

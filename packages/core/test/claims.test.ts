@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { SynapseCore } from "../src/index.js";
-import { SHOP, makeRepo, waitFor } from "../src/testing.js";
+import { SHOP, gitOut, makeRepo, waitFor } from "../src/testing.js";
 
 const LINE2 = "return total - (total * percent) / 100;";
 
@@ -39,11 +39,19 @@ test("an edit to lines another agent is changing is stopped; elsewhere in the fi
     await core.handlers()["approvals.resolve"]({ id: ap.id, optionId: "reject" });
     await waitFor(() => (core.store.getAgent("beta")!.status === "idle" ? true : undefined), "beta idle");
 
-    // Alpha's work goes away: Beta is told the lines are free.
+    // Alpha's work is merged (main moves on; Alpha starts again from it): Beta is
+    // moved onto the new main, keeping its own work, and told the lines are free.
+    const repo = core.store.repoRoot;
+    fs.copyFileSync(path.join(alpha.worktree.path, "src/pricing.ts"), path.join(repo, "src/pricing.ts"));
+    gitOut(repo, "commit", "-qam", "Alpha's work");
     await core.agents.reset("alpha");
     await core.refreshOwnership();
     await waitFor(() => (/Lines 2–2 of src\/pricing\.ts, which Alpha was changing, are free now/.test(core.store.getAgent("beta")!.lastMessage ?? "") ? true : undefined), "release notice", 30_000);
-    void alpha;
+    const merged = fs.readFileSync(path.join(beta.worktree.path, "src/pricing.ts"), "utf8");
+    assert.match(merged, /Math\.max\(0, total/, "Beta's worktree has Alpha's merged change");
+    assert.match(merged, /USD/, "and still Beta's own");
+    assert.equal(core.store.getAgent("beta")!.worktree.baseCommit, gitOut(repo, "rev-parse", "HEAD"));
+    assert.equal(gitOut(beta.worktree.path, "status", "--porcelain").includes("src/pricing.ts"), true, "Beta's work is still uncommitted");
   } finally {
     await core.close();
   }

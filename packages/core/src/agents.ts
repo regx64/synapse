@@ -392,6 +392,22 @@ export class AgentManager {
     return updated;
   }
 
+  /**
+   * Moves an idle agent's worktree onto the current base, keeping its work
+   * (for example after another agent's work was merged). False when its work
+   * does not merge onto the new base; it is then left as it was.
+   */
+  async moveOntoBase(id: string): Promise<boolean> {
+    const agent = this.require(id);
+    if (agent.status === "working" || agent.status === "awaiting-approval") throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is busy`);
+    const target = await revParse(this.store.repoRoot, this.store.baseRef);
+    if (target === agent.worktree.baseCommit) return true;
+    if (!(await this.deps.worktrees.moveOnto(id, agent.worktree.baseCommit, target))) return false;
+    this.store.updateAgent(id, { worktree: { ...agent.worktree, baseCommit: target } });
+    this.deps.onFilesChanged(id);
+    return true;
+  }
+
   resolveApproval(approvalId: string, optionId?: string, reject?: boolean): Approval {
     const approval = this.store.getApproval(approvalId);
     if (!approval) throw new RpcError(ErrorCodes.NotFound, `No approval "${approvalId}"`);

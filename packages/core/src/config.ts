@@ -18,6 +18,12 @@ export interface SynapseConfig {
   testTimeoutMs?: number;
   /** Run testCommand in an agent's own worktree after each turn that changed something. Default true when testCommand is set. */
   testsAfterTurn?: boolean;
+  /**
+   * After an agent's turn, merge its work with each other agent's current work
+   * in a scratch worktree and run testCommand there, to find work that passes
+   * separately and fails together. Default true when testCommand is set.
+   */
+  testsCombined?: boolean;
   /** Give failing test output back to the agent as guidance (at most 3 times in a row). Default false. */
   testsFeedback?: boolean;
   /** New tasks ask the agent for a plan first, to be approved before it changes code. Default false. */
