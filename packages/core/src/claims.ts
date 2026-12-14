@@ -243,6 +243,8 @@ export async function addsConflict(base: string | null, theirs: string | null, b
 
 /** Conflicts git's three-way merge finds between two versions of a file made from `base` (text null: no file). */
 export async function conflicts(base: string | null, ours: string | null, theirs: string | null): Promise<number> {
+  // Line endings as git stores them: a worktree checked out with CRLF (Windows) is not a change of every line.
+  [base, ours, theirs] = [base, ours, theirs].map((t) => t?.replace(/\r\n/g, "\n") ?? null);
   if (ours === theirs || ours === base) return 0;
   if (theirs === base) return 0;
   // A file one side deleted and the other changed, or one git does not merge line by line.

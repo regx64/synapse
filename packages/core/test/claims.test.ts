@@ -102,6 +102,10 @@ test("git's three-way merge decides: the same change, or one a line away, is fre
   assert.equal(await conflicts(base, null, theirs), 1, "deleted on one side, changed on the other");
   assert.equal(await conflicts(null, "x\n", "x\n"), 0, "the same new file on both sides");
   assert.equal(await conflicts("\0png", "\0png2", "\0png3"), 1, "binary: no line merge");
+  // A worktree checked out with CRLF (Windows) against LF in git: still only line 2 differs.
+  const crlf = (t: string) => t.replace(/\n/g, "\r\n");
+  assert.equal(await conflicts(base, theirs, crlf("a\nb\nc\nD\ne\n")), 0);
+  assert.equal(await addsConflict(base, theirs, crlf(base), crlf("a\nX\nc\nd\ne\n")), true);
   // A conflict the person already allowed is not counted again for the next edit.
   const allowed = "a\nX\nc\nd\ne\n";
   assert.equal(await addsConflict(base, theirs, allowed, "a\nX\nc\nd\nE\n"), false);
