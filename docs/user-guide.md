@@ -136,7 +136,12 @@ way round, an edit that changes the signature of a function another agent's
 new code calls is stopped, and the agent is told where those calls are and to
 keep the old calls working (a new parameter with a default) or leave the
 signature for now. These are the same cases as the signature-change conflict
-above, caught before the code is written.
+above, caught before the code is written. A call through an object counts
+when the object's type is written in the code (a parameter or variable
+declared with it, `new Cls()`, a cast), or when no other type has a method
+of that name; otherwise it could be any of them and is left to the tests.
+On cases built from 280 real functions this caught all 430 calls that no
+longer fit and stopped none of 759 that did ([experiment E5](experiments.md#e5-does-the-signature-rule-catch-real-breaks-and-only-those)).
 
 `"claims"` in `synapse.config.json`: `"refuse"` (default), `"ask"` (you
 always decide), or `"off"` (edits go through; conflicts are still

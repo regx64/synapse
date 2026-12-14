@@ -111,6 +111,7 @@
         <div class="rows" id="rows"></div>
         <figcaption id="chart-cap">규칙별로 틀린 횟수, 같은 눈금. Synapse 규칙 = 줄 겹침 + git 병합. 저장소: requests, click, httpx, ky, zod, express, vscode, kubernetes, moby, numpy, spring-boot, git. 방법과 원자료는 <a href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">docs/experiments.md</a>(E1, E4).</figcaption>
       </figure>
+      <p class="note"><b>시그니처 검사.</b> 7개 저장소의 실제 함수 280개로 만든 사례에서, 바뀐 시그니처에 맞지 않는 호출 430개를 모두 잡았고 문제없는 호출 759개는 하나도 막지 않았습니다. 수신 객체의 타입이 코드에 없는 호출은 100개 중 76개를 잡습니다. 나머지는 같은 이름의 메서드가 여러 타입에 있어 어느 것인지 알 수 없는 경우입니다(E5).</p>
       <p class="note">이 결과는 Synapse의 판단이 git의 병합과 일치한다는 뜻이지, 에이전트가 일을 더 많이 끝낸다는 뜻은 아닙니다. 그건 아래 <a href="#limits">한계</a>에 적은 실험으로 확인할 일입니다.</p>
     </div>
   </section>
