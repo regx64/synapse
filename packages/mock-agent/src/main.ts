@@ -15,7 +15,8 @@ import { JsonRpcPeer } from "@synapse/protocol";
  * else echoes the prompt back.
  *
  * Steps:
- *   {"say": "text"}                       agent message
+ *   {"say": "text"}                       agent message (a paragraph of its own)
+ *   {"stream": "text"}                    agent message text as a real agent streams it (no paragraph break)
  *   {"think": "text"}                     agent thought
  *   {"plan": ["a", "b"]}                  plan entries (or {"content": "a", "status": "completed"})
  *   {"write": {"path": "rel", "content": "..."}}
@@ -28,6 +29,7 @@ import { JsonRpcPeer } from "@synapse/protocol";
 
 type Step =
   | { say: string }
+  | { stream: string }
   | { think: string }
   | { plan: (string | { content: string; status?: string })[] }
   | { write: { path: string; content: string } }
@@ -171,7 +173,9 @@ async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpSe
     update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `ran: ${step.run.command}` } });
     return true;
   }
-  if ("say" in step) {
+  if ("stream" in step) {
+    peer.notify("session/update", { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: step.stream } } });
+  } else if ("say" in step) {
     update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: step.say } });
   } else if ("think" in step) {
     update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: step.think } });
