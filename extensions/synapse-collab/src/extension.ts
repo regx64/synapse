@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import type { AgentState } from "@synapse/client";
 import { CoreConnection } from "./connection.js";
 import { LiveDiffPanel } from "./livediff.js";
+import { Translator } from "./translate/translator.js";
 import { Markers } from "./markers.js";
 import { POLICY_SCHEME, PolicyFileSystem } from "./policy.js";
 import { REVIEW_SCHEME, ReviewContentProvider, ReviewPanel } from "./review.js";
@@ -28,11 +29,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const conn = new CoreConnection(repoRoot, context);
   const selection = new Selection(conn, context.workspaceState);
-  const deps = { conn, selection, context };
+  const translator = new Translator(context);
+  const deps = { conn, selection, context, translator };
   const agentsView = new AgentsView(deps);
   const detailView = new DetailView(deps);
   const markers = new Markers(conn);
   context.subscriptions.push(
+    translator,
+    vscode.commands.registerCommand("synapse.setTranslationKey", () => translator.setGeminiKey()),
     conn,
     selection,
     agentsView,
@@ -189,7 +193,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
   register("synapse.liveDiff", async (id) => {
     const a = await pickAgent(id);
-    if (a) LiveDiffPanel.show(conn, context.extensionUri, a);
+    if (a) LiveDiffPanel.show(conn, context.extensionUri, a, translator);
   });
   register("synapse.steerAgent", async (id) => {
     const a = await pickAgent(id, (x) => x.status === "working" || x.status === "awaiting-approval");

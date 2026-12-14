@@ -173,7 +173,7 @@
   function taskOf(agent, state) {
     const tasks = state?.tasks || [];
     const task = agent.currentTaskId ? tasks.find((x) => x.id === agent.currentTaskId) : tasks.find((x) => x.agentId === agent.id && x.status === "review");
-    if (task) return { title: task.title, task };
+    if (task) return { title: trText(task.title), task };
     const turn = agent.turn;
     const p = turn && turn.purpose;
     if (p) {
@@ -326,5 +326,144 @@
     return { el: ta, clear };
   }
 
-  /** @type {any} */ (window).SynapseUI = { t, lang, h, append, icon, iconButton, button, segmented, dot, statusOf, statusLabel, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, draftArea };
+
+  // ---- Translation -------------------------------------------------------
+  // Agents get English; the person sees their own language. The extension
+  // translates (media is only the view): the person's text is shown in
+  // English to confirm before it is sent, and agents' text is shown
+  // translated, with the original a click away.
+
+  const FOREIGN = /(?![\p{Script=Latin}])\p{L}/u;
+  const tr = {
+    /** @type {(m: any) => void} */ post: () => {},
+    onUpdate: () => {},
+    state: { toAgents: false, toPerson: false },
+    /** @type {Map<string, string>} */ done: new Map(),
+    /** @type {Set<string>} */ asked: new Set(),
+    /** @type {string[]} */ queue: [],
+    /** @type {any} */ timer: undefined,
+    /** @type {Set<string>} */ showOriginal: new Set(),
+    /** @type {Map<number, (r: any) => void>} */ waiting: new Map(),
+    next: 1,
+  };
+  window.addEventListener("message", (e) => {
+    const d = e.data || {};
+    if (d.translation) tr.state = d.translation;
+    if (d.type === "translationReset") {
+      tr.done.clear();
+      tr.asked.clear();
+      tr.onUpdate();
+    } else if (d.type === "translated") {
+      for (const [k, v] of Object.entries(d.items || {})) tr.done.set(k, /** @type {string} */ (v));
+      for (const k of d.failed || []) tr.asked.delete(k);
+      tr.onUpdate();
+    } else if (d.type === "translation" && tr.waiting.has(d.reqId)) {
+      tr.waiting.get(d.reqId)(d);
+      tr.waiting.delete(d.reqId);
+    }
+  });
+
+  /** Connects a view to translation: how it posts to the extension, and how it re-renders when translations arrive. */
+  function useTranslation(post, onUpdate) {
+    tr.post = post;
+    tr.onUpdate = onUpdate;
+  }
+
+  /**
+   * An agent's text in the person's language, once translated (until then, as
+   * it is). Texts longer than `max` (Synapse's own long prompts, with diffs)
+   * are not sent to the translator; a translation already known is still used.
+   * @param {string} [text] @param {number} [max]
+   */
+  function trText(text, max = 6000) {
+    if (!text || !tr.state.toPerson) return text || "";
+    const v = tr.done.get(text);
+    if (v !== undefined) return tr.showOriginal.has(text) ? text : v;
+    if (!tr.asked.has(text) && text.length <= max) {
+      tr.asked.add(text);
+      tr.queue.push(text);
+      tr.timer ??= setTimeout(() => {
+        tr.timer = undefined;
+        const texts = tr.queue.splice(0);
+        if (texts.length) tr.post({ type: "translateView", texts });
+      }, 60);
+    }
+    return text;
+  }
+
+  /**
+   * A block of an agent's text, translated when the translation is there,
+   * with a link to switch to the original and back.
+   * @param {string} text @param {(shown: string) => any} render
+   */
+  function trBlock(text, render) {
+    const shown = trText(text);
+    const translated = tr.done.has(text);
+    const original = tr.showOriginal.has(text);
+    const nodes = render(shown);
+    const wrap = h("div", { class: "tr" }, Array.isArray(nodes) ? nodes : [nodes]);
+    if (translated && tr.done.get(text) !== text) {
+      wrap.append(
+        h("button", { class: "link tiny tr-toggle", "aria-pressed": String(original), onclick: () => (original ? tr.showOriginal.delete(text) : tr.showOriginal.add(text), tr.onUpdate()) }, [
+          original ? t("tr.showTranslation") : t("tr.showOriginal"),
+        ]),
+      );
+    } else if (tr.state.toPerson && tr.asked.has(text) && FOREIGN.test(text) === false && /\p{L}/u.test(text)) {
+      wrap.append(h("span", { class: "tiny muted tr-toggle" }, [t("tr.translating")]));
+    }
+    return wrap;
+  }
+
+  /**
+   * Before the person's text goes to agents: when it is not in English, the
+   * extension translates it and the person checks the English (and may edit
+   * it) before it is sent. Resolves with the fields to send and the
+   * originals, or null when the person cancels.
+   * @param {Record<string, string>} fields
+   * @returns {Promise<{ fields: Record<string, string>, originals?: Record<string, string> } | null>}
+   */
+  function toAgents(fields) {
+    if (!tr.state.toAgents || !Object.values(fields).some((v) => FOREIGN.test(v || ""))) return Promise.resolve({ fields });
+    return new Promise((resolve) => {
+      const reqId = tr.next++;
+      const dialog = /** @type {HTMLDialogElement} */ (h("dialog", { class: "tr-dialog", "aria-label": t("tr.title") }, []));
+      const close = (/** @type {any} */ result) => {
+        dialog.close();
+        dialog.remove();
+        resolve(result);
+      };
+      dialog.addEventListener("cancel", (e) => (e.preventDefault(), close(null)));
+      const body = h("div", { class: "col" }, [h("h2", {}, [t("tr.title")]), h("p", { class: "small muted", role: "status" }, [t("tr.working")])]);
+      dialog.append(body, h("div", { class: "row wrap tr-actions" }, [h("button", { class: "btn ghost", onclick: () => close(null) }, [t("tr.cancel")])]));
+      document.body.append(dialog);
+      dialog.showModal();
+      tr.waiting.set(reqId, (r) => {
+        body.replaceChildren(h("h2", {}, [t("tr.title")]));
+        const areas = /** @type {Record<string, HTMLTextAreaElement>} */ ({});
+        if (r.error || !r.fields) {
+          body.append(h("p", { class: "small error-text", role: "alert" }, [t("tr.failed", r.error || "")]));
+        } else {
+          body.append(h("p", { class: "small muted" }, [t("tr.check")]));
+          for (const [k, v] of Object.entries(fields)) {
+            if (!v) continue;
+            const ta = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: Math.min(10, Math.max(2, Math.ceil(r.fields[k].length / 60))), "aria-label": t("tr.english") }, []));
+            ta.value = r.fields[k];
+            areas[k] = ta;
+            body.append(h("div", { class: "tr-field col" }, [h("div", { class: "small fg2 pre tr-orig" }, [v]), ta]));
+          }
+        }
+        const actions = /** @type {HTMLElement} */ (dialog.querySelector(".tr-actions"));
+        actions.replaceChildren(
+          ...(r.fields ? [h("button", { class: "btn primary", onclick: () => close({ fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, areas[k] ? areas[k].value : v])), originals: fields }) }, [t("tr.sendEnglish")])] : []),
+          h("button", { class: "btn", onclick: () => close({ fields }) }, [t("tr.sendOriginal")]),
+          h("button", { class: "btn ghost", onclick: () => close(null) }, [t("tr.cancel")]),
+        );
+        const first = Object.values(areas)[0];
+        if (first) first.focus();
+      });
+      tr.post({ type: "translate", reqId, fields });
+    });
+  }
+
+  /** @type {any} */ (window).SynapseUI = { t, lang, h, append, icon, iconButton, button, segmented, dot, statusOf, statusLabel, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, draftArea, useTranslation, trText, trBlock, toAgents };
 })();

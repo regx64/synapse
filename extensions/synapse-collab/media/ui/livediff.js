@@ -4,7 +4,7 @@
 (function () {
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
-  const { t, h, icon, segmented, dot, diffstat, ago, guardedRender } = /** @type {any} */ (window).SynapseUI;
+  const { t, h, icon, segmented, dot, diffstat, ago, guardedRender, trBlock, toAgents, useTranslation } = /** @type {any} */ (window).SynapseUI;
   const root = /** @type {HTMLElement} */ (document.getElementById("root"));
   const saved = vscode.getState() || {};
   let mode = saved.mode || "unified";
@@ -135,7 +135,6 @@
   function commentEl(c) {
     const what = c.action === "guidance" ? t("live.givenToAgent") : c.action === "task" ? t("live.becameTask", c.taskId || "") : t("live.note");
     const by = c.author ? ((data && data.names && data.names[c.author]) || c.author) : "";
-    const [first, ...rest] = c.text.split("\n");
     return h("div", { class: `cmt${c.status === "resolved" ? " resolved" : ""}${c.outdated ? " outdated" : ""}` }, [
       h("div", { class: "row wrap" }, [
         h("span", { class: "avatar", "aria-hidden": "true" }, [by ? by.slice(0, 1).toUpperCase() : t("live.youInitial")]),
@@ -149,8 +148,10 @@
         c.status === "open" && c.action === "note" ? h("button", { class: "link", onclick: () => post({ type: "tell", id: c.id }) }, [t("live.tell")]) : null,
         c.status === "open" ? h("button", { class: "link", onclick: () => post({ type: "resolve", id: c.id, status: "resolved" }) }, [t("live.resolve")]) : h("button", { class: "link", onclick: () => post({ type: "resolve", id: c.id, status: "open" }) }, [t("live.reopen")]),
       ]),
-      h("div", { class: "strong" }, [first]),
-      rest.length ? h("div", { class: "pre small" }, [rest.join("\n")]) : null,
+      trBlock(c.text, (shown) => {
+        const [head, ...more] = shown.split("\n");
+        return [h("div", { class: "strong" }, [head]), more.length ? h("div", { class: "pre small" }, [more.join("\n")]) : null].filter(Boolean);
+      }),
     ]);
   }
 
@@ -158,10 +159,13 @@
     const ta = /** @type {HTMLTextAreaElement} */ (h("textarea", { id: "ctext", rows: 3, placeholder: t("live.commentPh") }));
     ta.value = (vscode.getState() || {}).commentDraft || "";
     ta.addEventListener("input", () => vscode.setState({ ...(vscode.getState() || {}), commentDraft: ta.value }));
-    const send = (action) => {
+    const send = async (action) => {
       const text = ta.value.trim();
       if (!text) return ta.focus();
-      post({ type: "comment", path, line, text, action });
+      // Comments reach agents (now, as a task, or later with "Tell the agent"): checked in English first.
+      const r = await toAgents({ text });
+      if (!r) return ta.focus();
+      post({ type: "comment", path, line, text: r.fields.text, action, originals: r.originals });
       vscode.setState({ ...(vscode.getState() || {}), commentDraft: "" });
       form = null;
       render();
@@ -183,6 +187,7 @@
   }
 
   const update = guardedRender(root, render);
+  useTranslation(post, () => update());
   window.addEventListener("message", (e) => {
     if (e.data?.type === "data") {
       data = e.data;

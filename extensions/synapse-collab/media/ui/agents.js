@@ -123,6 +123,7 @@
   }
 
   const update = guardedRender(root, render);
+  /** @type {any} */ (window).SynapseUI.useTranslation(post, () => update());
   window.addEventListener("message", (e) => {
     if (e.data?.type === "state") {
       msg = e.data;
