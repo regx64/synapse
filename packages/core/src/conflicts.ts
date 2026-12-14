@@ -94,7 +94,15 @@ export function detectConflicts(input: DetectInput): Conflict[] {
           owner.files.some((f) => f.path !== file.path && samePackage(f.path) && f.symbols.some((x) => x.change === "added" && x.kind === sym.kind && x.name === sym.name))
         )
           continue;
-        const ambiguous = sym.kind === "method" && !!input.ambiguousMethods?.has(`${file.path}::${sym.name}`);
+        const ownerOf = (name: string) => name.slice(0, Math.max(0, name.lastIndexOf(".")));
+        const fileDetail = input.details(owner.agentId).get(file.path);
+        const ambiguous =
+          sym.kind === "method" &&
+          (!!input.ambiguousMethods?.has(`${file.path}::${sym.name}`) ||
+            // Another type in the same file has a method of that name.
+            [fileDetail?.oldParsed, fileDetail?.newParsed].some((p) =>
+              p?.symbols.some((x) => x.kind === "method" && ownerOf(x.name) !== ownerOf(sym.name) && shortNameOf(x.name) === shortName),
+            ));
         for (const other of own) {
           if (other.agentId === owner.agentId) continue;
           const newParams =
