@@ -73,7 +73,9 @@ async function run(mode, i) {
   try {
     const env = { GEMINI_API_KEY: process.env.GEMINI_API_KEY || "AIzaSyPLACEHOLDER-the-proxy-adds-the-key" };
     const policy = { edits: "allow", network: "deny", otherwise: "allow", commands: { allow: ["node *", "npm test", "npm run *", "ls *", "cat *"], deny: [] } };
-    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", env, policy, start: true });
+    // Separate models: on a free key each model has its own per-minute quota.
+    const model = { a: process.env.E2_MODEL_A || "gemini-3.5-flash-lite", b: process.env.E2_MODEL_B || "gemini-3.1-flash-lite" };
+    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", env: { ...env, GEMINI_MODEL: model[id] }, policy, start: true });
     await until(() => core.store.listAgents().every((a) => a.status === "idle"), 180_000, "agents to start");
     const h = core.handlers();
     const tasks = {};
@@ -113,6 +115,10 @@ async function run(mode, i) {
       r.testsPassOnMain = false;
     }
     r.stopped = core.store.listAudit(undefined, 1000).filter((e) => e.rule === "claim" && e.outcome === "denied").length;
+    for (const id of ["a", "b"]) {
+      const a = core.store.getAgent(id);
+      r.notes.push(`${id} last: ${a.error ? `error ${a.error.slice(0, 200)}` : (a.lastMessage || "").replace(/\s+/g, " ").slice(-240)}`);
+    }
     r.mainLog = execFileSync("git", ["log", "--oneline"], { cwd: repo, encoding: "utf8" }).trim().split("\n");
   } catch (err) {
     r.notes.push(`error: ${err.message}`);

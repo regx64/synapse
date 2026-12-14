@@ -140,7 +140,9 @@ export class ReviewService {
     if (r.tests && !r.tests.passed && !opts.force) {
       throw new RpcError(ErrorCodes.Conflict, "Tests failed on the combined result. Fix them, or merge with force.");
     }
-    const blocking = r.conflicts.filter((c) => c.severity === "error");
+    // Conflicts among the agents merged here block; conflicts with agents left
+    // out do not (they meet this work on the new base when their turn comes).
+    const blocking = r.conflicts.filter((c) => c.severity === "error" && c.agents.every((a) => r.agents.includes(a)));
     if (blocking.length && !opts.force) {
       throw new RpcError(ErrorCodes.Conflict, `${blocking.length} unresolved conflict(s) between agents. Resolve them, or merge with force.`);
     }
