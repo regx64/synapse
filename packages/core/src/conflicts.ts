@@ -1,5 +1,5 @@
 import type { AgentOwnership, AgentState, CallSite, Conflict } from "@synapse/protocol";
-import { predictMergeConflicts } from "./git.js";
+import { predictMergeConflicts, runGit } from "./git.js";
 import type { FileDetail } from "./ownership.js";
 import { posix } from "node:path";
 import { languageFor, type CallRef, type ImportBinding, type ParsedFile } from "./symbols.js";
@@ -22,6 +22,12 @@ export interface DetectInput {
   details: (agentId: string) => Map<string, FileDetail>;
   /** Paths that conflict textually, keyed by `pairKey(a, b)`. */
   textConflicts: Map<string, string[]>;
+  /**
+   * Methods ("path::Class.method") whose name other types define too (see
+   * findAmbiguousMethods): a call through an object cannot be told apart
+   * from a call to one of those, so it is not counted.
+   */
+  ambiguousMethods?: Set<string>;
 }
 
 export const pairKey = (a: string, b: string) => [a, b].sort().join("|");
@@ -80,15 +86,25 @@ export function detectConflicts(input: DetectInput): Conflict[] {
       for (const sym of file.symbols) {
         const breaking = (sym.signatureChanged || sym.change === "removed") && (sym.kind === "function" || sym.kind === "method");
         if (!breaking) continue;
-        const shortName = sym.name.includes(".") ? sym.name.slice(sym.name.lastIndexOf(".") + 1).replace(/~\d+$/, "") : sym.name.replace(/~\d+$/, "");
+        const shortName = shortNameOf(sym.name);
+        // Moved, not removed: the same agent adds it to another file of the same package (Go, Java), where callers need no change.
+        const samePackage = (p: string) => (family(p) === "go" || family(p) === "java") && posix.dirname(p) === posix.dirname(file.path);
+        if (
+          sym.change === "removed" &&
+          owner.files.some((f) => f.path !== file.path && samePackage(f.path) && f.symbols.some((x) => x.change === "added" && x.kind === sym.kind && x.name === sym.name))
+        )
+          continue;
+        const ambiguous = sym.kind === "method" && !!input.ambiguousMethods?.has(`${file.path}::${sym.name}`);
         for (const other of own) {
           if (other.agentId === owner.agentId) continue;
           const newParams =
             sym.change === "removed" ? undefined : input.details(owner.agentId).get(file.path)?.newParsed?.symbols.find((s) => s.name === sym.name)?.params;
           const className = sym.kind === "method" && sym.name.includes(".") ? sym.name.slice(0, sym.name.lastIndexOf(".")).split(".").pop() : undefined;
-          const sites = findCallSites(other.agentId, input.details(other.agentId), shortName, file.path, sym.kind === "method", className);
+          const sites = findCallSites(other.agentId, input.details(other.agentId), shortName, file.path, sym.kind === "method", className).filter(
+            (c) => !ambiguous || !c.member || (c.object !== undefined && (c.object === className || (c.path === file.path && /^(this|self)$/.test(c.object)))),
+          );
           // A call that already fits the new signature is not a problem.
-          const newSites = sites.filter((s) => s.isNew && !(sym.change !== "removed" && fits(s.argCount, newParams)));
+          const newSites = sites.filter((s) => s.isNew && !(sym.change !== "removed" && fits(s.argCount, newParams))).map(({ member: _m, object: _o, ...site }) => site);
           if (newSites.length === 0) continue;
           const ids = [owner.agentId, other.agentId];
           const what = sym.change === "removed" ? `removed \`${sym.name}\`` : `changed the signature of \`${sym.name}\` from \`${sym.oldSignature ?? "?"}\` to \`${sym.newSignature ?? "?"}\``;
@@ -149,14 +165,16 @@ export function detectConflicts(input: DetectInput): Conflict[] {
   return conflicts.sort((a, b) => order[a.severity] - order[b.severity] || a.path.localeCompare(b.path));
 }
 
+const shortNameOf = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : name).replace(/~\d+$/, "");
+
 function fits(argCount: number | undefined, params: { min: number; max: number } | undefined): boolean {
   if (argCount === undefined || !params) return false;
   return argCount >= params.min && argCount <= params.max;
 }
 
-function findCallSites(agentId: string, details: Map<string, FileDetail>, shortName: string, defPath: string, isMethod: boolean, className?: string): CallSite[] {
+function findCallSites(agentId: string, details: Map<string, FileDetail>, shortName: string, defPath: string, isMethod: boolean, className?: string): (CallSite & { member: boolean; object?: string })[] {
   const fam = family(defPath);
-  const sites: CallSite[] = [];
+  const sites: (CallSite & { member: boolean; object?: string })[] = [];
   for (const d of details.values()) {
     const parsed = d.newParsed;
     if (!parsed || family(d.path) !== fam) continue;
@@ -166,11 +184,13 @@ function findCallSites(agentId: string, details: Map<string, FileDetail>, shortN
       if (name !== shortName && !(binding?.kind === "default")) continue;
       if (binding?.kind === "default" && call.callee !== shortName && !moduleMatches(d.path, binding.source, defPath)) continue;
       if (!refersTo(d.path, parsed, call, binding, defPath, isMethod, { className, text: d.newText ?? undefined })) continue;
+      // Written by this agent: in a new file or function, or a call that is not in the file it started from.
+      // A call that was already there is merged with whatever the other agent did to it (it may have updated it).
       const isNew =
         d.status === "added" ||
-        (call.inSymbol !== undefined && d.changedSymbols.has(call.inSymbol)) ||
-        (call.inSymbol === undefined && !(d.oldText ?? "").includes(call.text));
-      sites.push({ agentId, path: d.path, inSymbol: call.inSymbol, line: call.line, text: call.text, isNew, argCount: call.argCount });
+        (call.inSymbol !== undefined && d.changedSymbols.has(call.inSymbol) && !d.oldParsed?.symbols.some((x) => x.name === call.inSymbol)) ||
+        !(d.oldText ?? "").includes(call.text);
+      sites.push({ agentId, path: d.path, inSymbol: call.inSymbol, line: call.line, text: call.text, isNew, argCount: call.argCount, member: call.member, object: call.object });
     }
   }
   return sites;
@@ -341,4 +361,68 @@ export async function computeTextConflicts(repoRoot: string, ownership: AgentOwn
     }
   }
   return result;
+}
+
+const DEF_PATTERNS: Record<string, (name: string) => string> = {
+  go: (n) => `func[[:space:]]*\\([^)]*\\)[[:space:]]*${n}[[:space:]]*[([]`,
+  js: (n) => `^[[:space:]]*((public|private|protected|static|async|readonly|override|abstract|get|set)[[:space:]]+)*${n}[[:space:]]*(<[^>]*>)?\\(`,
+  python: (n) => `^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+${n}[[:space:]]*\\(`,
+  java: (n) => `^[[:space:]]*[A-Za-z_][A-Za-z0-9_<>,.?[:space:]]*[[:space:]]${n}[[:space:]]*\\(`,
+  rust: (n) => `fn[[:space:]]+${n}[[:space:]]*[(<]`,
+};
+const GLOBS: Record<string, string[]> = {
+  go: ["*.go"],
+  js: JS_EXTS.map((e) => `*${e}`),
+  python: ["*.py"],
+  java: ["*.java"],
+  rust: ["*.rs"],
+};
+
+/**
+ * Changed or removed methods whose name is also defined in another file at
+ * `rev` (another type's method of that name, or an interface): calls through
+ * an object cannot be attributed to one of them without types. Keys are
+ * "path::Class.method", as DetectInput.ambiguousMethods expects.
+ */
+export async function findAmbiguousMethods(cwd: string, rev: string, ownership: AgentOwnership[], cache = new Map<string, boolean>(), only?: Set<string>): Promise<Set<string>> {
+  const out = new Set<string>();
+  const wanted = ownership.some((o) => o.files.some((f) => f.symbols.some((x) => x.kind === "method" && (x.signatureChanged || x.change === "removed") && (!only || only.has(`${f.path}::${x.name}`)))));
+  if (!wanted) return out;
+  // A branch name moves on: look it up, so the cache is per commit.
+  const resolved = (await runGit(cwd, ["rev-parse", "--verify", "-q", `${rev}^{commit}`]).catch(() => undefined))?.stdout.trim();
+  if (!resolved) return out;
+  rev = resolved;
+  for (const o of ownership) {
+    for (const f of o.files) {
+      for (const sym of f.symbols) {
+        if (sym.kind !== "method" || !(sym.signatureChanged || sym.change === "removed")) continue;
+        if (only && !only.has(`${f.path}::${sym.name}`)) continue;
+        const fam = family(f.path) ?? "";
+        const pattern = DEF_PATTERNS[fam];
+        if (!pattern) continue;
+        const short = shortNameOf(sym.name);
+        const key = `${rev}:${fam}:${short}:${f.path}`;
+        if (!cache.has(key)) {
+          const r = await runGit(cwd, ["grep", "-l", "-E", pattern(short.replace(/\$/g, "\\$")), rev, "--", ...GLOBS[fam]!]).catch(() => undefined);
+          const files = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => l.slice(rev.length + 1));
+          cache.set(key, files.some((p) => p !== f.path));
+        }
+        if (cache.get(key)) out.add(`${f.path}::${sym.name}`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * detectConflicts, with methods other types also define left out of
+ * signature-change conflicts (findAmbiguousMethods). The repository is only
+ * searched for the methods a first pass flags.
+ */
+export async function detectConflictsChecked(input: DetectInput, cwd: string, rev: string, cache?: Map<string, boolean>): Promise<Conflict[]> {
+  const first = detectConflicts(input);
+  const flagged = new Set(first.filter((c) => c.kind === "signature-change" && c.path && c.symbol?.includes(".")).map((c) => `${c.path}::${c.symbol}`));
+  if (!flagged.size) return first;
+  const ambiguousMethods = await findAmbiguousMethods(cwd, rev, input.ownership, cache, flagged);
+  return ambiguousMethods.size ? detectConflicts({ ...input, ambiguousMethods }) : first;
 }

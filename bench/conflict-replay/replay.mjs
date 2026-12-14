@@ -43,7 +43,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const { analyzeSnapshot } = await import(path.join(root, "packages/core/dist/src/ownership.js"));
 const { runGit } = await import(path.join(root, "packages/core/dist/src/git.js"));
 const { addsConflict } = await import(path.join(root, "packages/core/dist/src/claims.js"));
-const { detectConflicts } = await import(path.join(root, "packages/core/dist/src/conflicts.js"));
+const { detectConflictsChecked } = await import(path.join(root, "packages/core/dist/src/conflicts.js"));
 const { languageFor } = await import(path.join(root, "packages/core/dist/src/symbols.js"));
 
 const args = process.argv.slice(2);
@@ -60,6 +60,8 @@ const gap = Number(opt("gap", "1"));
 const outFile = opt("out", undefined);
 /** Replay merge commits (two real branches from their merge base) instead of consecutive commits. */
 const merges = args.includes("--merges");
+/** Only these merge commits (comma-separated prefixes), e.g. to re-check the ones a rule fired on. */
+const only = (opt("only", "") ?? "").split(",").filter(Boolean);
 if (merges) args.splice(args.indexOf("--merges"), 1);
 /** Pairs where either side changes more files than this are skipped (and counted). */
 const maxFiles = Number(opt("max-files", merges ? "400" : "Infinity"));
@@ -109,6 +111,7 @@ async function pairsOf(repo) {
     const list = (await git(repo, ["rev-list", "--first-parent", "--merges", "--parents", "-n", String(maxPairs), "HEAD"])).stdout.trim().split("\n").map((l) => l.split(" "));
     for (const [m, x, y, ...more] of list) {
       if (!y || more.length) continue; // octopus merges
+      if (only.length && !only.some((o) => m.startsWith(o))) continue;
       const mb = await git(repo, ["merge-base", "--all", x, y]);
       const bases = mb.stdout.trim().split("\n").filter(Boolean);
       if (mb.code !== 0 || bases.length !== 1) continue; // no base, or several (criss-cross)
@@ -187,12 +190,19 @@ async function replay(repo) {
     decide["line+merge"] = merge;
     if (merges && !collide) {
       // Synapse's signature-change rule, both ways.
-      const sig = detectConflicts({
-        agents: [{ id: "x", name: "x" }, { id: "y", name: "y" }],
-        ownership: [{ agentId: "x", files: da.files }, { agentId: "y", files: dc.files }],
-        details: (id) => (id === "x" ? da.details : dc.details),
-        textConflicts: new Map(),
-      }).filter((c) => c.kind === "signature-change");
+      const ownership = [{ agentId: "x", files: da.files }, { agentId: "y", files: dc.files }];
+      const sig = (
+        await detectConflictsChecked(
+          {
+            agents: [{ id: "x", name: "x" }, { id: "y", name: "y" }],
+            ownership,
+            details: (id) => (id === "x" ? da.details : dc.details),
+            textConflicts: new Map(),
+          },
+          repo,
+          pair.base,
+        )
+      ).filter((c) => c.kind === "signature-change");
       const tree = truthRun.stdout.split("\n")[0].trim();
       const fixedFiles = (await git(repo, ["diff", "--name-only", "--no-renames", tree, pair.merge])).stdout.split("\n").filter(Boolean);
       const fixedCode = fixedFiles.filter((p) => languageFor(p));

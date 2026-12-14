@@ -2,7 +2,7 @@ import * as fsp from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { AgentOwnership, AgentState, Conflict, FileChange } from "@synapse/protocol";
-import { detectConflicts } from "./conflicts.js";
+import { detectConflictsChecked } from "./conflicts.js";
 import { runGit, showFile } from "./git.js";
 import { diffLines, oldRanges, toOld, touching, type Hunk } from "./linediff.js";
 import { diffSymbols, type FileDetail, type OwnershipService } from "./ownership.js";
@@ -63,6 +63,7 @@ export class ClaimService {
   /** Who waits for whose lines, to tell them when the lines are free, and to find deadlocks. */
   private readonly waits = new Map<string, Overlap>();
   private readonly baseCache = new Map<string, string | null>();
+  private readonly ambiguityCache = new Map<string, boolean>();
 
   constructor(
     private readonly store: StateStore,
@@ -139,15 +140,22 @@ export class ClaimService {
     };
     detailsWithEdit.set(rel, detail);
     const othersOwn = others.map((a) => this.store.getOwnership(a.id)!);
-    const found = (own: AgentOwnership, details: Map<string, FileDetail>): Conflict[] =>
-      detectConflicts({
-        agents: [me, ...others],
-        ownership: [own, ...othersOwn],
-        details: (id) => (id === me.id ? details : this.ownership.detailsFor(id)),
-        textConflicts: new Map(),
-      }).filter((c) => c.kind === "signature-change" && c.agents.includes(me.id));
-    const before = new Set(found(myOwn, mine).map((c) => c.id));
-    const added = found(withEdit, detailsWithEdit).find((c) => !before.has(c.id));
+    const found = async (own: AgentOwnership, details: Map<string, FileDetail>): Promise<Conflict[]> =>
+      (
+        await detectConflictsChecked(
+          {
+            agents: [me, ...others],
+            ownership: [own, ...othersOwn],
+            details: (id) => (id === me.id ? details : this.ownership.detailsFor(id)),
+            textConflicts: new Map(),
+          },
+          this.repoRoot,
+          me.worktree.baseCommit,
+          this.ambiguityCache,
+        )
+      ).filter((c) => c.kind === "signature-change" && c.agents.includes(me.id));
+    const before = new Set((await found(myOwn, mine)).map((c) => c.id));
+    const added = (await found(withEdit, detailsWithEdit)).find((c) => !before.has(c.id));
     if (!added) return undefined;
     const holder = added.agents.find((id) => id !== me.id)!;
     const sites = (added.callSites ?? []).map((c) => `${c.path}:${c.line + 1}`);

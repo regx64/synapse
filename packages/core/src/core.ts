@@ -16,7 +16,7 @@ import { loadConfig, type SynapseConfig } from "./config.js";
 import { detectDecisionConflicts } from "./anchors.js";
 import { CommentService } from "./comments.js";
 import { TeamService } from "./team.js";
-import { computeTextConflicts, detectConflicts } from "./conflicts.js";
+import { computeTextConflicts, detectConflictsChecked } from "./conflicts.js";
 import { currentBranch, ensureLocalExclude, repoRootOf, revParse } from "./git.js";
 import { OwnershipService } from "./ownership.js";
 import { listPresets } from "./presets.js";
@@ -305,6 +305,9 @@ export class SynapseCore {
     return this.store.allOwnership().filter((o) => ids.includes(o.agentId));
   }
 
+  /** Method names defined by more than one type, per base (conflicts.ts findAmbiguousMethods). */
+  private readonly ambiguityCache = new Map<string, boolean>();
+
   async checkConflicts(): Promise<Conflict[]> {
     await this.conflictSerializer.run("conflicts", async () => {
       const local = this.store.listAgents();
@@ -314,12 +317,19 @@ export class SynapseCore {
       const ownership = [...this.store.allOwnership(), ...peers.map((p) => p.ownership)];
       const textConflicts = await computeTextConflicts(this.repoRoot, ownership);
       const mine = new Set(local.map((a) => a.id));
-      const conflicts = detectConflicts({
-        agents: [...local, ...peers.map((p) => p.agent as AgentState)],
-        ownership,
-        details: (id) => peerDetails.get(id) ?? this.ownership.detailsFor(id),
-        textConflicts,
-      }).filter((c) => c.agents.some((a) => mine.has(a)));
+      const conflicts = (
+        await detectConflictsChecked(
+          {
+            agents: [...local, ...peers.map((p) => p.agent as AgentState)],
+            ownership,
+            details: (id) => peerDetails.get(id) ?? this.ownership.detailsFor(id),
+            textConflicts,
+          },
+          this.repoRoot,
+          this.store.baseRef,
+          this.ambiguityCache,
+        )
+      ).filter((c) => c.agents.some((a) => mine.has(a)));
       await this.collab.checkDecisionAnchors().catch((e: Error) => this.log(`decision anchor check failed: ${e.message}`));
       conflicts.push(...detectDecisionConflicts(this.store.listDecisions(), this.store.listAgents(), ownership));
       conflicts.push(...this.combinedTests.conflicts().filter((c) => c.agents.some((a) => mine.has(a))));
