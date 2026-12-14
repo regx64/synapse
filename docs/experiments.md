@@ -75,3 +75,42 @@ Run it again:
 npm run build
 node bench/conflict-replay/replay.mjs <clone>... --pairs 600 --out results.json
 ```
+
+## E2: two real agents on overlapping tasks (preliminary)
+
+**Question.** With two real agents given tasks that change the same lines at
+the same time, does stopping overlapping edits (`"claims": "refuse"`) get
+both agents' work merged, where letting them through (`"off"`) does not?
+
+**Method.** `bench/live-claims/run.mjs`. Two Gemini CLI 0.73 agents (Alpha on
+gemini-3.5-flash-lite, Beta on gemini-3.1-flash-lite: separate free
+quotas), each in its own worktree of a small Node project. Alpha: give
+`applyDiscount` a `cap` parameter; Beta: make it throw a `RangeError` for
+percents outside 0–100; both add assertions to `test.js`. Both start at
+once. When both are idle, the merge queue merges whatever has changes; an
+agent that was stopped is told when the lines are free, moved onto the
+merged code and takes another turn, merged in the next round (up to four
+rounds). Recorded per run: whose work merged, whether `node test.js` passes
+on main, edits stopped. Raw results: `bench/live-claims/results-e2.json`.
+
+**Results** (3 runs each, 2026-12-14):
+
+| Mode | Both merged | Tests pass on main | Edits stopped | Median time |
+| --- | ---: | ---: | ---: | ---: |
+| refuse | 1 of 3 | 3 of 3 | 4 | 57 s |
+| off | 0 of 3 | 3 of 3 | 0 | 60 s |
+
+- **off**: in every run Beta's work could not be merged after Alpha's (it
+  changed the same lines); it stays unmerged until someone redoes it.
+- **refuse**: the agent that reached the lines second was stopped (4 times
+  in all) and the other's work merged. In one run the stopped agent then
+  finished on the merged code and both merged. In the other two, its
+  follow-up turn ran into the free key's per-minute quota and ended with an
+  error, so its work was not done: those runs say nothing about the rule.
+- Main stayed green in all six runs: the merge queue only merges work whose
+  tests pass.
+
+**Limits.** Three runs per mode on a free key: the quota cut short two of
+the three refuse runs, so this shows the mechanism working end to end, not
+a rate. A paid key, more runs, and more pairs of tasks are needed for
+numbers to compare with E1.
