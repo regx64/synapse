@@ -36,11 +36,13 @@
     root.replaceChildren();
     root.className = "home";
     const { state, connected } = msg;
-    if (!connected || !state) {
-      root.append(h("div", { class: "page" }, [h("div", { class: "empty" }, [h("p", {}, [t("core.notRunning")]), button(t("core.start"), () => cmd("synapse.startCore"), "primary")])]));
+    // While the core starts, the state from last time (marked); otherwise it is not running.
+    if (!state || (!connected && !msg.starting)) {
+      root.append(h("div", { class: "page" }, [h("div", { class: "empty" }, msg.starting ? [h("p", { class: "muted", role: "status" }, [t("core.starting")])] : [h("p", {}, [t("core.notRunning")]), button(t("core.start"), () => cmd("synapse.startCore"), "primary")])]));
       return;
     }
     const page = h("div", { class: "page" }, []);
+    if (!connected) page.append(h("p", { class: "tiny muted", role: "status" }, [t("core.stale")]));
     const counts = {
       tasks: state.tasks.filter((x) => x.status === "review" || x.status === "in_progress").length,
       decisions: state.decisions.filter((d) => d.status === "proposed").length,

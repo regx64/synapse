@@ -17,12 +17,11 @@
     root.replaceChildren();
     root.className = narrow() ? "agents rail" : "agents";
     const { state, connected, selected } = msg;
-    if (!connected || !state) {
+    if (!state || (!connected && !msg.starting)) {
       root.append(
-        h("div", { class: "empty" }, [
-          h("p", {}, [t("core.notRunning")]),
-          h("button", { class: "btn primary", onclick: () => cmd("synapse.startCore") }, [t("core.start")]),
-        ]),
+        h("div", { class: "empty" }, msg.starting
+          ? [h("p", { class: "muted", role: "status" }, [t("core.starting")])]
+          : [h("p", {}, [t("core.notRunning")]), h("button", { class: "btn primary", onclick: () => cmd("synapse.startCore") }, [t("core.start")])]),
       );
       return;
     }
