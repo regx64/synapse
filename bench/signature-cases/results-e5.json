@@ -1,0 +1,280 @@
+{
+  "repos": [
+    {
+      "name": "zod",
+      "candidates": 886,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 12,
+          "flagged": 12
+        },
+        "removed": {
+          "cases": 12,
+          "flagged": 12
+        },
+        "optional": {
+          "cases": 12,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 12,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 16,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 16,
+          "flagged": 8
+        }
+      },
+      "tp": 24,
+      "fn": 0,
+      "fp": 0
+    },
+    {
+      "name": "ky",
+      "candidates": 139,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 5,
+          "flagged": 5
+        },
+        "removed": {
+          "cases": 5,
+          "flagged": 5
+        },
+        "optional": {
+          "cases": 5,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 5,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 33,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 33,
+          "flagged": 33
+        }
+      },
+      "tp": 10,
+      "fn": 0,
+      "fp": 0
+    },
+    {
+      "name": "requests",
+      "candidates": 491,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 39,
+          "flagged": 39
+        },
+        "removed": {
+          "cases": 39,
+          "flagged": 39
+        },
+        "optional": {
+          "cases": 39,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 39,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 29,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 29,
+          "flagged": 26
+        }
+      },
+      "tp": 78,
+      "fn": 0,
+      "fp": 0
+    },
+    {
+      "name": "httpx",
+      "candidates": 827,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 40,
+          "flagged": 40
+        },
+        "removed": {
+          "cases": 40,
+          "flagged": 40
+        },
+        "optional": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 9,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 9,
+          "flagged": 4
+        }
+      },
+      "tp": 80,
+      "fn": 0,
+      "fp": 0
+    },
+    {
+      "name": "click",
+      "candidates": 1062,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 40,
+          "flagged": 40
+        },
+        "removed": {
+          "cases": 40,
+          "flagged": 40
+        },
+        "optional": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 13,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 13,
+          "flagged": 5
+        }
+      },
+      "tp": 80,
+      "fn": 0,
+      "fp": 0
+    },
+    {
+      "name": "moby",
+      "candidates": 2819,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 39,
+          "flagged": 39
+        },
+        "removed": {
+          "cases": 39,
+          "flagged": 39
+        },
+        "optional": {
+          "cases": 0,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 39,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 28,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 0,
+          "flagged": 0
+        }
+      },
+      "tp": 78,
+      "fn": 0,
+      "fp": 0
+    },
+    {
+      "name": "spring-boot",
+      "candidates": 5288,
+      "functions": 40,
+      "score": {
+        "required": {
+          "cases": 40,
+          "flagged": 40
+        },
+        "removed": {
+          "cases": 40,
+          "flagged": 40
+        },
+        "optional": {
+          "cases": 0,
+          "flagged": 0
+        },
+        "fits": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "decoy": {
+          "cases": 0,
+          "flagged": 0
+        },
+        "decoy-m": {
+          "cases": 40,
+          "flagged": 0
+        },
+        "untyped": {
+          "cases": 0,
+          "flagged": 0
+        }
+      },
+      "tp": 80,
+      "fn": 0,
+      "fp": 0
+    }
+  ],
+  "total": {
+    "tp": 430,
+    "fn": 0,
+    "fp": 0,
+    "fine": 759,
+    "untyped": 76,
+    "untypedCases": 100
+  },
+  "perRepo": 40,
+  "maxFiles": 900
+}

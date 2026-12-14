@@ -302,7 +302,7 @@ only exported functions and classes). Raw results:
 | fits | 215 | **0** |
 | decoy | 240 | **0** |
 | decoy-m | 168 | **0** |
-| untyped | 100 | 83 |
+| untyped | 100 | 76 |
 
 - All 430 breaks with a typed or direct call are caught, and none of the 759
   fine calls is stopped.
@@ -313,13 +313,15 @@ only exported functions and classes). Raw results:
   when written in the code (`new Cls()`, a parameter or variable declared
   with the type, a cast); a side-effect import (`import "./x"`) and Python's
   `from . import module` did not make a module's names visible to the file.
-- Of the untyped calls, 83 of 100 are caught: those whose method name no
-  other type defines. The 17 left (`pipe`, `default`, `close`, `run`,
-  `convert`, `to_info_dict`, test methods repeated across test classes) are
-  names other types also define, in another file or the same one; without
-  the receiver's type the call could be any of them, and stopping it would
-  bring back the false alarms E4 removed. Those are left to the tests run on
-  the combined work.
+- Of the untyped calls, 76 of 100 are caught: those whose method name no
+  other type defines. The 24 left are names other types also define, in
+  another file or the same one: common names (`pipe`, `default`, `close`,
+  `run`, `convert`), overrides in a class hierarchy (`_parse`, `decode`,
+  `to_info_dict`), test methods repeated across test classes. Without the
+  receiver's type the call could be any of them, and stopping it would bring
+  back the false alarms E4 removed; these are left to the tests run on the
+  combined work. (Counting another type in the same file as ambiguous too,
+  as for other files, took this from 83 to 76: those 7 were caught by luck.)
 
 **Limits.** Truth is by argument count: a call with the right count and the
 wrong types, or a change in behaviour, is not a case here. The calls are
