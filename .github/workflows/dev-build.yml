@@ -72,6 +72,30 @@ jobs:
           else
             node build/smoke-app.mjs "$app" --screenshot smoke-${{ matrix.platform }}.png
           fi
+      - name: Start-up and stay-running times (experiment E3)
+        # A measurement, not a gate: the build is good whatever it says.
+        continue-on-error: true
+        shell: bash
+        run: |
+          app="$SYNAPSE_VSCODE_DIR/../VSCode-${{ matrix.platform }}-${{ matrix.arch }}"
+          bench() {
+            if [ "${{ matrix.platform }}" = linux ]; then
+              xvfb-run -a --server-args="-screen 0 1440x900x24" node build/startup-bench.mjs "$app" "$@"
+            else
+              node build/startup-bench.mjs "$app" "$@"
+            fi
+          }
+          bench --runs 5 --out startup-${{ matrix.platform }}.json
+          bench --reopen --runs 5 --out reopen-${{ matrix.platform }}.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: startup-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            startup-${{ matrix.platform }}.json
+            reopen-${{ matrix.platform }}.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Editor strings still in English (Korean)
         shell: bash
         run: node build/translations.mjs --missing "$SYNAPSE_VSCODE_DIR/../VSCode-${{ matrix.platform }}-${{ matrix.arch }}"
