@@ -75,6 +75,7 @@ jobs:
       - name: Start-up and stay-running times (experiment E3)
         # A measurement, not a gate: the build is good whatever it says.
         continue-on-error: true
+        timeout-minutes: 35
         shell: bash
         run: |
           app="$SYNAPSE_VSCODE_DIR/../VSCode-${{ matrix.platform }}-${{ matrix.arch }}"
@@ -85,8 +86,8 @@ jobs:
               node build/startup-bench.mjs "$app" "$@"
             fi
           }
-          bench --runs 5 --out startup-${{ matrix.platform }}.json
-          bench --reopen --runs 5 --out reopen-${{ matrix.platform }}.json
+          bench --runs 5 --out startup-${{ matrix.platform }}.json || echo "start-up bench failed"
+          bench --reopen --runs 5 --out reopen-${{ matrix.platform }}.json || echo "reopen bench failed"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
