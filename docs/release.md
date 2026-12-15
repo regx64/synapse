@@ -1,7 +1,10 @@
 # Releasing
 
-Phase 4 scaffolding. None of it has run end to end yet: it needs signing
-certificates, an update host, and the full upstream build.
+Phase 4 scaffolding. The unsigned builds run end to end: on 15 December
+2026 the workflow, started by hand on a branch, built all four platforms
+(Linux x64 with .deb and .rpm, macOS arm64 and x64, Windows x64 installers)
+without publishing. Not yet run: signing and notarization (they need the
+maintainer's certificates as repository secrets) and the update host.
 
 ## What a release produces
 
@@ -12,6 +15,14 @@ certificates, an update host, and the full upstream build.
 | macOS arm64, x64 | `Synapse-darwin-<arch>-<v>.zip` | Developer ID codesign with upstream's entitlements, notarization, stapling |
 | Windows x64 | `SynapseUserSetup-x64-<v>.exe`, `SynapseSetup-x64-<v>.exe`, `Synapse-win32-x64-<v>.zip` | Authenticode (signtool, SHA-256, timestamped) |
 | Linux x64 | `synapse-linux-x64-<v>.tar.gz`, `.deb`, `.rpm` | none (add repository signing when packages are hosted) |
+
+**Linux requirements.** Upstream builds its native modules against a glibc
+2.28 sysroot; Synapse's release builds them on Ubuntu 22.04, so the packages
+need glibc 2.34 or newer (the .rpm asks for `GLIBC_2.34`, the .deb for
+`libc6 (>= 2.29)`) and `libstdc++6`: Ubuntu 22.04, Debian 12, Fedora 35,
+RHEL 9 or newer. The packages declare this, so older systems refuse to
+install them rather than fail at start. The dependency step warns that its
+list differs from upstream's reference (patch 0006); that is expected.
 
 Then it writes `SHA256SUMS` and the auto-update feed, and creates a **draft**
 GitHub release.
