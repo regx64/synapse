@@ -31,6 +31,12 @@
       "owner": "@regx64",
       "reason": "Opening the editor takes seconds however it is tuned (experiment E3), so Synapse can keep running in the background instead: with window.stayRunning, closing the last window hides it, and launching the app again (or clicking the dock icon) shows it at once with the workbench, extensions and agents still running. Window lifecycle is in the main process, outside the extension API. Off by default; quitting closes it as before.",
       "since": "1.147.0"
+    },
+    {
+      "file": "0006-linux-packages-without-tunnel.patch",
+      "owner": "@regx64",
+      "reason": "The .deb and .rpm steps compute package dependencies from bin/<tunnelApplicationName>, a Rust binary upstream builds in a separate pipeline and Synapse does not ship, and fail when the list differs from upstream's reference (which Synapse's build, without the Copilot packages, does). Build scripts are outside the extension API. The patch skips the tunnel binary when it is absent and warns instead of failing on a changed list.",
+      "since": "1.147.0"
     }
   ]
 }
