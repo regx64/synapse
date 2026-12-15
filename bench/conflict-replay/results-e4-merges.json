@@ -1,520 +1,554 @@
 {
- "mode": "merges",
- "maxPairs": 300,
- "maxFiles": 1000,
- "repos": [
-  {
-   "name": "vscode",
-   "pairs": 268,
-   "sharedFile": 90,
-   "collide": 0,
-   "skippedLarge": 32,
-   "score": {
-    "file": {
-     "refused": 90,
-     "needless": 90,
-     "missed": 0
+  "repos": [
+    {
+      "name": "vscode",
+      "pairs": 268,
+      "sharedFile": 90,
+      "collide": 0,
+      "skippedLarge": 32,
+      "score": {
+        "file": {
+          "refused": 90,
+          "needless": 90,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 46,
+          "needless": 46,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 59,
+          "needless": 59,
+          "missed": 0
+        },
+        "line": {
+          "refused": 5,
+          "needless": 5,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 46,
+          "needless": 46,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "660fa762f2",
+            "bb01c29218",
+            "8077fb93ee"
+          ],
+          "symbol": [
+            "8077fb93ee",
+            "856f94a47a",
+            "c649fb49ab"
+          ],
+          "symbol+file": [
+            "8077fb93ee",
+            "856f94a47a",
+            "c649fb49ab"
+          ],
+          "line+symbol": [
+            "8077fb93ee",
+            "856f94a47a",
+            "c649fb49ab"
+          ],
+          "line": [
+            "3d2d9159d1",
+            "a17a803bd8",
+            "090942ac23"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 268,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 1292
     },
-    "symbol": {
-     "refused": 46,
-     "needless": 46,
-     "missed": 0
+    {
+      "name": "kubernetes",
+      "pairs": 260,
+      "sharedFile": 93,
+      "collide": 0,
+      "skippedLarge": 40,
+      "score": {
+        "file": {
+          "refused": 93,
+          "needless": 93,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 26,
+          "needless": 26,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 61,
+          "needless": 61,
+          "missed": 0
+        },
+        "line": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 26,
+          "needless": 26,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "2e9613925f",
+            "80d51ceb32",
+            "77cc4f1c86"
+          ],
+          "symbol+file": [
+            "2e9613925f",
+            "80d51ceb32",
+            "77cc4f1c86"
+          ],
+          "symbol": [
+            "80d51ceb32",
+            "1b47312162",
+            "2b40648ce6"
+          ],
+          "line+symbol": [
+            "80d51ceb32",
+            "1b47312162",
+            "2b40648ce6"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 260,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 693
     },
-    "symbol+file": {
-     "refused": 59,
-     "needless": 59,
-     "missed": 0
+    {
+      "name": "moby",
+      "pairs": 291,
+      "sharedFile": 59,
+      "collide": 0,
+      "skippedLarge": 9,
+      "score": {
+        "file": {
+          "refused": 59,
+          "needless": 59,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 4,
+          "needless": 4,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 56,
+          "needless": 56,
+          "missed": 0
+        },
+        "line": {
+          "refused": 2,
+          "needless": 2,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 4,
+          "needless": 4,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "85f55995bb",
+            "a1af507b45",
+            "fd807619e8"
+          ],
+          "symbol+file": [
+            "85f55995bb",
+            "a1af507b45",
+            "fd807619e8"
+          ],
+          "symbol": [
+            "a1af507b45",
+            "b0e1abe292",
+            "1f4db24e32"
+          ],
+          "line": [
+            "a1af507b45",
+            "b0e1abe292"
+          ],
+          "line+symbol": [
+            "a1af507b45",
+            "b0e1abe292",
+            "1f4db24e32"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 291,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 146
     },
-    "line": {
-     "refused": 5,
-     "needless": 5,
-     "missed": 0
+    {
+      "name": "numpy",
+      "pairs": 300,
+      "sharedFile": 31,
+      "collide": 0,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 31,
+          "needless": 31,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 2,
+          "needless": 2,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 20,
+          "needless": 20,
+          "missed": 0
+        },
+        "line": {
+          "refused": 2,
+          "needless": 2,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 4,
+          "needless": 4,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "688c9a9b1a",
+            "5caab366e3",
+            "a0d033e67b"
+          ],
+          "symbol+file": [
+            "a0d033e67b",
+            "c60f172b33",
+            "f7000fb83d"
+          ],
+          "symbol": [
+            "c60f172b33",
+            "f00a71980b"
+          ],
+          "line+symbol": [
+            "c60f172b33",
+            "f00a71980b",
+            "dfb0fc6f8a"
+          ],
+          "line": [
+            "dfb0fc6f8a",
+            "de338efc94"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 300,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 107
     },
-    "line+symbol": {
-     "refused": 46,
-     "needless": 46,
-     "missed": 0
+    {
+      "name": "spring-boot",
+      "pairs": 51,
+      "sharedFile": 9,
+      "collide": 5,
+      "skippedLarge": 249,
+      "score": {
+        "file": {
+          "refused": 9,
+          "needless": 4,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 2,
+          "needless": 1,
+          "missed": 4
+        },
+        "symbol+file": {
+          "refused": 8,
+          "needless": 3,
+          "missed": 0
+        },
+        "line": {
+          "refused": 6,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 6,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 5,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 5,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "96d971a6e5",
+            "a73f9bf0f8",
+            "d114022444"
+          ]
+        },
+        "needless": {
+          "file": [
+            "8402cf4096",
+            "9be97e6b81",
+            "82fb23132b"
+          ],
+          "symbol+file": [
+            "8402cf4096",
+            "82fb23132b",
+            "16697f8204"
+          ],
+          "symbol": [
+            "82fb23132b"
+          ],
+          "line": [
+            "82fb23132b"
+          ],
+          "line+symbol": [
+            "82fb23132b"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 46,
+        "fixedInMerge": 3,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 85
     },
-    "line+merge": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    },
-    "synapse": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
+    {
+      "name": "git",
+      "pairs": 263,
+      "sharedFile": 169,
+      "collide": 23,
+      "skippedLarge": 20,
+      "score": {
+        "file": {
+          "refused": 169,
+          "needless": 146,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 23
+        },
+        "symbol+file": {
+          "refused": 169,
+          "needless": 146,
+          "missed": 0
+        },
+        "line": {
+          "refused": 28,
+          "needless": 5,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 28,
+          "needless": 5,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 23,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 23,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "e132e64e3d",
+            "1efe770f82",
+            "dfff948288"
+          ]
+        },
+        "needless": {
+          "file": [
+            "277012b39d",
+            "e3a878fe58",
+            "c180157a51"
+          ],
+          "symbol+file": [
+            "277012b39d",
+            "e3a878fe58",
+            "c180157a51"
+          ],
+          "line": [
+            "e3a878fe58",
+            "ed0aed1e17",
+            "2526487566"
+          ],
+          "line+symbol": [
+            "e3a878fe58",
+            "ed0aed1e17",
+            "2526487566"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 240,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 139
     }
-   },
-   "examples": {
-    "missed": {},
-    "needless": {
-     "file": [
-      "660fa762f2",
-      "bb01c29218",
-      "8077fb93ee"
-     ],
-     "symbol": [
-      "8077fb93ee",
-      "856f94a47a",
-      "c649fb49ab"
-     ],
-     "symbol+file": [
-      "8077fb93ee",
-      "856f94a47a",
-      "c649fb49ab"
-     ],
-     "line+symbol": [
-      "8077fb93ee",
-      "856f94a47a",
-      "c649fb49ab"
-     ],
-     "line": [
-      "3d2d9159d1",
-      "a17a803bd8",
-      "090942ac23"
-     ]
+  ],
+  "total": {
+    "pairs": 1433,
+    "sharedFile": 451,
+    "collide": 28,
+    "skippedLarge": 350,
+    "score": {
+      "file": {
+        "refused": 451,
+        "needless": 423,
+        "missed": 0
+      },
+      "symbol": {
+        "refused": 80,
+        "needless": 79,
+        "missed": 27
+      },
+      "symbol+file": {
+        "refused": 373,
+        "needless": 345,
+        "missed": 0
+      },
+      "line": {
+        "refused": 43,
+        "needless": 15,
+        "missed": 0
+      },
+      "line+symbol": {
+        "refused": 114,
+        "needless": 86,
+        "missed": 0
+      },
+      "line+merge": {
+        "refused": 28,
+        "needless": 0,
+        "missed": 0
+      },
+      "synapse": {
+        "refused": 28,
+        "needless": 0,
+        "missed": 0
+      }
     }
-   },
-   "semantic": {
-    "clean": 268,
-    "fixedInMerge": 0,
-    "fixedInMergeCode": 0,
-    "signature": 0,
-    "signatureAndFixed": 0,
-    "fixed": [],
-    "signatureOnly": []
-   },
-   "seconds": 1474,
-   "note": "Rerun on 2026-12-14 with the current code (log only; the run was stopped after this repository): synapse 0/0/0, signature rule fires 0."
   },
-  {
-   "name": "kubernetes",
-   "pairs": 260,
-   "sharedFile": 93,
-   "collide": 0,
-   "skippedLarge": 40,
-   "score": {
-    "file": {
-     "refused": 93,
-     "needless": 93,
-     "missed": 0
-    },
-    "symbol": {
-     "refused": 26,
-     "needless": 26,
-     "missed": 0
-    },
-    "symbol+file": {
-     "refused": 61,
-     "needless": 61,
-     "missed": 0
-    },
-    "line": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    },
-    "line+symbol": {
-     "refused": 26,
-     "needless": 26,
-     "missed": 0
-    },
-    "line+merge": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    },
-    "synapse": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    }
-   },
-   "examples": {
-    "missed": {},
-    "needless": {
-     "file": [
-      "2e9613925f",
-      "80d51ceb32",
-      "77cc4f1c86"
-     ],
-     "symbol+file": [
-      "2e9613925f",
-      "80d51ceb32",
-      "77cc4f1c86"
-     ],
-     "symbol": [
-      "80d51ceb32",
-      "1b47312162",
-      "2b40648ce6"
-     ],
-     "line+symbol": [
-      "80d51ceb32",
-      "1b47312162",
-      "2b40648ce6"
-     ]
-    }
-   },
-   "semantic": {
-    "clean": 260,
-    "fixedInMerge": 0,
-    "fixedInMergeCode": 0,
-    "signature": 0,
-    "signatureAndFixed": 0,
-    "fixed": [],
-    "signatureOnly": []
-   },
-   "seconds": 691
-  },
-  {
-   "name": "moby",
-   "pairs": 291,
-   "sharedFile": 59,
-   "collide": 0,
-   "skippedLarge": 9,
-   "score": {
-    "file": {
-     "refused": 59,
-     "needless": 59,
-     "missed": 0
-    },
-    "symbol": {
-     "refused": 4,
-     "needless": 4,
-     "missed": 0
-    },
-    "symbol+file": {
-     "refused": 56,
-     "needless": 56,
-     "missed": 0
-    },
-    "line": {
-     "refused": 2,
-     "needless": 2,
-     "missed": 0
-    },
-    "line+symbol": {
-     "refused": 4,
-     "needless": 4,
-     "missed": 0
-    },
-    "line+merge": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    },
-    "synapse": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    }
-   },
-   "examples": {
-    "missed": {},
-    "needless": {
-     "file": [
-      "85f55995bb",
-      "a1af507b45",
-      "fd807619e8"
-     ],
-     "symbol+file": [
-      "85f55995bb",
-      "a1af507b45",
-      "fd807619e8"
-     ],
-     "symbol": [
-      "a1af507b45",
-      "b0e1abe292",
-      "1f4db24e32"
-     ],
-     "line": [
-      "a1af507b45",
-      "b0e1abe292"
-     ],
-     "line+symbol": [
-      "a1af507b45",
-      "b0e1abe292",
-      "1f4db24e32"
-     ]
-    }
-   },
-   "semantic": {
-    "clean": 291,
-    "fixedInMerge": 0,
-    "fixedInMergeCode": 0,
-    "signature": 0,
-    "signatureAndFixed": 0,
-    "fixed": [],
-    "signatureOnly": []
-   },
-   "seconds": 82
-  },
-  {
-   "name": "numpy",
-   "pairs": 300,
-   "sharedFile": 31,
-   "collide": 0,
-   "skippedLarge": 0,
-   "score": {
-    "file": {
-     "refused": 31,
-     "needless": 31,
-     "missed": 0
-    },
-    "symbol": {
-     "refused": 2,
-     "needless": 2,
-     "missed": 0
-    },
-    "symbol+file": {
-     "refused": 20,
-     "needless": 20,
-     "missed": 0
-    },
-    "line": {
-     "refused": 2,
-     "needless": 2,
-     "missed": 0
-    },
-    "line+symbol": {
-     "refused": 4,
-     "needless": 4,
-     "missed": 0
-    },
-    "line+merge": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    },
-    "synapse": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 0
-    }
-   },
-   "examples": {
-    "missed": {},
-    "needless": {
-     "file": [
-      "688c9a9b1a",
-      "5caab366e3",
-      "a0d033e67b"
-     ],
-     "symbol+file": [
-      "a0d033e67b",
-      "c60f172b33",
-      "f7000fb83d"
-     ],
-     "symbol": [
-      "c60f172b33",
-      "f00a71980b"
-     ],
-     "line+symbol": [
-      "c60f172b33",
-      "f00a71980b",
-      "dfb0fc6f8a"
-     ],
-     "line": [
-      "dfb0fc6f8a",
-      "de338efc94"
-     ]
-    }
-   },
-   "semantic": {
-    "clean": 300,
-    "fixedInMerge": 0,
-    "fixedInMergeCode": 0,
-    "signature": 0,
-    "signatureAndFixed": 0,
-    "fixed": [],
-    "signatureOnly": []
-   },
-   "seconds": 92
-  },
-  {
-   "name": "spring-boot",
-   "pairs": 51,
-   "sharedFile": 9,
-   "collide": 5,
-   "skippedLarge": 249,
-   "score": {
-    "file": {
-     "refused": 9,
-     "needless": 4,
-     "missed": 0
-    },
-    "symbol": {
-     "refused": 2,
-     "needless": 1,
-     "missed": 4
-    },
-    "symbol+file": {
-     "refused": 8,
-     "needless": 3,
-     "missed": 0
-    },
-    "line": {
-     "refused": 6,
-     "needless": 1,
-     "missed": 0
-    },
-    "line+symbol": {
-     "refused": 6,
-     "needless": 1,
-     "missed": 0
-    },
-    "line+merge": {
-     "refused": 5,
-     "needless": 0,
-     "missed": 0
-    },
-    "synapse": {
-     "refused": 5,
-     "needless": 0,
-     "missed": 0
-    }
-   },
-   "examples": {
-    "missed": {
-     "symbol": [
-      "96d971a6e5",
-      "a73f9bf0f8",
-      "d114022444"
-     ]
-    },
-    "needless": {
-     "file": [
-      "8402cf4096",
-      "9be97e6b81",
-      "82fb23132b"
-     ],
-     "symbol+file": [
-      "8402cf4096",
-      "82fb23132b",
-      "16697f8204"
-     ],
-     "symbol": [
-      "82fb23132b"
-     ],
-     "line": [
-      "82fb23132b"
-     ],
-     "line+symbol": [
-      "82fb23132b"
-     ]
-    }
-   },
-   "semantic": {
-    "clean": 46,
-    "fixedInMerge": 3,
-    "fixedInMergeCode": 0,
-    "signature": 0,
-    "signatureAndFixed": 0,
-    "fixed": [],
-    "signatureOnly": []
-   },
-   "seconds": 79
-  },
-  {
-   "name": "git",
-   "pairs": 263,
-   "sharedFile": 169,
-   "collide": 23,
-   "skippedLarge": 20,
-   "score": {
-    "file": {
-     "refused": 169,
-     "needless": 146,
-     "missed": 0
-    },
-    "symbol": {
-     "refused": 0,
-     "needless": 0,
-     "missed": 23
-    },
-    "symbol+file": {
-     "refused": 169,
-     "needless": 146,
-     "missed": 0
-    },
-    "line": {
-     "refused": 28,
-     "needless": 5,
-     "missed": 0
-    },
-    "line+symbol": {
-     "refused": 28,
-     "needless": 5,
-     "missed": 0
-    },
-    "line+merge": {
-     "refused": 23,
-     "needless": 0,
-     "missed": 0
-    },
-    "synapse": {
-     "refused": 23,
-     "needless": 0,
-     "missed": 0
-    }
-   },
-   "examples": {
-    "missed": {
-     "symbol": [
-      "e132e64e3d",
-      "1efe770f82",
-      "dfff948288"
-     ]
-    },
-    "needless": {
-     "file": [
-      "277012b39d",
-      "e3a878fe58",
-      "c180157a51"
-     ],
-     "symbol+file": [
-      "277012b39d",
-      "e3a878fe58",
-      "c180157a51"
-     ],
-     "line": [
-      "e3a878fe58",
-      "ed0aed1e17",
-      "2526487566"
-     ],
-     "line+symbol": [
-      "e3a878fe58",
-      "ed0aed1e17",
-      "2526487566"
-     ]
-    }
-   },
-   "semantic": {
-    "clean": 240,
-    "fixedInMerge": 0,
-    "fixedInMergeCode": 0,
-    "signature": 0,
-    "signatureAndFixed": 0,
-    "fixed": [],
-    "signatureOnly": []
-   },
-   "seconds": 119
-  }
- ],
- "signatureRecheck": {
-  "note": "The merges the signature rule fired on, replayed again after the precision fixes (commit \"Signature check: fewer false alarms on large codebases\").",
-  "vscode": {
-   "before": 11,
-   "after": 0
-  },
-  "kubernetes": {
-   "before": 18,
-   "after": 0
-  },
-  "moby": {
-   "before": 3,
-   "after": 0
-  }
- }
+  "rules": [
+    "file",
+    "symbol",
+    "symbol+file",
+    "line",
+    "line+symbol",
+    "line+merge",
+    "synapse"
+  ],
+  "maxPairs": 300
 }
