@@ -12,7 +12,7 @@
     { name: "함수 단위", needless: 179, missed: 513 },
     { name: "줄 + 함수", needless: 209, missed: 2 },
     { name: "줄 단위", needless: 51, missed: 2 },
-    { name: "Synapse 규칙", needless: 3, missed: 2, us: true },
+    { name: "Synapse 규칙", needless: 0, missed: 0, us: true },
   ];
   const max = Math.max(...rules.map((r) => Math.max(r.needless, r.missed)));
   // Bars are a share of their column after room for the number beside them (styles.css).

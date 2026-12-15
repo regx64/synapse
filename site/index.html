@@ -6,7 +6,7 @@
 <title>Synapse · 여러 AI 에이전트가 같이 일하는 에디터</title>
 <meta name="description" content="Synapse는 여러 AI 코딩 에이전트가 한 저장소에서 동시에 일하도록 만든 데스크톱 코드 에디터입니다. 다른 에이전트의 작업과 합칠 수 없게 될 편집을 쓰기 직전에 멈춥니다.">
 <meta property="og:title" content="Synapse · 여러 AI 에이전트가 같이 일하는 에디터">
-<meta property="og:description" content="합칠 수 없는 편집만, 쓰기 직전에 멈춥니다. 실제 커밋 7,742쌍에서 git 병합 결과와 7,737번 일치.">
+<meta property="og:description" content="합칠 수 없는 편집만, 쓰기 직전에 멈춥니다. 실제 커밋 7,742쌍에서 git 병합 결과와 7,742번 모두 일치.">
 <meta property="og:image" content="/assets/home.png">
 <meta name="theme-color" content="#fafafa">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -125,7 +125,7 @@
     <div class="wrap">
       <header class="sec-head row">
         <div>
-          <h2 id="results-title">실제 커밋 7,742쌍에서<br>5번 틀렸습니다</h2>
+          <h2 id="results-title">실제 커밋 7,742쌍에서<br>틀린 판단 0번</h2>
           <p class="lead">오픈소스 12개 저장소의 실제 커밋과 병합을 두 에이전트의 작업으로 다시 돌려, 각 규칙의 판단을 git의 실제 병합 결과와 비교했습니다. Synapse 규칙은 앱이 편집마다 실제로 돌리는 코드로 쟀습니다.</p>
         </div>
         <a class="pill" href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">방법과 원자료</a>
@@ -134,8 +134,8 @@
       <dl class="cols four">
         <div class="col reveal"><dt>커밋 쌍</dt><dd><b>7,742</b><span>연속 커밋 6,309 · 실제 병렬 브랜치 1,433</span></dd></div>
         <div class="col reveal"><dt>실제 충돌</dt><dd><b>650</b><span>git이 합치지 못한 쌍</span></dd></div>
-        <div class="col reveal"><dt>괜히 막음</dt><dd><b id="fig-needless">3</b><span>파일 잠금은 1,889번</span></dd></div>
-        <div class="col reveal"><dt>놓친 충돌</dt><dd><b id="fig-missed">2</b><span id="fig-missed-note">둘 다 파일 이동</span></dd></div>
+        <div class="col reveal"><dt>괜히 막음</dt><dd><b id="fig-needless">0</b><span>파일 잠금은 1,889번</span></dd></div>
+        <div class="col reveal"><dt>놓친 충돌</dt><dd><b id="fig-missed">0</b><span id="fig-missed-note">실제 충돌 650건을 모두 막음</span></dd></div>
       </dl>
 
       <figure class="panel chart reveal" aria-labelledby="chart-cap">
