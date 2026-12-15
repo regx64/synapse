@@ -5,7 +5,7 @@ import type { AgentOwnership, AgentState, Conflict, FileChange } from "@synapse/
 import { detectConflictsChecked } from "./conflicts.js";
 import { runGit, showFile } from "./git.js";
 import { diffLines, oldRanges, similarity, toOld, touching, type Hunk } from "./linediff.js";
-import { diffSymbols, type FileDetail, type OwnershipService } from "./ownership.js";
+import { diffSymbols, MAX_PARSE_BYTES, type FileDetail, type OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
 import { languageFor, parseSource } from "./symbols.js";
 
@@ -126,6 +126,9 @@ export class ClaimService {
     if (!others.length) return undefined;
     const base = await this.baseText(me, rel);
     if (base === undefined) return undefined;
+    // As ownership does: files this large are tracked whole, not parsed.
+    if ((base?.length ?? 0) > MAX_PARSE_BYTES || edit.after.length > MAX_PARSE_BYTES) return undefined;
+    if (!this.callsMayMatter(me, rel, base, edit.after)) return undefined;
     const [oldParsed, newParsed] = await Promise.all([base === null ? null : parseSource(rel, base).catch(() => null), parseSource(rel, edit.after).catch(() => null)]);
     if (!newParsed || (base !== null && !oldParsed)) return undefined;
     const symbols = diffSymbols(oldParsed, newParsed);
@@ -229,6 +232,47 @@ export class ClaimService {
       ...lines,
       "Synapse stops calls that will not work once both changes are merged. Carry on with your task with this in mind.",
     ].join("\n");
+  }
+
+  /**
+   * Whether a signature conflict can involve this edit at all, from the text
+   * alone, so most edits are not parsed: the edited file must mention a
+   * function another agent is changing or removing (or import its file), or
+   * mention a function another agent's new code calls (or be the file a new
+   * call imports by default). A conflict always needs one of these names in
+   * the text, so this never drops one.
+   */
+  private callsMayMatter(me: AgentState, rel: string, before: string | null, after: string): boolean {
+    const words = (t: string) => new Set(t.match(/[A-Za-z_$][\w$]*/g) ?? []);
+    const inAfter = words(after);
+    const inEither = before === null ? inAfter : new Set([...inAfter, ...words(before)]);
+    const stemOf = (p: string) => {
+      const parts = p.replace(/\\/g, "/").split(/[/.:]+/).filter(Boolean);
+      const last = parts.pop() ?? "";
+      const base = /^(ts|tsx|js|jsx|mjs|cjs|mts|cts|py|go|java|rs)$/.test(last) ? (parts.pop() ?? "") : last;
+      return /^(index|__init__|mod)$/.test(base) ? (parts.pop() ?? base) : base;
+    };
+    const short = (n: string) => (n.includes(".") ? n.slice(n.lastIndexOf(".") + 1) : n).replace(/~\d+$/, "");
+    const mine = stemOf(rel);
+    for (const other of this.store.listAgents()) {
+      if (other.id === me.id) continue;
+      for (const f of this.store.getOwnership(other.id)?.files ?? []) {
+        for (const s of f.symbols) {
+          if ((s.kind !== "function" && s.kind !== "method") || !(s.signatureChanged || s.change === "removed")) continue;
+          if (inAfter.has(short(s.name)) || inAfter.has(stemOf(f.path))) return true;
+        }
+      }
+      for (const d of this.ownership.detailsFor(other.id).values()) {
+        const parsed = d.newParsed;
+        if (!parsed) continue;
+        for (const call of parsed.calls) {
+          const isNew = d.status === "added" || !(d.oldText ?? "").includes(call.text) || (call.inSymbol !== undefined && d.changedSymbols.has(call.inSymbol));
+          if (isNew && inEither.has(call.callee)) return true;
+        }
+        for (const b of parsed.imports) if ((b.kind === "default" || b.kind === "namespace") && stemOf(b.source) === mine) return true;
+      }
+    }
+    return false;
   }
 
   /**

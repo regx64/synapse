@@ -7,7 +7,8 @@ import { similarity } from "./linediff.js";
 import { parseSource, type ParsedFile } from "./symbols.js";
 import { KeyedSerializer, isInside, nowIso, realpathLoose, toPosix } from "./util.js";
 
-const MAX_PARSE_BYTES = 1024 * 1024;
+/** Larger files are tracked as whole files: not parsed, and not given to the signature check. */
+export const MAX_PARSE_BYTES = 1024 * 1024;
 
 export interface FileDetail {
   path: string;
