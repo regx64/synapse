@@ -20,9 +20,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, platform: linux, arch: x64 }
+          # 22.04: the .deb step runs Chromium's dpkg-shlibdeps.pl, which fails with 24.04's Dpkg modules.
+          - { os: ubuntu-22.04, platform: linux, arch: x64 }
           - { os: macos-latest, platform: darwin, arch: arm64 }
-          - { os: macos-13, platform: darwin, arch: x64 }
+          # Intel Macs: macos-13 is retired.
+          - { os: macos-15-intel, platform: darwin, arch: x64 }
           - { os: windows-latest, platform: win32, arch: x64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
