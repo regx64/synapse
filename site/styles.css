@@ -1,7 +1,8 @@
 /*
  * Synapse site. Follows site/DESIGN.md (getdesign.md's analysis of Apple's
  * product pages) through design-tokens.css: one message per full-bleed tile,
- * light and dark tiles alternating as the only dividers, one blue accent,
+ * light and dark tiles alternating as the only dividers, one accent (kept
+ * black and white, like the app),
  * 600-weight headlines, 17px body, one shadow under product imagery, claims
  * footnoted in the footer. SF Pro where the system has it, then Inter (the
  * analysis's substitute); Hangul in Apple SD Gothic Neo or Pretendard.
@@ -12,6 +13,10 @@
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Apple SD Gothic Neo", "Pretendard Variable", "Pretendard", "Noto Sans KR", sans-serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Apple SD Gothic Neo", "Pretendard Variable", "Pretendard", "Noto Sans KR", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Pretendard Variable", monospace;
+  /* Black and white: Apple's one accent, in the project's own ink (the app is black and white too). */
+  --accent: var(--color-ink);
+  --accent-hover: var(--color-surface-black);
+  --accent-on-dark: var(--color-on-dark);
   --product-shadow: rgba(0, 0, 0, 0.22) 3px 5px 30px 0;
   --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --text-col: 980px;
@@ -33,7 +38,7 @@ img { max-width: 100%; height: auto; display: block; }
 code { font-family: var(--mono); font-size: 0.92em; letter-spacing: 0; }
 h1, h2, h3 { margin: 0; text-wrap: balance; }
 p, li { text-wrap: pretty; }
-:focus-visible { outline: 2px solid var(--color-primary-focus); outline-offset: 3px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: 12px; top: -48px; z-index: calc(var(--z-nav) + 1); background: var(--color-ink); color: var(--color-on-dark); padding: 8px 15px; border-radius: var(--radius-sm); font-size: var(--text-button-utility); text-decoration: none; transition: top 0.2s; }
 .skip:focus { top: 8px; }
@@ -54,18 +59,19 @@ p, li { text-wrap: pretty; }
 .subnav-name { font: var(--font-weight-tagline) var(--text-tagline) / var(--leading-tagline) var(--display); letter-spacing: var(--tracking-tagline); text-decoration: none; margin-right: auto; }
 .subnav-links { display: flex; gap: var(--spacing-lg); }
 .subnav-links a { font-size: var(--text-caption); letter-spacing: var(--tracking-caption); text-decoration: none; color: var(--color-ink-muted-80); }
-.subnav-links a:hover { color: var(--color-primary); }
+.subnav-links a:hover { color: var(--accent); }
 
 /* --- Buttons and links ------------------------------------------------------ */
-.btn-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 11px 22px; border-radius: var(--radius-pill); background: var(--color-primary); color: var(--color-on-primary); font: var(--font-weight-body) var(--text-body) / 1 var(--sans); letter-spacing: var(--tracking-body); text-decoration: none; transition: background 0.2s, transform 0.15s var(--ease); white-space: nowrap; }
-.btn-pill:hover { background: var(--color-primary-focus); }
+.btn-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 11px 22px; border-radius: var(--radius-pill); background: var(--accent); color: var(--color-on-primary); font: var(--font-weight-body) var(--text-body) / 1 var(--sans); letter-spacing: var(--tracking-body); text-decoration: none; transition: background 0.2s, transform 0.15s var(--ease); white-space: nowrap; }
+.btn-pill:hover { background: var(--accent-hover); }
 .btn-pill:active { transform: scale(0.95); }
 .btn-pill.small { min-height: 28px; padding: 4px 12px; font-size: 12px; }
 .btn-pill.large { min-height: 52px; padding: 14px 28px; font-size: var(--text-button-large); font-weight: var(--font-weight-button-large); }
-.link { color: var(--color-primary); text-decoration: none; font-size: var(--text-body); }
+.link { color: var(--accent); text-decoration: none; font-size: var(--text-body); font-weight: 600; }
 .link::after { content: " ›"; }
 .link:hover { text-decoration: underline; }
-.link.on-dark { color: var(--color-primary-on-dark); }
+.link.on-dark { color: var(--accent-on-dark); }
+.tile.dark :focus-visible { outline-color: var(--accent-on-dark); }
 .ctas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--spacing-md) var(--spacing-xl); margin-top: var(--spacing-xl); }
 sup { font-size: 0.55em; line-height: 0; vertical-align: super; margin-left: 2px; }
 sup a { text-decoration: none; color: inherit; opacity: 0.7; }
@@ -103,7 +109,7 @@ h2 { font: var(--font-weight-display-lg) clamp(34px, 5.6vw, 64px) / 1.08 var(--d
 .console { margin: clamp(40px, 6vw, 64px) auto 0; max-width: 760px; text-align: left; background: var(--color-canvas); border-radius: var(--radius-lg); box-shadow: var(--product-shadow); padding: var(--spacing-md) var(--spacing-md) var(--spacing-xs); }
 .console-top { display: flex; justify-content: space-between; align-items: center; padding: 0 var(--spacing-xs) var(--spacing-sm); font-size: 12px; color: var(--color-ink-muted-48); letter-spacing: 0; }
 .live { display: inline-flex; align-items: center; gap: 6px; }
-.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary); animation: blink 1.6s ease-in-out infinite; }
+.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 1.6s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
 .log { list-style: none; margin: 0; padding: 0; font: 13px/1.5 var(--mono); letter-spacing: 0; min-height: 300px; }
 .log li { display: grid; grid-template-columns: 4.4em minmax(0, 1fr) auto; column-gap: var(--spacing-sm); row-gap: 2px; align-items: baseline; padding: 10px var(--spacing-xs); border-top: 1px solid var(--color-divider-soft); border-radius: var(--radius-sm); transition: opacity 0.4s var(--ease), transform 0.4s var(--ease); }
