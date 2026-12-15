@@ -182,6 +182,55 @@ export class ClaimService {
     };
   }
 
+  /** Signature changes each agent has been told about when it read a file: agent → keys. */
+  private readonly readTold = new Map<string, Set<string>>();
+
+  /**
+   * Told before an edit is refused: when an agent reads a file that defines
+   * or calls a function another agent is changing the signature of (or
+   * removing), the new signature, so its new calls fit from the start.
+   * Each change is told to each agent once. Undefined when there is nothing
+   * new to tell (or claims are off). English: agents work in English.
+   */
+  async readNotice(agentId: string, filePath: string): Promise<string | undefined> {
+    if (this.mode() === "off") return undefined;
+    const me = this.store.getAgent(agentId);
+    if (!me) return undefined;
+    const abs = path.isAbsolute(filePath) ? filePath : path.join(me.worktree.path, filePath);
+    const rel = toPosix(path.relative(me.worktree.path, abs));
+    if (rel.startsWith("..") || !languageFor(rel)) return undefined;
+    const text = await fsp.readFile(abs, "utf8").catch(() => undefined);
+    const seen = this.readTold.get(agentId) ?? new Set<string>();
+    const lines: string[] = [];
+    for (const other of this.store.listAgents()) {
+      if (other.id === agentId) continue;
+      for (const f of this.store.getOwnership(other.id)?.files ?? []) {
+        for (const s of f.symbols) {
+          if ((s.kind !== "function" && s.kind !== "method") || !(s.signatureChanged || s.change === "removed")) continue;
+          const short = (s.name.includes(".") ? s.name.slice(s.name.lastIndexOf(".") + 1) : s.name).replace(/~\d+$/, "");
+          const esc = short.replace(/[$]/g, "\\$");
+          const calls = text !== undefined && new RegExp(s.kind === "method" ? `\\.${esc}\\s*\\(` : `(^|[^\\w$.])${esc}\\s*\\(`, "m").test(text);
+          if (f.path !== rel && !calls) continue;
+          const key = `${other.id}|${f.path}|${s.name}|${s.change === "removed" ? "removed" : (s.newSignature ?? "")}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const what =
+            s.change === "removed"
+              ? `is removing \`${s.name}\` from ${f.path}; do not add new calls to it`
+              : `is changing \`${s.name}\` in ${f.path} from \`${s.oldSignature ?? "?"}\` to \`${s.newSignature ?? "?"}\`; new calls you write should use the new signature`;
+          lines.push(`- ${other.name} ${what}.`);
+        }
+      }
+    }
+    this.readTold.set(agentId, seen);
+    if (!lines.length) return undefined;
+    return [
+      `Before you edit: ${rel} ${lines.length === 1 ? "touches a function" : "touches functions"} another agent is changing.`,
+      ...lines,
+      "Synapse stops calls that will not work once both changes are merged. Carry on with your task with this in mind.",
+    ].join("\n");
+  }
+
   /**
    * What to do about an overlap: refuse the first time (the agent is told
    * why and can work elsewhere); when the agent comes back to the same
@@ -195,6 +244,12 @@ export class ClaimService {
     seen.add(key);
     this.told.set(agentId, seen);
     this.waits.set(agentId, o);
+    // The refusal tells the new signature: no need to tell it again when the agent reads the file.
+    if (o.calls && o.calls.signatureOwner === o.holder) {
+      const read = this.readTold.get(agentId) ?? new Set<string>();
+      read.add(`${o.holder}|${o.path}|${o.calls.symbol}|${o.calls.removed ? "removed" : (o.calls.newSignature ?? "")}`);
+      this.readTold.set(agentId, read);
+    }
     return "refuse";
   }
 

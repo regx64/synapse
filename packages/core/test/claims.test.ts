@@ -211,3 +211,29 @@ test("an edit to a file another agent moved goes through; moving a file another 
     await core.close();
   }
 });
+
+test("an agent that reads a file calling a function another agent is changing is told the new signature, once", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });
+    await turn(core, "alpha", [{ edit: { path: "src/pricing.ts", find: "applyDiscount(total: number, percent: number)", replace: "applyDiscount(total: number, percent: number, cap: number)" } }]);
+    await core.refreshOwnership();
+    const said: string[] = [];
+    core.store.on("event", (e: { type: string; data?: { agentId?: string; phase?: string; guidance?: string } }) => {
+      if (e.type === "agent.output" && e.data?.agentId === "beta" && e.data.phase === "guidance" && e.data.guidance) said.push(e.data.guidance);
+    });
+    // Beta reads src/cart.ts (it calls applyDiscount) and carries on working: it is told, mid-turn.
+    core.agents.prompt("beta", JSON.stringify({ steps: [{ read: { path: "src/cart.ts" } }, { sleep: 3000 }] }));
+    const guidance = await waitFor(() => said[0], "read notice", 15_000);
+    assert.match(guidance, /Before you edit: src\/cart\.ts touches a function another agent is changing/);
+    assert.match(guidance, /Alpha is changing `applyDiscount` in src\/pricing\.ts from `\(total: number, percent: number\) : number` to `\(total: number, percent: number, cap: number\) : number`/);
+    await waitFor(() => (core.store.getAgent("beta")!.status === "idle" ? true : undefined), "beta idle", 30_000);
+    // Reading it again tells nothing new.
+    assert.equal(await core.claims.readNotice("beta", "src/cart.ts"), undefined);
+    // A file that neither defines nor calls it: nothing to tell.
+    assert.equal(await core.claims.readNotice("beta", "src/pricing.ts.missing"), undefined);
+  } finally {
+    await core.close();
+  }
+});

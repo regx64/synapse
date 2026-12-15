@@ -36,7 +36,12 @@ export interface AgentManagerDeps {
    * claims.ts): allowed, refused (the agent is told why), or asked of the person.
    */
   checkEdit?: (agentId: string, worktree: string, filePath: string | undefined, content: AcpDiffContent[] | undefined, raw: unknown) => Promise<EditVerdict>;
+  /** What to tell an agent that has just read a file (claims.ts readNotice), if anything. */
+  readNotice?: (agentId: string, filePath: string) => Promise<string | undefined>;
 }
+
+/** Reads close together are told in one interruption. */
+const READ_NOTICE_DELAY_MS = 1000;
 
 /** An ACP tool call's content, as far as edits go. */
 export type AcpDiffContent = { type?: string; path?: string; oldText?: string | null; newText?: string };
@@ -62,6 +67,8 @@ export class AgentManager {
   private readonly decidedEdits = new Map<string, number>();
   /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
   private readonly afterTool = new Set<string>();
+  /** Notices waiting to be told to an agent, and the timer that tells them. */
+  private readonly readNotices = new Map<string, { texts: string[]; timer: NodeJS.Timeout }>();
 
   constructor(private readonly deps: AgentManagerDeps) {}
 
@@ -532,6 +539,7 @@ export class AgentManager {
 
   private async readTextFile(agentId: string, p: { path: string; line?: number; limit?: number }): Promise<{ content: string }> {
     const abs = this.resolveAgentPath(agentId, p.path, "read");
+    this.noticeRead(agentId, abs);
     let content = await fsp.readFile(abs, "utf8");
     if (p.line !== undefined || p.limit !== undefined) {
       const lines = content.split("\n");
@@ -539,6 +547,42 @@ export class AgentManager {
       content = lines.slice(start, p.limit !== undefined ? start + p.limit : undefined).join("\n");
     }
     return { content };
+  }
+
+  /**
+   * Tells an agent in a turn, once and right away, about signature changes
+   * that touch a file it just read (deps.readNotice), so its next edit fits
+   * them instead of being refused. Reads within READ_NOTICE_DELAY_MS are told
+   * together, in one interruption.
+   */
+  private noticeRead(agentId: string, filePath: string): void {
+    if (!this.deps.readNotice) return;
+    this.deps
+      .readNotice(agentId, filePath)
+      .then((text) => {
+        if (!text) return;
+        const pending = this.readNotices.get(agentId);
+        if (pending) {
+          pending.texts.push(text);
+          return;
+        }
+        // Only within the turn that read the file: a turn that ended has nothing to interrupt.
+        const turnAt = this.store.getAgent(agentId)?.turn?.startedAt;
+        const timer = setTimeout(() => {
+          const texts = this.readNotices.get(agentId)?.texts ?? [];
+          this.readNotices.delete(agentId);
+          const a = this.store.getAgent(agentId);
+          if (!texts.length || !a || (a.status !== "working" && a.status !== "awaiting-approval") || a.turn?.startedAt !== turnAt) return;
+          try {
+            this.steer(agentId, texts.join("\n\n").slice(0, MAX_GUIDANCE - 100), "now");
+          } catch (err) {
+            this.deps.log(`could not tell ${agentId} about signature changes: ${(err as Error).message}`);
+          }
+        }, READ_NOTICE_DELAY_MS);
+        timer.unref?.();
+        this.readNotices.set(agentId, { texts: [text], timer });
+      })
+      .catch((err: Error) => this.deps.log(`read notice for ${agentId} failed: ${err.message}`));
   }
 
   private async writeTextFile(agentId: string, p: { path: string; content: string }): Promise<null> {
@@ -678,6 +722,8 @@ export class AgentManager {
         };
         if (idx >= 0) calls[idx] = next;
         else calls.push(next);
+        // The agent's own read tool: what it reads may touch another agent's signature change.
+        if (next.kind === "read" && !prev && next.status !== "failed") for (const loc of next.locations ?? []) this.noticeRead(agentId, loc);
         const key = `${agentId}:${u.toolCallId}`;
         if (u.rawInput !== undefined) this.toolInputs.set(key, u.rawInput);
         if (next.status === "completed" && next.kind === "execute" && (!prev || prev.status !== "completed")) {

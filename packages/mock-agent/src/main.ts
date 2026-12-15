@@ -23,6 +23,7 @@ import { JsonRpcPeer } from "@synapse/protocol";
  *   {"edit": {"path": "rel", "find": "x", "replace": "y"}}            ("ask": true: asks permission first, with the diff, like a real agent)
  *   {"ask": {"title": "Run npm test?", "kind": "execute"}}   stops the turn if rejected
  *   {"sleep": 100}
+ *   {"read": {"path": "rel"}}             reads a file with the agent's own read tool (a "read" tool call)
  *   {"run": {"command": "npm test", "title": "Run tests"}}   asks permission like a real agent, then reports
  *   {"mcp": {"tool": "synapse_send_message", "args": {...}}}  calls a tool on the session's MCP server
  */
@@ -36,6 +37,7 @@ type Step =
   | { edit: { path: string; find: string; replace: string; ask?: boolean } }
   | { ask: { title: string; kind?: string } }
   | { sleep: number }
+  | { read: { path: string } }
   | { run: { command: string; title?: string; ask?: boolean } }
   | { mcp: { server?: string; tool: string; args?: Record<string, unknown> } };
 
@@ -181,6 +183,11 @@ async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpSe
     update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: step.think } });
   } else if ("plan" in step) {
     update(sessionId, { sessionUpdate: "plan", entries: step.plan.map((p) => (typeof p === "string" ? { content: p, status: "pending", priority: "medium" } : { content: p.content, status: p.status ?? "pending", priority: "medium" })) });
+  } else if ("read" in step) {
+    const abs = path.resolve(cwd, step.read.path);
+    const toolCallId = `t${nextTool++}`;
+    update(sessionId, { sessionUpdate: "tool_call", toolCallId, title: `Read ${step.read.path}`, kind: "read", status: "in_progress", locations: [{ path: abs }] });
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
   } else if ("sleep" in step) {
     // Like a real agent, stop waiting as soon as the turn is cancelled.
     const until = Date.now() + step.sleep;

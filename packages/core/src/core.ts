@@ -115,6 +115,7 @@ export class SynapseCore {
       },
       mcpServerFor: (id) => this.mcpServerFor(id),
       checkEdit: (id, worktree, filePath, content, raw) => this.checkEdit(id, worktree, filePath, content, raw),
+      readNotice: (id, filePath) => this.claims.readNotice(id, filePath),
     });
     this.claims = new ClaimService(this.store, this.ownership, this.repoRoot, () => this.config.claims ?? "refuse");
     this.combinedTests = new CombinedTests(this.store, this.repoRoot, () => this.config, this.log, () => this.scheduleConflictCheck());

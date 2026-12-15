@@ -144,6 +144,12 @@ of that name; otherwise it could be any of them and is left to the tests.
 On cases built from 280 real functions this caught all 430 calls that no
 longer fit and stopped none of 759 that did ([experiment E5](experiments.md#e5-does-the-signature-rule-catch-real-breaks-and-only-those)).
 
+Before it comes to a refusal: when an agent reads a file that defines or
+calls a function another agent is changing the signature of (or removing),
+Synapse tells it the new signature right then, in the turn it is working in,
+so the calls it writes next fit. Each change is told to each agent once, and
+reads close together are told in one message.
+
 `"claims"` in `synapse.config.json`: `"refuse"` (default), `"ask"` (you
 always decide), or `"off"` (edits go through; conflicts are still
 reported). Edits are checked when the agent asks permission for them or
