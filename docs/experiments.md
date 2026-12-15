@@ -143,7 +143,7 @@ the three refuse runs, so this shows the mechanism working end to end, not
 a rate. A paid key, more runs, and more pairs of tasks are needed for
 numbers to compare with E1.
 
-### E2b: the same, with more runs and a no-tool arm (plan, written before the runs)
+### E2b: the same, with more runs and a no-tool arm (plan written before the runs; results below)
 
 E2 was too small to tell the modes apart (3 runs each, 2 cut short by a free
 key's quota). E2b runs it again with:
@@ -165,6 +165,44 @@ key's quota). E2b runs it again with:
   them; the free key costs nothing in money).
 - A run that hits the key's quota is rested and run once more; if it hits it
   again, it is reported as cut short, not dropped.
+
+**Results (stopped at 8 of 30 runs).** The runs were stopped after 8: on the
+free key, two agents working at once keep hitting the per-minute quota, and
+the session's background job ends after two hours. Raw results:
+`bench/live-claims/results-e2b.json`.
+
+| Arm | Runs | Both tasks on main | Task A | Task B | `node test.js` passes | Cut short by the quota |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| refuse | 3 | 0 | 0 | 3 | 3 | 2 |
+| off | 3 | 0 | 3 | 0 | 3 | 0 |
+| none | 2 | 1 | 2 | 1 | 2 | 1 |
+
+- **off**: in all 3 runs both agents finished, Alpha's work merged, and
+  Beta's work did not merge cleanly on top of it, so task B never reached
+  main.
+- **none**: in run 2 both agents ended without an error and the tests
+  passed, but B's validation was not in the shared folder at the end; A's
+  cap was. The runner did not keep the agents' messages for this arm, so
+  whether A's write replaced B's or B's never stuck cannot be told; either
+  way nothing reported the loss. In run 1 (cut short: A's last request hit
+  the quota) both tasks were in the folder.
+- **refuse**: in runs 2 and 3 Alpha stopped on the quota after one edit was
+  refused, so task A never landed. In run 1, with no quota trouble, Alpha's
+  edit was refused once; on its second turn Alpha reported checking the
+  percent validation (Beta's task) and merged without the cap. The refusal
+  sent Alpha off its own task instead of back to it. That is a fault in
+  Synapse's refusal guidance, found here; it is not fixed yet.
+- Time and tokens: refuse 50–249 s and 123k–571k tokens a run; off 68–71 s
+  and 189k–223k; none 59–72 s and 101k–285k (as the agents report them).
+
+**What this does and does not show.** Eight runs, five of them clean, are
+too few to rank the arms, and the quota hits fall unevenly (two of three
+refuse runs). Two failure modes showed up: without
+stopping, the second agent's work does not merge (`off`, 3 of 3); and with
+no tool, one task can go missing without any error (`none`, 1 of 2). The
+run that `refuse` got to finish shows the refusal message needs work. A fair
+comparison needs a paid key or one agent at a time, and at least 10 runs
+per arm.
 
 ## E3: where start-up time goes
 
