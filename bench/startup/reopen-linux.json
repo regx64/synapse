@@ -1,0 +1,44 @@
+{
+  "reopen": [
+    {
+      "run": 1,
+      "shown": 379,
+      "secondInstanceExited": 1357,
+      "memoryOpenMB": 1793,
+      "memoryWaitingMB": 1886
+    },
+    {
+      "run": 2,
+      "shown": 368,
+      "secondInstanceExited": 1350,
+      "memoryOpenMB": 1793,
+      "memoryWaitingMB": 1916
+    },
+    {
+      "run": 3,
+      "shown": 370,
+      "secondInstanceExited": 1359,
+      "memoryOpenMB": 1793,
+      "memoryWaitingMB": 1888
+    },
+    {
+      "run": 4,
+      "shown": 391,
+      "secondInstanceExited": 1376,
+      "memoryOpenMB": 1793,
+      "memoryWaitingMB": 1888
+    },
+    {
+      "run": 5,
+      "shown": 368,
+      "secondInstanceExited": 1354,
+      "memoryOpenMB": 1793,
+      "memoryWaitingMB": 1889
+    }
+  ],
+  "summary": {
+    "shown": 370,
+    "memoryWaitingMB": 1888,
+    "memoryOpenMB": 1793
+  }
+}

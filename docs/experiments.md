@@ -214,6 +214,34 @@ run on the same machine:
 - The memory does not go down while the window is hidden: it is the cost
   of the mode, which is why it is off by default.
 
+**On macOS and Windows.** The development builds now run both benchmarks
+on every OS (`.github/workflows/dev-build.yml`), on GitHub's hosted runners
+(macOS 15 on Apple silicon, Windows Server x64, Ubuntu x64 under Xvfb).
+Medians of the 4 warm starts and of 5 reopens, one run each (raw:
+`bench/startup/`):
+
+| | macOS (arm64) | Windows (x64) | Linux (x64) |
+| --- | ---: | ---: | ---: |
+| Window on screen | 1.40 s | 0.36 s | 0.57 s |
+| Workbench | 2.61 s | 1.19 s | 1.94 s |
+| synapse-core serving | 3.75 s | 2.35 s | 2.58 s |
+| Home tab drawn | 4.07 s | 2.57 s | 3.24 s |
+| First start (fresh profile), home tab | 5.80 s | 4.48 s | 6.11 s |
+| **Stay running: window back on screen** | **0.60 s** | **0.27 s** | **0.37 s** |
+| Memory while closed (open) | 1,853 MB (1,817) | 1,587 MB (1,538) | 1,888 MB (1,793) |
+
+- Stay running brings the window back in under 0.6 s on all three, against
+  2.6–4.1 s for a warm start. On macOS this is the time for a second launch
+  of the binary; clicking the dock icon does not start a second process.
+- The second launch takes longer to exit than to hand over (1.5 s on macOS,
+  2.2 s on Windows, 1.4 s on Linux); the window is already back by then.
+- Hosted runners are shared virtual machines without a GPU, so absolute
+  times on a real laptop will differ; the macOS runner was the slowest.
+- The first two attempts never finished on macOS and Windows: Playwright's
+  `close()` does not return there once the editor is running. The bench now
+  ends the app's process tree when `close()` has not returned in 20 s, and
+  every wait has a limit.
+
 ## E4: large repositories, and real parallel branches
 
 **Question.** Do E1's results hold on large codebases, and on branches that

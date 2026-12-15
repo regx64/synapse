@@ -185,7 +185,7 @@
       <li id="fn2">12개 저장소의 실제 편집 5,040개를 앱이 쓰는 검사 함수로 잰 시간(실험 E6). 저장소별 중앙값 0–13ms, 99번째 백분위수 최대 383ms(vscode), 가장 오래 걸린 편집 1.5초. 클라우드 환경 1회 측정입니다.</li>
       <li id="fn3">파일 단위: 같은 파일을 고치면 막음. 함수 단위: 같은 함수를 고치면 막음. 줄 단위: 바꾼 줄이 겹치거나 맞닿으면 막음. Synapse: 줄이 맞닿을 때 git으로 합쳐 보고 충돌이 새로 생길 때만 막으며, 옮긴 파일을 따라갑니다.</li>
       <li id="fn4">7개 저장소의 실제 함수 280개로 만든 사례(실험 E5). 기준은 인자 수입니다. 수신 객체의 타입이 코드에 없는 호출은 100개 중 76개를 잡고, 나머지는 같은 이름의 메서드가 여러 타입에 있어 코드만으로는 알 수 없는 경우입니다.</li>
-      <li id="fn5">설정 <code>window.stayRunning</code>. Linux 빌드, GPU 없는 4코어 클라우드 환경, 5회 중앙값(실험 E3). 닫아 둔 동안에도 메모리를 쓰며, Linux에서만 측정했습니다.</li>
+      <li id="fn5">설정 <code>window.stayRunning</code>. Linux 빌드, GPU 없는 4코어 클라우드 환경, 5회 중앙값(실험 E3). GitHub 호스팅 러너에서는 macOS(Apple 칩) 0.60초, Windows 0.27초, Linux 0.37초였습니다. 닫아 둔 동안에도 메모리(1.6–1.9GB)를 그대로 씁니다.</li>
     </ol>
     <div class="footer-cols">
       <div><h3>문서</h3><a href="https://github.com/regx64/synapse/blob/main/docs/user-guide.md">설명서</a><a href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">실험</a></div>
