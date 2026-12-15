@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as path from "node:path";
-import type { AddAgentParams, AgentIcon, AgentPolicy, AgentState, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
+import type { AddAgentParams, AgentIcon, AgentPayer, AgentPolicy, AgentState, TurnUsage, UsageCost, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
 import { AGENT_ICONS, CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import { AcpAgentProcess, type AcpMcpServerStdio, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpPlanUpdate, type AcpSessionUpdate, type AcpToolCallUpdate } from "./acp.js";
 import type { StateStore } from "./store.js";
@@ -38,6 +38,48 @@ export interface AgentManagerDeps {
   checkEdit?: (agentId: string, worktree: string, filePath: string | undefined, content: AcpDiffContent[] | undefined, raw: unknown) => Promise<EditVerdict>;
   /** What to tell an agent that has just read a file (claims.ts readNotice), if anything. */
   readNotice?: (agentId: string, filePath: string) => Promise<string | undefined>;
+}
+
+/** Credentials agents read from their environment, most specific first: what each one bills. */
+const CREDENTIALS: { variable: string; kind: AgentPayer["kind"]; label: string }[] = [
+  { variable: "CLAUDE_CODE_USE_BEDROCK", kind: "cloud", label: "Amazon Bedrock" },
+  { variable: "CLAUDE_CODE_USE_VERTEX", kind: "cloud", label: "Google Vertex AI" },
+  { variable: "GOOGLE_GENAI_USE_VERTEXAI", kind: "cloud", label: "Google Vertex AI" },
+  { variable: "ANTHROPIC_API_KEY", kind: "api-key", label: "Anthropic API key" },
+  { variable: "CODEX_API_KEY", kind: "api-key", label: "OpenAI API key" },
+  { variable: "OPENAI_API_KEY", kind: "api-key", label: "OpenAI API key" },
+  { variable: "GEMINI_API_KEY", kind: "api-key", label: "Gemini API key" },
+  { variable: "GOOGLE_API_KEY", kind: "api-key", label: "Google API key" },
+];
+/** Which credentials each preset's agent reads (others it ignores). */
+const PRESET_CREDENTIALS: Record<string, string[]> = {
+  claude: ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_API_KEY"],
+  codex: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+  gemini: ["GOOGLE_GENAI_USE_VERTEXAI", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
+};
+
+/**
+ * Whose account an agent's turns are billed to, from the credentials it will
+ * find in its environment: names and where they come from, never values.
+ * Without one, the agent uses its own sign-in (or, for the mock, nothing).
+ */
+export function payerOf(preset: string | undefined, agentEnv: Record<string, string>, coreEnv: NodeJS.ProcessEnv = process.env): AgentPayer | undefined {
+  if (preset === "mock") return undefined;
+  const wanted = PRESET_CREDENTIALS[preset ?? ""];
+  for (const c of CREDENTIALS) {
+    if (wanted && !wanted.includes(c.variable)) continue;
+    const from = agentEnv[c.variable] ? "agent" : coreEnv[c.variable] ? "environment" : undefined;
+    if (from) return { kind: c.kind, label: c.label, variable: c.variable, from };
+  }
+  return { kind: "sign-in", label: "the agent's own sign-in" };
+}
+
+/** The cost of a turn: how much the session's cumulative cost grew. */
+function costDelta(before: UsageCost | undefined, after: UsageCost | undefined): UsageCost | undefined {
+  if (!after) return undefined;
+  if (before && before.currency !== after.currency) return undefined;
+  const amount = Math.max(0, after.amount - (before?.amount ?? 0));
+  return { amount: Math.round(amount * 1e6) / 1e6, currency: after.currency };
 }
 
 /** What agents and their APIs say when an account's usage, quota or rate limit is reached. */
@@ -82,6 +124,8 @@ export class AgentManager {
   private readonly afterTool = new Set<string>();
   /** The end of each agent's stderr during its current turn. */
   private readonly stderrTail = new Map<string, string>();
+  /** The session's cost when each agent's current turn began. */
+  private readonly costAtTurnStart = new Map<string, UsageCost | undefined>();
   /** Notices waiting to be told to an agent, and the timer that tells them. */
   private readonly readNotices = new Map<string, { texts: string[]; timer: NodeJS.Timeout }>();
 
@@ -172,7 +216,7 @@ export class AgentManager {
       this.store.updateAgent(id, { status: "error", error: message });
       throw new RpcError(ErrorCodes.InvalidParams, message);
     }
-    this.store.updateAgent(id, { status: "starting", error: undefined });
+    this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
     const proc = new AcpAgentProcess(
       {
         command: agent.command,
@@ -255,6 +299,7 @@ export class AgentManager {
     const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
     this.afterTool.delete(id);
     this.stderrTail.delete(id);
+    this.costAtTurnStart.set(id, agent.usage?.cost);
     this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}` });
     this.runTurn(id, proc, full);
@@ -377,9 +422,20 @@ export class AgentManager {
     // Out of usage: the person can hand the work to another agent (alerts.ts).
     const limit = stopReason === "cancelled" ? undefined : usageLimitIn(error, this.stderrTail.get(id), (agent.lastMessage ?? "").slice(-600));
     this.stderrTail.delete(id);
+    // What the turn used: the growth of the session's cost, and the tokens its response reported.
+    const u = proc.lastUsage;
+    const tokens = u && Number.isFinite(u.totalTokens) ? { total: u.totalTokens ?? 0, input: u.inputTokens ?? 0, output: u.outputTokens ?? 0 } : undefined;
+    const turnUsage: TurnUsage | undefined = (() => {
+      const cost = costDelta(this.costAtTurnStart.get(id), agent.usage?.cost);
+      return cost || tokens ? { cost, tokens } : undefined;
+    })();
+    const usage = tokens
+      ? { ...agent.usage, tokens: { total: (agent.usage?.tokens?.total ?? 0) + tokens.total, input: (agent.usage?.tokens?.input ?? 0) + tokens.input, output: (agent.usage?.tokens?.output ?? 0) + tokens.output } }
+      : agent.usage;
     this.store.updateAgent(id, {
       status: proc.running ? "idle" : "stopped",
-      turn: agent.turn ? { ...agent.turn, endedAt: nowIso(), stopReason } : undefined,
+      usage,
+      turn: agent.turn ? { ...agent.turn, endedAt: nowIso(), stopReason, usage: turnUsage } : undefined,
       error,
       usageLimit: limit ? { at: nowIso(), detail: limit, savedAt: this.store.getOwnership(id)?.updatedAt } : undefined,
     });
@@ -398,6 +454,7 @@ export class AgentManager {
         error: undefined,
         turn: { prompt: turn?.prompt ?? text, startedAt: turn?.startedAt ?? nowIso(), steered: (turn?.steered ?? 0) + 1, purpose: turn?.purpose },
       });
+      this.costAtTurnStart.set(id, this.store.getAgent(id)?.usage?.cost);
       this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}` });
       this.runTurn(id, proc, text);
       return;
@@ -766,6 +823,14 @@ export class AgentManager {
         if (next.status === "completed" && (next.kind === "edit" || next.kind === "delete" || next.kind === "move" || next.kind === "execute")) {
           this.deps.onFilesChanged(agentId);
         }
+        return;
+      }
+      case "usage_update": {
+        // The session's context and cumulative cost, as the agent reports them.
+        const u = update as { used?: number; size?: number; cost?: { amount?: number; currency?: string } | null };
+        const cost = u.cost && Number.isFinite(u.cost.amount) && u.cost.currency ? { amount: Number(u.cost.amount), currency: String(u.cost.currency) } : agent.usage?.cost;
+        const context = Number.isFinite(u.used) && Number.isFinite(u.size) ? { used: Number(u.used), size: Number(u.size) } : agent.usage?.context;
+        this.patchQuietly(agentId, { usage: { ...agent.usage, cost, context } });
         return;
       }
       case "plan": {

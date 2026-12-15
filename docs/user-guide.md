@@ -81,6 +81,19 @@ square, triangle, diamond, hexagon, star, bolt, heart, leaf, moon, flag).
 The mark shows wherever the agent's dot did. **Default** puts the grey
 back. Over the API: `agents.setAppearance`.
 
+### Who pays, and what it cost
+
+Under an agent's name: whose account its turns are billed to, and what the
+last turn and the session cost. The account comes from the credentials the
+agent will find when it starts: an API key (named, with whether it is set
+for this agent only or in Synapse's own environment, never its value), a
+cloud provider (Amazon Bedrock, Google Vertex AI), or else the agent's own
+sign-in. Cost and tokens are what the agent reports over ACP (a session's
+cumulative cost in `usage_update`, a turn's tokens in its response); an
+agent that reports neither shows the account only. Synapse never handles
+credentials or pays for turns. In the state: `payer`, `usage`, and
+`turn.usage` on each agent.
+
 ## Ownership and conflicts
 
 Synapse parses changed files with tree-sitter (TypeScript, JavaScript,

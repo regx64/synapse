@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { usageLimitIn } from "../src/agents.js";
+import { payerOf, usageLimitIn } from "../src/agents.js";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -182,6 +182,33 @@ test("a turn that ends on a usage limit marks the agent, and its next turn clear
     core.agents.prompt("alpha", JSON.stringify({ steps: [{ say: "ok" }] }));
     a = await idle();
     assert.equal(a.usageLimit, undefined);
+  } finally {
+    await core.close();
+  }
+});
+
+test("payer and usage: whose credentials an agent uses, and what each turn cost", async () => {
+  // Names and where they come from, never values; the mock pays nothing.
+  assert.deepEqual(payerOf("claude", { ANTHROPIC_API_KEY: "sk-secret" }, {}), { kind: "api-key", label: "Anthropic API key", variable: "ANTHROPIC_API_KEY", from: "agent" });
+  assert.deepEqual(payerOf("claude", {}, { CLAUDE_CODE_USE_VERTEX: "1", ANTHROPIC_API_KEY: "x" }), { kind: "cloud", label: "Google Vertex AI", variable: "CLAUDE_CODE_USE_VERTEX", from: "environment" });
+  assert.deepEqual(payerOf("gemini", {}, { OPENAI_API_KEY: "x" }), { kind: "sign-in", label: "the agent's own sign-in" });
+  assert.equal(payerOf("mock", {}, {}), undefined);
+  assert.ok(!JSON.stringify(payerOf("claude", { ANTHROPIC_API_KEY: "sk-secret" }, {})).includes("sk-secret"));
+
+  const { makeRepo, SHOP, waitFor } = await import("../src/testing.js");
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    const idle = () => waitFor(() => (core.store.getAgent("alpha")!.status === "idle" ? core.store.getAgent("alpha")! : undefined), "alpha idle", 20_000);
+    core.agents.prompt("alpha", JSON.stringify({ steps: [{ usage: { cost: 0.05, tokens: 1000 } }, { say: "one" }] }));
+    let a = await idle();
+    assert.deepEqual(a.turn?.usage, { cost: { amount: 0.05, currency: "USD" }, tokens: { total: 1000, input: 800, output: 200 } });
+    core.agents.prompt("alpha", JSON.stringify({ steps: [{ usage: { cost: 0.125, tokens: 500 } }, { say: "two" }] }));
+    a = await idle();
+    assert.deepEqual(a.turn?.usage?.cost, { amount: 0.075, currency: "USD" });
+    assert.deepEqual(a.usage?.cost, { amount: 0.125, currency: "USD" });
+    assert.deepEqual(a.usage?.tokens, { total: 1500, input: 1200, output: 300 });
+    assert.deepEqual(a.usage?.context, { used: 12000, size: 200000 });
   } finally {
     await core.close();
   }

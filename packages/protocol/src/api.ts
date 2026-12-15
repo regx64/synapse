@@ -106,7 +106,7 @@ export interface AgentState extends Omit<AgentConfig, "env"> {
   agentInfo?: { name?: string; version?: string };
   error?: string;
   /** The current or last prompt. `steered` counts guidance turns that continued it. */
-  turn?: { prompt: string; startedAt: string; endedAt?: string; stopReason?: string; steered?: number; purpose?: TurnPurpose };
+  turn?: { prompt: string; startedAt: string; endedAt?: string; stopReason?: string; steered?: number; purpose?: TurnPurpose; usage?: TurnUsage };
   /** Guidance from the person waiting to be given to the agent (see agents.steer). */
   guidance?: Guidance[];
   /** Tail of the agent's last message, for the board. */
@@ -116,6 +116,10 @@ export interface AgentState extends Omit<AgentConfig, "env"> {
   toolCalls: ToolCallSummary[];
   /** The tests last run in this agent's worktree (after a turn, or on request). */
   tests?: AgentTests;
+  /** Whose account the agent's turns are billed to (credential names only, never their values). */
+  payer?: AgentPayer;
+  /** What the agent reported its session has used so far (ACP usage_update and prompt usage). */
+  usage?: AgentUsage;
   /** Set when the agent's last turn stopped on a usage, quota or rate limit (cleared by its next turn). */
   usageLimit?: { at: string; detail: string; savedAt?: string };
   createdAt: string;
@@ -170,6 +174,46 @@ export interface OwnedSymbol {
   newSignature?: string;
   /** Range in the agent's worktree version of the file (absent when removed). */
   range?: Range;
+}
+
+/** Whose account pays for an agent's turns. */
+export interface AgentPayer {
+  /** "api-key": an API key; "cloud": a cloud provider's credentials (Bedrock, Vertex AI); "sign-in": the agent's own login. */
+  kind: "api-key" | "cloud" | "sign-in";
+  /** e.g. "Anthropic API key", "Google Vertex AI", "the agent's own sign-in". */
+  label: string;
+  /** The variable that carries it, e.g. ANTHROPIC_API_KEY. */
+  variable?: string;
+  /** "agent": set for this agent only; "environment": Synapse's own environment, shared by agents. */
+  from?: "agent" | "environment";
+}
+
+export interface UsageCost {
+  amount: number;
+  /** ISO 4217 code ("USD") or another unit ("credits"). */
+  currency: string;
+}
+
+export interface UsageTokens {
+  total: number;
+  input: number;
+  output: number;
+}
+
+/** A session's usage so far, as the agent reports it. */
+export interface AgentUsage {
+  /** Cumulative cost of the session. */
+  cost?: UsageCost;
+  /** Tokens summed over the turns that reported them. */
+  tokens?: UsageTokens;
+  /** Tokens in context and the window size. */
+  context?: { used: number; size: number };
+}
+
+/** What one turn used: cost from the change in the session's cost, tokens as the turn reported them. */
+export interface TurnUsage {
+  cost?: UsageCost;
+  tokens?: UsageTokens;
 }
 
 export interface FileChange {

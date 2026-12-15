@@ -92,6 +92,8 @@ export class AcpAgentProcess extends EventEmitter {
   private peer?: JsonRpcPeer;
   sessionId?: string;
   initResult?: InitializeResult;
+  /** Token usage the last prompt response reported (ACP PromptResponse.usage), if any. */
+  lastUsage?: { totalTokens?: number; inputTokens?: number; outputTokens?: number };
 
   constructor(
     private readonly opts: AcpAgentOptions,
@@ -170,10 +172,12 @@ export class AcpAgentProcess extends EventEmitter {
   /** Runs one prompt turn. Resolves with the stop reason when the turn ends. */
   async prompt(text: string): Promise<string> {
     if (!this.peer || !this.sessionId) throw new Error(`${this.opts.label}: not started`);
-    const r = await this.peer.request<{ stopReason: string }>("session/prompt", {
+    this.lastUsage = undefined;
+    const r = await this.peer.request<{ stopReason: string; usage?: AcpAgentProcess["lastUsage"] | null }>("session/prompt", {
       sessionId: this.sessionId,
       prompt: [{ type: "text", text }],
     });
+    this.lastUsage = r?.usage ?? undefined;
     return r?.stopReason ?? "end_turn";
   }
 

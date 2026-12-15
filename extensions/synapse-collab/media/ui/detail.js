@@ -55,6 +55,7 @@
           h("div", { class: "col tight grow" }, [
             h("div", { class: "row" }, [h("h1", { class: "name" }, [a.name]), statusEl(st), testsEl(a)]),
             h("div", { class: "mono tiny muted ell" }, [[a.agentInfo?.name || a.preset, a.worktree.branch].filter(Boolean).join(" · ")]),
+            billing(a),
           ]),
           running
             ? busy
@@ -90,6 +91,21 @@
     root.append(renderComposer(a, busy, running));
     if (tab === "conversation" && stickToBottom) body.scrollTop = body.scrollHeight;
     else body.scrollTop = prevScroll;
+  }
+
+  /** Who pays for this agent's turns, and what the last turn and the session cost, as the agent reported them. */
+  function billing(a) {
+    const parts = [];
+    if (a.payer) {
+      const who = a.payer.kind === "sign-in" ? t("billing.signIn") : a.payer.variable ? `${a.payer.label} (${a.payer.variable}${a.payer.from === "agent" ? `, ${t("billing.thisAgent")}` : ""})` : a.payer.label;
+      parts.push(t("billing.payer", who));
+    }
+    const money = (c) => (c ? (c.currency === "USD" ? `$${c.amount.toFixed(c.amount < 1 ? 3 : 2)}` : `${c.amount} ${c.currency}`) : "");
+    const tokens = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
+    const turn = a.turn && a.turn.usage;
+    if (turn && (turn.cost || turn.tokens)) parts.push(t("billing.turn", [money(turn.cost), turn.tokens ? t("billing.tokens", tokens(turn.tokens.total)) : ""].filter(Boolean).join(" · ")));
+    if (a.usage && a.usage.cost) parts.push(t("billing.session", money(a.usage.cost)));
+    return parts.length ? h("div", { class: "tiny muted ell", title: t("billing.hint") }, [parts.join(" · ")]) : null;
   }
 
   function renderConversation(body, a, state) {

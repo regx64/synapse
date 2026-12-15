@@ -24,6 +24,7 @@ import { JsonRpcPeer } from "@synapse/protocol";
  *   {"ask": {"title": "Run npm test?", "kind": "execute"}}   stops the turn if rejected
  *   {"sleep": 100}
  *   {"read": {"path": "rel"}}             reads a file with the agent's own read tool (a "read" tool call)
+ *   {"usage": {"cost": 0.12, "tokens": 1500}}  reports the session's cumulative cost (usage_update) and this turn's tokens
  *   {"run": {"command": "npm test", "title": "Run tests"}}   asks permission like a real agent, then reports
  *   {"mcp": {"tool": "synapse_send_message", "args": {...}}}  calls a tool on the session's MCP server
  */
@@ -38,6 +39,7 @@ type Step =
   | { ask: { title: string; kind?: string } }
   | { sleep: number }
   | { read: { path: string } }
+  | { usage: { cost?: number; currency?: string; tokens?: number } }
   | { run: { command: string; title?: string; ask?: boolean } }
   | { mcp: { server?: string; tool: string; args?: Record<string, unknown> } };
 
@@ -86,12 +88,16 @@ peer.onRequest("session/prompt", async (p: { sessionId: string; prompt: { type: 
   session.cancelled = false;
   const text = p.prompt.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
   const steps = stepsFor(text);
+  // Tokens this turn reports in its response (a "usage" step).
+  let tokens: number | undefined;
+  const done = (stopReason: string) => (tokens !== undefined ? { stopReason, usage: { totalTokens: tokens, inputTokens: Math.round(tokens * 0.8), outputTokens: tokens - Math.round(tokens * 0.8) } } : { stopReason });
   for (const step of steps) {
-    if (session.cancelled) return { stopReason: "cancelled" };
+    if (session.cancelled) return done("cancelled");
+    if ("usage" in step && step.usage.tokens !== undefined) tokens = (tokens ?? 0) + step.usage.tokens;
     const ok = await run(p.sessionId, session.cwd, step, session.mcpServers);
-    if (!ok) return { stopReason: "end_turn" };
+    if (!ok) return done("end_turn");
   }
-  return { stopReason: session.cancelled ? "cancelled" : "end_turn" };
+  return done(session.cancelled ? "cancelled" : "end_turn");
 });
 
 function stepsFor(text: string): Step[] {
@@ -183,6 +189,8 @@ async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpSe
     update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: step.think } });
   } else if ("plan" in step) {
     update(sessionId, { sessionUpdate: "plan", entries: step.plan.map((p) => (typeof p === "string" ? { content: p, status: "pending", priority: "medium" } : { content: p.content, status: p.status ?? "pending", priority: "medium" })) });
+  } else if ("usage" in step) {
+    if (step.usage.cost !== undefined) update(sessionId, { sessionUpdate: "usage_update", used: 12000, size: 200000, cost: { amount: step.usage.cost, currency: step.usage.currency ?? "USD" } });
   } else if ("read" in step) {
     const abs = path.resolve(cwd, step.read.path);
     const toolCallId = `t${nextTool++}`;
