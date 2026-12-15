@@ -378,3 +378,77 @@ Run it again:
 npm run build
 node bench/signature-cases/run.mjs <clone>... --per-repo 40 --files 900 --out results.json
 ```
+
+## E6: how long an edit waits for the check
+
+**Question.** Every edit an agent asks to make waits for Synapse's edit
+check (`ClaimService.check`: the line check, then the signature check).
+How long is that wait on real repositories, and is it within a budget?
+
+**Budget.** For every repository: median (p50) at most 20 ms, p99 at most
+500 ms, and no single edit over 2 s. An agent's own edit takes seconds to
+write, so 20 ms is not felt; half a second now and then is noticed but does
+not break the flow. This budget was set after the first measurement below,
+not before it.
+
+**Method.** `bench/edit-latency/run.mjs`. For up to 150 pairs of
+consecutive commits A then C on each repository's first-parent history,
+agent "alpha" holds A's change (as in the replay, E1) and agent "beta"
+edits each file C changes, one edit at a time, from A's version to C's (at
+most 20 edits per pair). Alpha's work is analysed once per pair, as the app
+does in the background; each of beta's edits is timed through the same
+function the app calls. Times are on this cloud machine (one run, cold
+caches at the start of each pair).
+
+**Data.** The E1 and E4 clones: requests, click, httpx, ky, zod, express,
+vscode, kubernetes, moby, numpy, spring-boot, git. 5,040 timed edits. Raw
+results: `bench/edit-latency/results-e6.json` (and `results-e6-before.json`
+for the first run).
+
+**Results.** Every edit, in ms:
+
+| Repository | Edits | p50 | p90 | p99 | max | first run: p99 / max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| requests | 281 | 3.7 | 8.4 | 17 | 151 | 52 / 280 |
+| click | 372 | 6.4 | 14.7 | 27 | 56 | 69 / 277 |
+| httpx | 413 | 5.2 | 7.9 | 15 | 28 | 15 / 24 |
+| ky | 734 | 7.7 | 16.4 | 48 | 94 | 43 / 189 |
+| zod | 596 | 8.6 | 27.6 | 68 | 106 | 21 / 27 |
+| express | 294 | 0.1 | 8.4 | 19 | 21 | 19 / 22 |
+| vscode | 1,160 | 12.5 | 29.6 | **383** | **1,464** | 2,196 / 15,813 |
+| kubernetes | 208 | 0 | 32.7 | 232 | 415 | 242 / 1,040 |
+| moby | 228 | 11.2 | 23.3 | 42 | 334 | 61 / 1,666 |
+| numpy | 454 | 0 | 32.7 | 340 | 530 | 76 / 326 |
+| spring-boot | 197 | 10.5 | 13.7 | 19 | 22 | 38 / 46 |
+| git | 103 | 0 | 9.3 | 18 | 19 | 49 / 115 |
+
+- All twelve repositories are within the budget. The slowest is vscode:
+  p99 383 ms, one edit at 1.5 s.
+- The first run was not: vscode had p99 2.2 s and one edit at 15.8 s.
+  Profiling showed the time going to matching each call's module against
+  every import, to one `git grep` per method name (the search for other
+  types' methods of the same name), and to parsing files of 2 MB and more.
+  The fixes: module matches and import lookups are remembered; the search is
+  one `git grep` per language for all names; files over 1 MB are not parsed
+  for signatures (the same cap ownership analysis already used); and the
+  signature check is skipped when the edit mentions none of the names, files
+  or callees another agent is changing.
+- The decisions did not change: the same edits are refused in both runs
+  (208 in all), and E5 run again after the fixes gives the same results
+  (430 of 430 breaks caught, 0 of 759 fine calls stopped, 76 of 100 untyped).
+- p50 of 0 ms (express, kubernetes, numpy, git) means most of beta's edits
+  there are to files alpha does not touch and call nothing alpha changes:
+  the check ends at the first test.
+
+**Limits.** One machine, one run; times on a laptop will differ. Numbers
+are for the check alone, not for the round trip through the agent's
+protocol. A file over 1 MB gets the line check but not the signature check.
+The 1.5 s edit in vscode is a large file in a large repository; a check that
+size is still possible there.
+
+Run it again:
+
+```
+npm run build
+node bench/edit-latency/run.mjs <clone>... --pairs 150 --edits 20 --out results.json
+```

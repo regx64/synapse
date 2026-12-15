@@ -75,7 +75,7 @@
   <section class="tile parchment" id="how">
     <p class="eyebrow">작동 방식</p>
     <h2>쓰기 직전에,<br>git으로 합쳐 봅니다.</h2>
-    <p class="lead">파일 잠금이 아닙니다. 같은 파일의 다른 줄은 자유롭고, git이 합칠 수 있는 겹침은 통과합니다.</p>
+    <p class="lead">파일 잠금이 아닙니다. 같은 파일의 다른 줄은 자유롭고, git이 합칠 수 있는 겹침은 통과합니다. 검사로 기다리는 시간은 편집 하나에 보통 0.01초 안팎입니다.<sup><a href="#fn2">2</a></sup></p>
 
     <figure class="console reveal" aria-labelledby="console-cap">
       <div class="console-top"><span>synapse-core · 편집 검사</span><span class="live" aria-hidden="true">실시간</span></div>
@@ -101,7 +101,7 @@
   <section class="tile light">
     <p class="eyebrow">규칙 비교</p>
     <h2>규칙이 다르면,<br>결과가 다릅니다.</h2>
-    <p class="lead">같은 7,742쌍에서 규칙별로 틀린 횟수.<sup><a href="#fn2">2</a></sup></p>
+    <p class="lead">같은 7,742쌍에서 규칙별로 틀린 횟수.<sup><a href="#fn3">3</a></sup></p>
     <figure class="chart reveal" aria-labelledby="chart-cap">
       <div class="chart-head"><span>괜히 막음</span><span></span><span>놓친 충돌</span></div>
       <div class="rows" id="rows"></div>
@@ -113,7 +113,7 @@
   <section class="tile dark alt">
     <p class="eyebrow">시그니처 검사</p>
     <h2>합쳐져도 깨지는 호출까지.</h2>
-    <p class="lead">다른 에이전트가 바꾼 함수에 맞지 않는 새 호출을, 쓰기 전에 멈춥니다.<sup><a href="#fn3">3</a></sup></p>
+    <p class="lead">다른 에이전트가 바꾼 함수에 맞지 않는 새 호출을, 쓰기 전에 멈춥니다.<sup><a href="#fn4">4</a></sup></p>
     <dl class="stats two reveal">
       <div><dt>깨지는 호출</dt><dd><b>430<small>/430</small></b><span>모두 감지</span></dd></div>
       <div><dt>문제없는 호출</dt><dd><b>0<small>/759</small></b><span>하나도 막지 않음</span></dd></div>
@@ -149,7 +149,7 @@
   <section class="tile dark">
     <p class="eyebrow">대기 모드</p>
     <h2>창을 닫아도,<br>0.37초면 다시.</h2>
-    <p class="lead">켜 두면 마지막 창을 닫아도 앱이 돌고, 에이전트는 계속 일합니다.<sup><a href="#fn4">4</a></sup></p>
+    <p class="lead">켜 두면 마지막 창을 닫아도 앱이 돌고, 에이전트는 계속 일합니다.<sup><a href="#fn5">5</a></sup></p>
     <div class="bars reveal" role="img" aria-label="일반 시작 2.94초, 대기 중 다시 열기 0.37초">
       <div><div class="lab"><span>일반 시작</span><span>2.94초</span></div><div class="track"><div class="fill" style="--w:1"></div></div></div>
       <div><div class="lab"><span>대기 중 다시 열기</span><span>0.37초</span></div><div class="track"><div class="fill hi" style="--w:0.126"></div></div></div>
@@ -182,9 +182,10 @@
   <div class="footer-in">
     <ol class="footnotes">
       <li id="fn1">오픈소스 12개 저장소(requests, click, httpx, ky, zod, express, vscode, kubernetes, moby, numpy, spring-boot, git)의 연속 커밋 6,309쌍과 실제 병렬 브랜치 병합 1,433건을 두 에이전트의 작업으로 다시 돌렸습니다. 정답은 git의 3-way 병합 결과이며, Synapse의 판단은 앱이 편집마다 실제로 돌리는 코드로 쟀습니다. 이 결과는 판단이 git과 일치한다는 뜻이지, 에이전트가 일을 더 많이 끝낸다는 뜻은 아닙니다(실험 E1, E4).</li>
-      <li id="fn2">파일 단위: 같은 파일을 고치면 막음. 함수 단위: 같은 함수를 고치면 막음. 줄 단위: 바꾼 줄이 겹치거나 맞닿으면 막음. Synapse: 줄이 맞닿을 때 git으로 합쳐 보고 충돌이 새로 생길 때만 막으며, 옮긴 파일을 따라갑니다.</li>
-      <li id="fn3">7개 저장소의 실제 함수 280개로 만든 사례(실험 E5). 기준은 인자 수입니다. 수신 객체의 타입이 코드에 없는 호출은 100개 중 76개를 잡고, 나머지는 같은 이름의 메서드가 여러 타입에 있어 코드만으로는 알 수 없는 경우입니다.</li>
-      <li id="fn4">설정 <code>window.stayRunning</code>. Linux 빌드, GPU 없는 4코어 클라우드 환경, 5회 중앙값(실험 E3). 닫아 둔 동안에도 메모리를 쓰며, Linux에서만 측정했습니다.</li>
+      <li id="fn2">12개 저장소의 실제 편집 5,040개를 앱이 쓰는 검사 함수로 잰 시간(실험 E6). 저장소별 중앙값 0–13ms, 99번째 백분위수 최대 383ms(vscode), 가장 오래 걸린 편집 1.5초. 클라우드 환경 1회 측정입니다.</li>
+      <li id="fn3">파일 단위: 같은 파일을 고치면 막음. 함수 단위: 같은 함수를 고치면 막음. 줄 단위: 바꾼 줄이 겹치거나 맞닿으면 막음. Synapse: 줄이 맞닿을 때 git으로 합쳐 보고 충돌이 새로 생길 때만 막으며, 옮긴 파일을 따라갑니다.</li>
+      <li id="fn4">7개 저장소의 실제 함수 280개로 만든 사례(실험 E5). 기준은 인자 수입니다. 수신 객체의 타입이 코드에 없는 호출은 100개 중 76개를 잡고, 나머지는 같은 이름의 메서드가 여러 타입에 있어 코드만으로는 알 수 없는 경우입니다.</li>
+      <li id="fn5">설정 <code>window.stayRunning</code>. Linux 빌드, GPU 없는 4코어 클라우드 환경, 5회 중앙값(실험 E3). 닫아 둔 동안에도 메모리를 쓰며, Linux에서만 측정했습니다.</li>
     </ol>
     <div class="footer-cols">
       <div><h3>문서</h3><a href="https://github.com/regx64/synapse/blob/main/docs/user-guide.md">설명서</a><a href="https://github.com/regx64/synapse/blob/main/docs/experiments.md">실험</a></div>

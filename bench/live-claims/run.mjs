@@ -15,7 +15,7 @@
 // many edits were stopped, how many times the person was asked, and how long
 // it took.
 //
-//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off,none] [--pause 150] [--out results.json]
+//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off,none] [--pause 150] [--out results.json] [--resume]
 //
 // Needs `npm run build`, Gemini CLI on PATH, and a Gemini API key the
 // environment supplies (GEMINI_API_KEY, or a proxy that adds it).
@@ -185,11 +185,13 @@ async function run(mode, i) {
   return r;
 }
 
-const results = [];
+// With --resume, runs already in --out are kept and not run again (a restarted machine loses the process).
+const results = args.includes("--resume") && outFile && fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, "utf8")) : [];
 const pause = Number(opt("pause", "150")) * 1000;
 const quotaHit = (r) => r.notes.some((n) => /exceeded your current quota|RESOURCE_EXHAUSTED|rate limit|quota|429/i.test(n));
 for (let i = 1; i <= runs; i++) {
   for (const mode of modes) {
+    if (results.some((r) => r.mode === mode && r.run === i)) continue;
     // Free keys have per-minute limits: rest between runs, and run again once when a run hit them.
     await sleep(pause);
     let r = await run(mode, i);
