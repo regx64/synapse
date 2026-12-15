@@ -111,7 +111,9 @@
     const watch = new IntersectionObserver((entries) => {
       for (const e of entries) {
         clearTimeout(timer);
+        // Off screen it shows the whole exchange; on screen it plays it again.
         if (e.isIntersecting) play();
+        else items.forEach((li) => li.classList.remove("wait"));
       }
     });
     watch.observe(log);
