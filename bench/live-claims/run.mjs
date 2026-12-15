@@ -193,12 +193,14 @@ for (let i = 1; i <= runs; i++) {
     // Free keys have per-minute limits: rest between runs, and run again once when a run hit them.
     await sleep(pause);
     let r = await run(mode, i);
-    if (quotaHit(r)) {
+    // Up to two more tries after longer rests; a run that still hits the quota is kept, marked cut short.
+    for (let tries = 1; quotaHit(r) && tries <= 2; tries++) {
       console.log(`run ${mode} ${i} hit the quota; again after a rest`);
-      await sleep(pause * 2);
+      await sleep(pause * (tries + 1));
       r = await run(mode, i);
-      r.retried = true;
+      r.retried = tries;
     }
+    if (quotaHit(r)) r.cutShort = true;
     results.push(r);
     console.log(JSON.stringify(r));
     if (outFile) fs.writeFileSync(outFile, JSON.stringify(results, null, 2) + "\n");
@@ -209,5 +211,5 @@ for (const mode of modes) {
   const both = rs.filter((r) => r.hidden?.a && r.hidden?.b).length;
   const pass = rs.filter((r) => r.testsPassOnMain).length;
   const tokens = rs.map((r) => r.tokens ?? 0).sort((x, y) => x - y)[Math.floor(rs.length / 2)];
-  console.log(`${mode}: ${rs.length} runs, both tasks on main (hidden checks) ${both}, A ${rs.filter((r) => r.hidden?.a).length}, B ${rs.filter((r) => r.hidden?.b).length}, tests pass on main ${pass}, stopped ${rs.reduce((s, r) => s + r.stopped, 0)}, asked ${rs.reduce((s, r) => s + r.asked, 0)}, median ${rs.map((r) => r.seconds).sort((x, y) => x - y)[Math.floor(rs.length / 2)]}s, median tokens ${tokens}`);
+  console.log(`${mode}: ${rs.length} runs (${rs.filter((r) => r.cutShort).length} cut short by the quota), both tasks on main (hidden checks) ${both}, A ${rs.filter((r) => r.hidden?.a).length}, B ${rs.filter((r) => r.hidden?.b).length}, tests pass on main ${pass}, stopped ${rs.reduce((s, r) => s + r.stopped, 0)}, asked ${rs.reduce((s, r) => s + r.asked, 0)}, median ${rs.map((r) => r.seconds).sort((x, y) => x - y)[Math.floor(rs.length / 2)]}s, median tokens ${tokens}`);
 }
