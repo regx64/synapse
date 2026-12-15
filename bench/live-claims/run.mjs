@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Experiment E2: two real agents given overlapping tasks at the same time,
-// with Synapse stopping overlapping edits ("claims": "refuse") and without
-// ("off"). Both tasks change the same function and the same test file.
+// with Synapse stopping overlapping edits ("claims": "refuse"), with Synapse
+// but without stopping them ("off"), and with no tool at all ("none": both
+// agents run Gemini CLI on their own, in one shared folder). Both tasks
+// change the same function and the same test file. The outcome is judged by
+// hidden checks (checks.mjs), written before the runs, on the code that ends
+// up on main (or in the shared folder).
 //
 // Each run: both tasks start together; when both agents have finished their
 // turns, the merge queue merges what has changes; an agent that was stopped
@@ -11,23 +15,24 @@
 // many edits were stopped, how many times the person was asked, and how long
 // it took.
 //
-//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off] [--pause 150] [--out results.json]
+//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off,none] [--pause 150] [--out results.json]
 //
 // Needs `npm run build`, Gemini CLI on PATH, and a Gemini API key the
 // environment supplies (GEMINI_API_KEY, or a proxy that adds it).
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { SynapseCore } = await import(path.join(root, "packages/core/dist/src/index.js"));
 const { makeRepo } = await import(path.join(root, "packages/core/dist/src/testing.js"));
+const { hiddenChecks } = await import(path.join(root, "bench/live-claims/checks.mjs"));
 
 const args = process.argv.slice(2);
 const opt = (name, def) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : def);
 const runs = Number(opt("runs", "3"));
-const modes = opt("modes", "refuse,off").split(",");
+const modes = opt("modes", "refuse,off,none").split(",");
 const outFile = opt("out", undefined);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms, what) {
@@ -56,7 +61,56 @@ const TASKS = {
   },
 };
 
+const KEY = process.env.GEMINI_API_KEY || "AIzaSyPLACEHOLDER-the-proxy-adds-the-key";
+// Separate models: on a free key each model has its own per-minute quota.
+const MODEL = { a: process.env.E2_MODEL_A || "gemini-3.5-flash-lite", b: process.env.E2_MODEL_B || "gemini-3.1-flash-lite" };
+
+/** No tool: each agent is Gemini CLI on its own (approving its own tool calls), both in one folder at once. */
+async function runNone(i) {
+  const repo = makeRepo(FILES);
+  const t0 = Date.now();
+  const r = { mode: "none", run: i, merged: { a: false, b: false }, testsPassOnMain: false, stopped: 0, asked: 0, turns: { a: 1, b: 1 }, seconds: 0, tokens: 0, notes: [] };
+  const one = (id) =>
+    new Promise((resolve) => {
+      const child = spawn("gemini", ["-m", MODEL[id], "--skip-trust", "--yolo", "--output-format", "json", "-p", `${TASKS[id].title}. ${TASKS[id].description}`], { cwd: repo, env: { ...process.env, GEMINI_API_KEY: KEY }, stdio: ["ignore", "pipe", "pipe"] });
+      let out = "";
+      let err = "";
+      child.stdout.on("data", (d) => (out += d));
+      child.stderr.on("data", (d) => (err += d));
+      const timer = setTimeout(() => child.kill("SIGKILL"), 900_000);
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        let tokens = 0;
+        try {
+          const j = JSON.parse(out.slice(out.indexOf("{")));
+          for (const m of Object.values(j.stats?.models ?? {})) tokens += m.tokens?.total ?? 0;
+          if (j.error) r.notes.push(`${id} error: ${String(j.error.message ?? j.error).slice(0, 200)}`);
+        } catch {
+          r.notes.push(`${id} exit ${code}: ${(err || out).replace(/\s+/g, " ").slice(-200)}`);
+        }
+        r.tokens += tokens;
+        resolve();
+      });
+    });
+  try {
+    await Promise.all([one("a"), one("b")]);
+    try {
+      execFileSync("node", ["test.js"], { cwd: repo, stdio: "pipe" });
+      r.testsPassOnMain = true;
+    } catch {
+      r.testsPassOnMain = false;
+    }
+    r.hidden = hiddenChecks(repo);
+    r.merged = { a: r.hidden.a, b: r.hidden.b };
+  } catch (err) {
+    r.notes.push(`error: ${err.message}`);
+  }
+  r.seconds = Math.round((Date.now() - t0) / 1000);
+  return r;
+}
+
 async function run(mode, i) {
+  if (mode === "none") return runNone(i);
   const repo = makeRepo({ ...FILES, "synapse.config.json": JSON.stringify({ testCommand: "node test.js", claims: mode, testsCombined: false }) });
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   const t0 = Date.now();
@@ -71,11 +125,9 @@ async function run(mode, i) {
   }, 1000);
   const stop = () => clearInterval(watcher);
   try {
-    const env = { GEMINI_API_KEY: process.env.GEMINI_API_KEY || "AIzaSyPLACEHOLDER-the-proxy-adds-the-key" };
+    const env = { GEMINI_API_KEY: KEY };
     const policy = { edits: "allow", network: "deny", otherwise: "allow", commands: { allow: ["node *", "npm test", "npm run *", "ls *", "cat *"], deny: [] } };
-    // Separate models: on a free key each model has its own per-minute quota.
-    const model = { a: process.env.E2_MODEL_A || "gemini-3.5-flash-lite", b: process.env.E2_MODEL_B || "gemini-3.1-flash-lite" };
-    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", env: { ...env, GEMINI_MODEL: model[id] }, policy, start: true });
+    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", env: { ...env, GEMINI_MODEL: MODEL[id] }, policy, start: true });
     await until(() => core.store.listAgents().every((a) => a.status === "idle"), 180_000, "agents to start");
     const h = core.handlers();
     const tasks = {};
@@ -114,6 +166,9 @@ async function run(mode, i) {
     } catch {
       r.testsPassOnMain = false;
     }
+    // What both tasks asked for, judged on main by the hidden checks.
+    r.hidden = hiddenChecks(repo);
+    r.tokens = ["a", "b"].reduce((n, id) => n + (core.store.getAgent(id).usage?.tokens?.total ?? 0), 0);
     r.stopped = core.store.listAudit(undefined, 1000).filter((e) => e.rule === "claim" && e.outcome === "denied").length;
     for (const id of ["a", "b"]) {
       const a = core.store.getAgent(id);
@@ -132,7 +187,7 @@ async function run(mode, i) {
 
 const results = [];
 const pause = Number(opt("pause", "150")) * 1000;
-const quotaHit = (r) => r.notes.some((n) => /exceeded your current quota|RESOURCE_EXHAUSTED|rate limit/i.test(n));
+const quotaHit = (r) => r.notes.some((n) => /exceeded your current quota|RESOURCE_EXHAUSTED|rate limit|quota|429/i.test(n));
 for (let i = 1; i <= runs; i++) {
   for (const mode of modes) {
     // Free keys have per-minute limits: rest between runs, and run again once when a run hit them.
@@ -151,7 +206,8 @@ for (let i = 1; i <= runs; i++) {
 }
 for (const mode of modes) {
   const rs = results.filter((r) => r.mode === mode);
-  const both = rs.filter((r) => r.merged.a && r.merged.b).length;
+  const both = rs.filter((r) => r.hidden?.a && r.hidden?.b).length;
   const pass = rs.filter((r) => r.testsPassOnMain).length;
-  console.log(`${mode}: ${rs.length} runs, both merged ${both}, tests pass on main ${pass}, stopped ${rs.reduce((s, r) => s + r.stopped, 0)}, asked ${rs.reduce((s, r) => s + r.asked, 0)}, median ${rs.map((r) => r.seconds).sort((x, y) => x - y)[Math.floor(rs.length / 2)]}s`);
+  const tokens = rs.map((r) => r.tokens ?? 0).sort((x, y) => x - y)[Math.floor(rs.length / 2)];
+  console.log(`${mode}: ${rs.length} runs, both tasks on main (hidden checks) ${both}, A ${rs.filter((r) => r.hidden?.a).length}, B ${rs.filter((r) => r.hidden?.b).length}, tests pass on main ${pass}, stopped ${rs.reduce((s, r) => s + r.stopped, 0)}, asked ${rs.reduce((s, r) => s + r.asked, 0)}, median ${rs.map((r) => r.seconds).sort((x, y) => x - y)[Math.floor(rs.length / 2)]}s, median tokens ${tokens}`);
 }

@@ -143,6 +143,29 @@ the three refuse runs, so this shows the mechanism working end to end, not
 a rate. A paid key, more runs, and more pairs of tasks are needed for
 numbers to compare with E1.
 
+### E2b: the same, with more runs and a no-tool arm (plan, written before the runs)
+
+E2 was too small to tell the modes apart (3 runs each, 2 cut short by a free
+key's quota). E2b runs it again with:
+
+- **Three arms**, at least 10 runs each: `refuse` (Synapse stops overlapping
+  edits), `off` (Synapse's worktrees and merge queue, nothing stopped), and
+  `none` (no tool: each agent is Gemini CLI on its own, approving its own
+  tool calls, both in one shared folder at the same time).
+- **The same two tasks and agents** as E2 (`bench/live-claims/run.mjs`).
+- **Hidden checks, fixed before the runs**: `bench/live-claims/checks.mjs`,
+  never shown to the agents. Task A passes when `applyDiscount` takes at most
+  `cap` off and nothing changes without one; task B when it throws a
+  `RangeError` for percents below 0 or above 100 and still works for 0 and
+  100. They run on the code that ends up on main (for `none`, in the shared
+  folder).
+- **The outcome that counts**: runs where both tasks pass the hidden checks
+  on main. Also reported: each task alone, whether `node test.js` passes,
+  edits stopped, the person asked, time, and tokens (as the agents report
+  them; the free key costs nothing in money).
+- A run that hits the key's quota is rested and run once more; if it hits it
+  again, it is reported as cut short, not dropped.
+
 ## E3: where start-up time goes
 
 **Method.** `build/startup-bench.mjs` launches a built app (Linux x64, in a
