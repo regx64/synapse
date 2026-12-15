@@ -40,6 +40,19 @@ export interface AgentManagerDeps {
   readNotice?: (agentId: string, filePath: string) => Promise<string | undefined>;
 }
 
+/** What agents and their APIs say when an account's usage, quota or rate limit is reached. */
+const USAGE_LIMIT = /(usage|rate|quota|token|request)[ _-]?limit|quota (exceeded|exhausted)|exceeded (your|the) (current )?(quota|limit)|resource[ _]?exhausted|too many requests|\b429\b|insufficient[ _]quota|credit balance is too low|out of credits|limit (reached|exceeded)/i;
+
+/** The line that says so, if a turn's error or the end of its message says the account ran out. */
+export function usageLimitIn(...texts: (string | undefined)[]): string | undefined {
+  for (const t of texts) {
+    if (!t) continue;
+    const line = t.split("\n").map((l) => l.trim()).filter(Boolean).reverse().find((l) => USAGE_LIMIT.test(l));
+    if (line) return line.length > 200 ? `${line.slice(0, 197)}…` : line;
+  }
+  return undefined;
+}
+
 /** Reads close together are told in one interruption. */
 const READ_NOTICE_DELAY_MS = 1000;
 
@@ -67,6 +80,8 @@ export class AgentManager {
   private readonly decidedEdits = new Map<string, number>();
   /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
   private readonly afterTool = new Set<string>();
+  /** The end of each agent's stderr during its current turn. */
+  private readonly stderrTail = new Map<string, string>();
   /** Notices waiting to be told to an agent, and the timer that tells them. */
   private readonly readNotices = new Map<string, { texts: string[]; timer: NodeJS.Timeout }>();
 
@@ -175,7 +190,11 @@ export class AgentManager {
       },
     );
     this.procs.set(id, proc);
-    proc.on("stderr", (text: string) => this.store.emitEvent("agent.output", { agentId: id, kind: "stderr", text: redact(text) }));
+    proc.on("stderr", (text: string) => {
+      this.store.emitEvent("agent.output", { agentId: id, kind: "stderr", text: redact(text) });
+      // Kept for the turn's end: some agents only say they ran out of quota on stderr.
+      this.stderrTail.set(id, ((this.stderrTail.get(id) ?? "") + text).slice(-2000));
+    });
     proc.on("exit", (code: number | null, signal: string | null) => {
       if (this.procs.get(id) !== proc) return;
       this.procs.delete(id);
@@ -235,7 +254,8 @@ export class AgentManager {
     const pending = agent.guidance ?? [];
     const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
     this.afterTool.delete(id);
-    this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined });
+    this.stderrTail.delete(id);
+    this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}` });
     this.runTurn(id, proc, full);
   }
@@ -354,10 +374,14 @@ export class AgentManager {
   private endTurn(id: string, proc: AcpAgentProcess, stopReason: string, error?: string): void {
     const agent = this.store.getAgent(id);
     if (!agent || this.procs.get(id) !== proc) return;
+    // Out of usage: the person can hand the work to another agent (alerts.ts).
+    const limit = stopReason === "cancelled" ? undefined : usageLimitIn(error, this.stderrTail.get(id), (agent.lastMessage ?? "").slice(-600));
+    this.stderrTail.delete(id);
     this.store.updateAgent(id, {
       status: proc.running ? "idle" : "stopped",
       turn: agent.turn ? { ...agent.turn, endedAt: nowIso(), stopReason } : undefined,
       error,
+      usageLimit: limit ? { at: nowIso(), detail: limit, savedAt: this.store.getOwnership(id)?.updatedAt } : undefined,
     });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "end", stopReason, error, text: `turn ended: ${stopReason}${error ? ` (${error})` : ""}` });
     this.deps.onFilesChanged(id);

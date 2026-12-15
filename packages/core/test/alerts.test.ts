@@ -58,3 +58,14 @@ test("only actionable items become alerts, most urgent first", () => {
 test("a calm workspace has no alerts", () => {
   assert.deepEqual(computeAlerts(state({}), NOW), []);
 });
+
+test("an agent stopped by a usage limit gets a hand-off alert instead of an error alert", () => {
+  const agent = (id: string, extra = {}) => ({ id, name: id.toUpperCase(), color: "#fff", command: "x", args: [], status: "idle", worktree: { path: "", branch: "", baseRef: "main", baseCommit: "" }, policy: {} as never, toolCalls: [], createdAt: T, updatedAt: T, ...extra }) as never;
+  const alerts = computeAlerts(
+    state({ agents: [agent("a", { error: "429 Too Many Requests", usageLimit: { at: T, detail: "429 Too Many Requests", savedAt: "2026-11-24T11:45:00.000Z" } }), agent("b", { status: "working", usageLimit: { at: T, detail: "quota exceeded" } })] }),
+    NOW,
+  );
+  assert.deepEqual(alerts.map((a) => a.id), ["usage-limit:a"]);
+  assert.equal(alerts[0]!.title, "A hit a usage limit");
+  assert.match(alerts[0]!.detail ?? "", /^429 Too Many Requests\. Its work was last saved 15 min ago\. Hand the work to another agent/);
+});

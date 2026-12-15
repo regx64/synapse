@@ -35,7 +35,7 @@ export function computeAlerts(s: Omit<CoreState, "alerts">, now = Date.now()): A
     });
   }
   for (const a of s.agents) {
-    if (a.status !== "error" && !(a.error && a.status !== "working")) continue;
+    if (a.usageLimit || (a.status !== "error" && !(a.error && a.status !== "working"))) continue;
     out.push({
       id: `agent-error:${a.id}`,
       kind: "agent-error",
@@ -45,6 +45,20 @@ export function computeAlerts(s: Omit<CoreState, "alerts">, now = Date.now()): A
       agentId: a.id,
       ref: a.id,
       at: a.updatedAt,
+    });
+  }
+  for (const a of s.agents) {
+    if (!a.usageLimit || a.status === "working") continue;
+    const saved = a.usageLimit.savedAt ? ` Its work was last saved ${ago(now - Date.parse(a.usageLimit.savedAt))} ago.` : "";
+    out.push({
+      id: `usage-limit:${a.id}`,
+      kind: "usage-limit",
+      level: "action",
+      title: `${a.name} hit a usage limit${a.currentTaskId ? ` on ${a.currentTaskId}` : ""}`,
+      detail: `${a.usageLimit.detail}.${saved} Hand the work to another agent, or try again later.`,
+      agentId: a.id,
+      ref: a.id,
+      at: a.usageLimit.at,
     });
   }
   for (const m of s.messages) {
@@ -145,4 +159,13 @@ export function computeAlerts(s: Omit<CoreState, "alerts">, now = Date.now()): A
   }
   const rank = (a: Alert) => (a.level === "urgent" ? 0 : 1);
   return out.sort((a, b) => rank(a) - rank(b) || b.at.localeCompare(a.at));
+}
+
+/** "3 min", "2 h": how long ago, roughly. */
+function ago(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  if (m < 1) return "less than a minute";
+  if (m < 60) return `${m} min`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
 }

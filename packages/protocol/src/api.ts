@@ -116,6 +116,8 @@ export interface AgentState extends Omit<AgentConfig, "env"> {
   toolCalls: ToolCallSummary[];
   /** The tests last run in this agent's worktree (after a turn, or on request). */
   tests?: AgentTests;
+  /** Set when the agent's last turn stopped on a usage, quota or rate limit (cleared by its next turn). */
+  usageLimit?: { at: string; detail: string; savedAt?: string };
   createdAt: string;
   updatedAt: string;
 }
@@ -674,7 +676,8 @@ export type AlertKind =
   | "tests-failed"
   | "plan-review"
   | "goal-split"
-  | "queue-failed";
+  | "queue-failed"
+  | "usage-limit";
 
 /** Something the person should act on. Derived from state; it goes away when acted on. */
 export interface Alert {

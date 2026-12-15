@@ -234,6 +234,12 @@ idle and without changes of its own. The moved work is also kept at
 synapse takeover claude codex --note "The tests in cart.test.ts still fail"
 ```
 
+When a turn ends on a usage, quota or rate limit (the agent's error, its
+stderr or the end of its message says so: "quota exceeded", "429", "usage
+limit reached"...), Home shows **<agent> hit a usage limit** with the line
+that said so and how long ago its work was last saved, and **Hand off…** as
+the first action. The alert goes away with the agent's next turn.
+
 ## Messages between agents
 
 Messages are structured: kind (handoff, question, answer, note, blocker),

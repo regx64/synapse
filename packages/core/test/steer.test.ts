@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { usageLimitIn } from "../src/agents.js";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -155,6 +156,32 @@ test("a takeover needs an idle agent without changes of its own", async () => {
     await assert.rejects(async () => h["agents.takeover"]({ from: "alpha", to: "beta" }), /changes of its own/);
     assert.equal(state(core, "alpha").status, "working", "nothing was stopped");
     assert.equal(core.store.getTask(t.id)!.agentId, "alpha");
+  } finally {
+    await core.close();
+  }
+});
+
+test("usageLimitIn finds the line that says an account ran out, in an error, stderr or the end of a message", () => {
+  assert.equal(usageLimitIn("Error: Quota exceeded for quota metric 'Generate Content API requests per minute'"), "Error: Quota exceeded for quota metric 'Generate Content API requests per minute'");
+  assert.equal(usageLimitIn(undefined, "warn: slow\n[API Error: 429 Too Many Requests]\n"), "[API Error: 429 Too Many Requests]");
+  assert.equal(usageLimitIn("", "", "Done. Claude usage limit reached. Your limit will reset at 5pm."), "Done. Claude usage limit reached. Your limit will reset at 5pm.");
+  assert.equal(usageLimitIn("ENOENT: no such file", "", "I added the cap parameter."), undefined);
+});
+
+
+test("a turn that ends on a usage limit marks the agent, and its next turn clears it", async () => {
+  const { makeRepo, SHOP, waitFor } = await import("../src/testing.js");
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
+    const idle = () => waitFor(() => (core.store.getAgent("alpha")!.status === "idle" ? core.store.getAgent("alpha")! : undefined), "alpha idle", 20_000);
+    core.agents.prompt("alpha", JSON.stringify({ steps: [{ say: "Working on it." }, { say: "[API Error: You exceeded your current quota, please check your plan and billing details.]" }] }));
+    let a = await idle();
+    assert.match(a.usageLimit?.detail ?? "", /exceeded your current quota/);
+    assert.ok(core.store.snapshot().alerts.some((x) => x.kind === "usage-limit" && x.ref === "alpha"));
+    core.agents.prompt("alpha", JSON.stringify({ steps: [{ say: "ok" }] }));
+    a = await idle();
+    assert.equal(a.usageLimit, undefined);
   } finally {
     await core.close();
   }
