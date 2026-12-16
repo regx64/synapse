@@ -353,8 +353,10 @@ Each agent has a policy; `synapse.config.json` sets the default for all.
 
 - Protected files can never be read or written through Synapse.
 - A command runs without asking only when **every part** of it (split on
-  `&&`, `||`, `;`, `|`) matches an allow pattern; any part matching a deny
-  pattern refuses it; command substitutions always ask.
+  `&&`, `||`, `;`, `|`, `&`) matches an allow pattern; any part matching a
+  deny pattern refuses it. Command and process substitutions (`$(…)`,
+  backticks, `<(…)`) and output written to a file (`> file`, `>> file`)
+  always ask; `2>&1` and `> /dev/null` do not count.
 - Network commands (curl, wget, git push/fetch, npm publish…) follow `network`.
 - Everything else follows `otherwise`; "ask" puts an approval card on the home tab and in the agent's conversation.
 

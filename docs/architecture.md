@@ -109,8 +109,9 @@ for the person; tags that would open or close the context block are removed.
 `policy.ts` is a pure function of a policy and a request. File access over
 ACP is checked against `protected` and `writable` globs; permission requests
 are evaluated by tool kind (edits, reads, commands, fetches). A command is
-auto-allowed only if every part of it (split on `&&`, `||`, `;`, `|`) matches
-an allow pattern; any denied part refuses it; substitutions always ask.
+auto-allowed only if every part of it (split on `&&`, `||`, `;`, `|`, `&`)
+matches an allow pattern; any denied part refuses it; substitutions and
+output written to a file always ask.
 Commands an agent reports running without having asked are audited as
 `ran-unasked`, and risky ones raise a warning event.
 
