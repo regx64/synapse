@@ -34,6 +34,8 @@ const opt = (name, def) => (args.includes(`--${name}`) ? args[args.indexOf(`--${
 const runs = Number(opt("runs", "3"));
 const modes = opt("modes", "refuse,off,none").split(",");
 const outFile = opt("out", undefined);
+// --dump <dir>: keep each run's transcripts, audit log, approvals and queue, to see why a run went as it did.
+const dumpDir = opt("dump", undefined);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
@@ -179,6 +181,22 @@ async function run(mode, i) {
     r.notes.push(`error: ${err.message}`);
   } finally {
     stop();
+    if (dumpDir) {
+      try {
+        fs.mkdirSync(dumpDir, { recursive: true });
+        const dump = {
+          transcripts: Object.fromEntries(["a", "b"].map((id) => [id, core.transcripts.list(id)])),
+          audit: core.store.listAudit(undefined, 1000),
+          approvals: core.store.listApprovals(),
+          queue: core.store.listQueue(),
+          pricing: fs.readFileSync(path.join(repo, "src/pricing.js"), "utf8"),
+          testJs: fs.readFileSync(path.join(repo, "test.js"), "utf8"),
+        };
+        fs.writeFileSync(path.join(dumpDir, `${mode}-${i}.json`), JSON.stringify(dump, null, 2));
+      } catch (err) {
+        console.error(`dump failed: ${err.message}`);
+      }
+    }
     r.seconds = Math.round((Date.now() - t0) / 1000);
     await core.close().catch(() => {});
   }
