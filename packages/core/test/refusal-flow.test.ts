@@ -13,11 +13,13 @@ import { SHOP, makeRepo, waitFor } from "../src/testing.js";
 const mock = listPresets({}).find((p) => p.id === "mock")!;
 const LINE2 = "return total - (total * percent) / 100;";
 const SIG = "export function applyDiscount(total: number, percent: number): number {";
+// One line at a time: on Windows the files are checked out with CRLF line endings.
+// Line 1 touches the line Beta changes (line 2), so the edit is refused.
 const CAP = {
   edit: {
     path: "src/pricing.ts",
-    find: `${SIG}\n  ${LINE2}`,
-    replace: "export function applyDiscount(total: number, percent: number, cap = Infinity): number {\n  return total - Math.min(cap, (total * percent) / 100);",
+    find: SIG,
+    replace: "export function applyDiscount(total: number, percent: number, cap = Infinity): number {",
     ask: true,
   },
 };
@@ -48,7 +50,7 @@ test("a refused agent keeps its task: told by Synapse with its own task, the tas
     await addMock(core, "beta");
     const h = core.handlers();
     // Beta is changing line 2 first.
-    core.agents.prompt("beta", JSON.stringify({ steps: [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "if (percent < 0 || percent > 100) throw new RangeError(\"percent\");\n  return total - (total * percent) / 100;" } }] }));
+    core.agents.prompt("beta", JSON.stringify({ steps: [{ edit: { path: "src/pricing.ts", find: LINE2, replace: "if (percent < 0 || percent > 100) throw new RangeError(\"percent\"); return total - (total * percent) / 100;" } }] }));
     await idle(core, "beta");
     await core.refreshOwnership();
 
