@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
+import * as os from "node:os";
 import * as path from "node:path";
 import type { AddAgentParams, AgentIcon, AgentPayer, AgentPolicy, AgentState, TurnUsage, UsageCost, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
 import { AGENT_ICONS, CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
@@ -244,15 +245,13 @@ export class AgentManager {
       this.procs.delete(id);
       this.cancelPermissions(id);
       this.unwatch(id);
-      this.releaseWaiters(id);
       const a = this.store.getAgent(id);
-      if (!a) return;
+      if (!a) return this.releaseWaiters(id);
       const clean = code === 0 || signal === "SIGTERM";
-      this.store.updateAgent(id, {
-        status: clean ? "stopped" : "error",
-        sessionId: undefined,
-        error: clean ? undefined : `Agent exited (${signal ?? `code ${code}`})`,
-      });
+      const error = clean ? undefined : `Agent exited (${signal ?? `code ${code}`})`;
+      const inTurn = this.inTurn(id);
+      this.store.updateAgent(id, { status: clean ? "stopped" : "error", sessionId: undefined, error });
+      this.abandonTurn(id, inTurn, clean ? "cancelled" : "error", error);
     });
     try {
       const mcp = this.deps.mcpServerFor?.(id);
@@ -274,11 +273,38 @@ export class AgentManager {
   async stop(id: string): Promise<AgentState> {
     this.require(id);
     const proc = this.procs.get(id);
+    const inTurn = this.inTurn(id);
     this.procs.delete(id);
     this.cancelPermissions(id);
     this.unwatch(id);
     if (proc) await proc.stop();
-    return this.store.updateAgent(id, { status: "stopped", sessionId: undefined })!;
+    const next = this.store.updateAgent(id, { status: "stopped", sessionId: undefined })!;
+    this.abandonTurn(id, inTurn, "cancelled");
+    return this.store.getAgent(id) ?? next;
+  }
+
+  private inTurn(id: string): boolean {
+    const s = this.store.getAgent(id)?.status;
+    return s === "working" || s === "awaiting-approval";
+  }
+
+  /**
+   * The end of a turn the agent never finished, because it was stopped or
+   * exited: whoever waits for the turn is let go, notices for it are dropped,
+   * and its task is updated as for any other turn end (a stopped turn's task
+   * goes back to to-do, a crashed one fails), so the agent can take new work.
+   */
+  private abandonTurn(id: string, wasInTurn: boolean, stopReason: "cancelled" | "error", error?: string): void {
+    const notice = this.readNotices.get(id);
+    if (notice) {
+      clearTimeout(notice.timer);
+      this.readNotices.delete(id);
+    }
+    this.releaseWaiters(id);
+    if (!wasInTurn) return;
+    this.store.updateAgent(id, { guidance: undefined });
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "end", stopReason, error, text: `turn ended: ${stopReason}${error ? ` (${error})` : ""}` });
+    if (!this.takingOver.has(id)) this.deps.onTurnEnd?.(id, stopReason, error);
   }
 
   async restart(id: string): Promise<AgentState> {
@@ -575,9 +601,11 @@ export class AgentManager {
   evaluate(id: string, q: PermissionQuery): PolicyDecision {
     const agent = this.require(id);
     let rel = q.path;
-    if (rel && path.isAbsolute(rel)) {
+    if (rel) {
+      // Relative paths too: "../../../src/x.ts" from a worktree is the person's own checkout.
       const wt = realpathLoose(agent.worktree.path);
-      const real = realpathLoose(rel);
+      const expanded = rel === "~" || rel.startsWith("~/") || rel.startsWith("~\\") ? path.join(os.homedir(), rel.slice(1)) : rel;
+      const real = realpathLoose(path.isAbsolute(expanded) ? expanded : path.join(agent.worktree.path, expanded));
       if (!isInside(wt, real)) return { decision: "deny", rule: "outside the agent's worktree" };
       rel = toPosix(path.relative(wt, real));
     }

@@ -153,6 +153,7 @@ export class SynapseCore {
     await ensureLocalExclude(repoRoot, "/.synapse/");
     const core = new SynapseCore(repoRoot, baseRef, config, opts);
     core.store.load();
+    if (core.store.loadWarning) core.log(`warning: ${core.store.loadWarning}`);
     await core.team.start();
     // Agents restored from disk are stopped; refresh what they own.
     for (const a of core.store.listAgents()) void core.ownership.refresh(a.id).catch(() => {});
@@ -272,7 +273,9 @@ export class SynapseCore {
       const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
       // Back to the agent's own task, restated: E2b's refused agent, told only
       // that the lines were free, took up the other agent's task instead.
-      const task = taskId ? this.store.getTask(taskId) : undefined;
+      // Only a task still in progress (the person may have closed it meanwhile).
+      const found = taskId ? this.store.getTask(taskId) : undefined;
+      const task = found?.status === "in_progress" ? found : undefined;
       const desc = task?.description?.trim();
       const back = task
         ? `Go back to your own task "${task.title}"${desc ? `:\n\n${desc.length > 2000 ? `${desc.slice(0, 2000)}…` : desc}\n\n` : ". "}Finish it, then end with a short summary of what you changed.`

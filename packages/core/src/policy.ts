@@ -141,10 +141,14 @@ export function matchesAny(globs: string[], relPath: string): string | undefined
 // ---------------------------------------------------------------------------
 // Commands
 
-/** Splits a shell command on operators that chain or pipe commands. */
+/**
+ * Splits a shell command on operators that chain, pipe or background
+ * commands. A single `&` counts too (`ls & rm -rf src` is two commands), but
+ * not inside a redirection (`2>&1`, `&>file`).
+ */
 export function commandParts(command: string): string[] {
   return command
-    .split(/\|\||&&|;|\||\n/)
+    .split(/\|\||&&|;|\||\n|(?<![<>])&(?!>)/)
     .map((s) => s.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 }
@@ -177,8 +181,12 @@ export function evaluateCommand(policy: AgentPolicy, command: string): PolicyDec
     if (policy.network === "deny") return { decision: "deny", rule: "network: deny" };
     if (policy.network === "ask") return { decision: "ask", rule: "network: ask" };
   }
-  // Substitutions can hide anything: never auto-allow them.
-  if (/\$\(|`/.test(command)) return { decision: policy.otherwise === "deny" ? "deny" : "ask", rule: "command substitution" };
+  // Substitutions can hide anything: never auto-allow them (process substitution too).
+  if (/\$\(|`|[<>]\(/.test(command)) return { decision: policy.otherwise === "deny" ? "deny" : "ask", rule: "command substitution" };
+  // Writing output to a file can reach anywhere (`ls > ~/.bashrc`): not auto-allowed.
+  // Joining streams (2>&1) and discarding output (> /dev/null) are fine.
+  const rest = command.replace(/\d*>&\d+/g, "").replace(/(?:\d*|&)>>?\s*\/dev\/null\b/g, "");
+  if (/>/.test(rest)) return { decision: policy.otherwise === "deny" ? "deny" : "ask", rule: "output written to a file" };
   const allowed = parts.length > 0 && parts.every((p) => policy.commands.allow.some((pattern) => wildcard(pattern).test(p)));
   if (allowed) return { decision: "allow", rule: "commands.allow" };
   return { decision: policy.otherwise, rule: "otherwise" };

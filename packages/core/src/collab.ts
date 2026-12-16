@@ -249,7 +249,7 @@ export class CollabService {
     // Stopped and waiting for another agent's lines is not finished: the task
     // stays in progress and the agent on it, and Synapse sends it back to the
     // task when the lines are free (E2b: marking it done lost the task).
-    if (t?.status === "in_progress" && !t.plan && !error && stopReason !== "refusal" && stopReason !== "cancelled" && this.deps.isWaiting?.(agentId)) {
+    if (t?.status === "in_progress" && t.plan?.state !== "drafting" && !error && stopReason !== "refusal" && stopReason !== "cancelled" && this.deps.isWaiting?.(agentId)) {
       this.schedule();
       return;
     }
