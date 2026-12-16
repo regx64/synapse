@@ -29,6 +29,8 @@ test("tests run in the agent's own worktree after a turn; failures show and go b
     assert.match(alert!.title, /Alpha's tests failed/);
     // The failure went back to the agent as guidance (the mock agent just echoes it).
     await waitFor(() => (core.store.getAgent("alpha")!.turn?.prompt.includes("ran `node check.js` in your worktree") ? true : undefined), "feedback");
+    // Shown in the conversation as Synapse's message, not the person's.
+    assert.ok(core.transcripts.list("alpha").some((e) => e.kind === "prompt" && e.by === "synapse" && /ran `node check\.js`/.test(e.text)));
     assert.match(core.store.getAgent("alpha")!.turn!.prompt, /expected rate 0\.1, got 0\.2/);
     // The echo changed nothing, so no new run and no second feedback.
     await waitFor(() => (core.store.getAgent("alpha")!.status === "idle" ? true : undefined), "idle");
