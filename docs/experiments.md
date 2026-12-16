@@ -169,7 +169,8 @@ key's quota). E2b runs it again with:
 **Results (stopped at 8 of 30 runs).** The runs were stopped after 8: on the
 free key, two agents working at once keep hitting the per-minute quota, and
 the session's background job ends after two hours. Raw results:
-`bench/live-claims/results-e2b.json`.
+`bench/live-claims/results-e2b.json` (it now holds 14 runs; the table is
+the first 8, and the 14 are summed up below).
 
 | Arm | Runs | Both tasks on main | Task A | Task B | `node test.js` passes | Cut short by the quota |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -194,6 +195,40 @@ the session's background job ends after two hours. Raw results:
   Synapse's refusal guidance, found here; it is not fixed yet.
 - Time and tokens: refuse 50–249 s and 123k–571k tokens a run; off 68–71 s
   and 189k–223k; none 59–72 s and 101k–285k (as the agents report them).
+
+**Why the refused agent left its task (found after the 8 runs).** Run
+again to 14 (refuse 0 of 5 with both tasks, 3 cut short; off 0 of 5; none 1
+of 4), the refuse arm failed the same way in both runs without quota
+trouble. With the transcripts not kept, the flow was replayed with scripted
+agents (`packages/core/test/refusal-flow.test.ts`) and checked against real
+Gemini CLI turns:
+
+- The message telling the agent its lines were free said only "Lines 1–2 of
+  src/pricing.js, which Beta was changing, are free now. You can change
+  them." It did not give the agent's task back or say Beta's change was now
+  in its files.
+- When the refused agent's turn ended, its task went to review, as if done;
+  the lines-free message then came outside any task.
+- The refusal reached the agent as "The person interrupted your turn to add
+  guidance. Continue the same work…", and the only task it named was the
+  other agent's.
+- "Work on other parts of your task first" had nothing to point to: both
+  tasks are entirely in the same lines.
+- Gemini CLI forgets a turn that is interrupted before its first answer
+  (asked for a code word from that prompt, it replied UNKNOWN; interrupted
+  at a permission request, as a refusal is, it remembered).
+- A "no" from the person to a repeated overlapping edit reached the agent
+  with no reason (it did not happen in these runs).
+
+All of these are fixed (see the user guide, "Overlapping edits"). The
+experiment also had faults of its own: the faster model was always Beta, so
+the agent stopped was always the same model, and the one with the smaller
+quota; transcripts were not kept; the no-tool arm kept no messages; and
+"merged" meant a queue merge in two arms and the hidden check in the third.
+The runner now alternates the models between the agents (`--alternate`),
+keeps transcripts (`--dump`), and records each run's models. The refuse arm
+is to be run again with the fixes once the key's daily quota allows; the 14
+runs above are with the old messages.
 
 **What this does and does not show.** Eight runs, five of them clean, are
 too few to rank the arms, and the quota hits fall unevenly (two of three

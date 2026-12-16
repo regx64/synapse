@@ -62,6 +62,8 @@ export class ClaimService {
   private readonly told = new Map<string, Set<string>>();
   /** Who waits for whose lines, to tell them when the lines are free, and to find deadlocks. */
   private readonly waits = new Map<string, Overlap>();
+  /** The task each waiting agent was on when it was stopped: it stays on it while it waits. */
+  private readonly waitTasks = new Map<string, string>();
   private readonly baseCache = new Map<string, string | null>();
   private readonly ambiguityCache = new Map<string, boolean>();
 
@@ -288,6 +290,9 @@ export class ClaimService {
     seen.add(key);
     this.told.set(agentId, seen);
     this.waits.set(agentId, o);
+    const mine = this.store.getAgent(agentId)?.currentTaskId;
+    if (mine) this.waitTasks.set(agentId, mine);
+    else this.waitTasks.delete(agentId);
     // The refusal tells the new signature: no need to tell it again when the agent reads the file.
     if (o.calls && o.calls.signatureOwner === o.holder) {
       const read = this.readTold.get(agentId) ?? new Set<string>();
@@ -297,24 +302,41 @@ export class ClaimService {
     return "refuse";
   }
 
-  /** The explanation an agent gets when its edit is refused (English: agents work in English). */
-  explain(o: Overlap): string {
+  /** Whether the agent is waiting for another agent's lines (or work) to be free. */
+  isWaiting(agentId: string): boolean {
+    return this.waits.has(agentId);
+  }
+
+  /** The task the agent was on when it was stopped, if any. */
+  waitingTask(agentId: string): string | undefined {
+    return this.waitTasks.get(agentId);
+  }
+
+  /**
+   * The explanation an agent gets when its edit is refused (English: agents
+   * work in English). It names the agent's own task, so the other agent's
+   * task is not the only one in view (E2b: a refused agent took it up).
+   */
+  explain(o: Overlap, agentId?: string): string {
     const holder = this.store.getAgent(o.holder);
     const name = holder?.name ?? o.holder;
     const task = o.taskId ? this.store.getTask(o.taskId) : undefined;
+    const mineId = agentId ? (this.waitTasks.get(agentId) ?? this.store.getAgent(agentId)?.currentTaskId) : undefined;
+    const mine = mineId ? this.store.getTask(mineId) : undefined;
+    const own = mine ? `Your own task has not changed: "${mine.title}".` : "Your own task has not changed.";
     const free = this.freeFiles(o.holder);
-    if (o.calls) return this.explainCalls(o, name, task ? ` (task ${task.id} "${task.title}")` : "");
+    if (o.calls) return this.explainCalls(o, name, task ? ` (for its own task "${task.title}")` : "", own);
     return [
-      `Synapse stopped your edit to ${o.path}: ${name} is changing lines ${o.lines[0]}–${o.lines[1]} of that file${task ? ` (task ${task.id} "${task.title}")` : ""}, and the two changes would not merge.`,
-      "Leave those lines alone for now: work on other parts of your task first. Synapse tells you when the lines are free.",
+      `Synapse stopped your edit to ${o.path}: ${name} is changing lines ${o.lines[0]}–${o.lines[1]} of that file${task ? ` for its own task "${task.title}"` : ""}, and the two changes would not merge.`,
+      `${own} Leave those lines alone for now and do the parts of your task that are outside them.`,
       free.length ? `${name} is not changing: ${free.slice(0, 8).join(", ")}${free.length > 8 ? ", …" : ""}.` : "",
-      "If your task cannot be done without those lines, say so and stop; the person decides.",
+      "If nothing of your task is left to do outside them, end your turn and say you are waiting for them. Synapse tells you when they are free, and you then finish your task.",
     ]
       .filter(Boolean)
       .join("\n");
   }
 
-  private explainCalls(o: Overlap, name: string, task: string): string {
+  private explainCalls(o: Overlap, name: string, task: string, own: string): string {
     const c = o.calls!;
     const sig = (s?: string) => (s ? `\`${s}\`` : "?");
     const theirs = c.signatureOwner === o.holder;
@@ -326,26 +348,27 @@ export class ClaimService {
         c.removed
           ? "Do not call it for now; work on other parts of your task first. Synapse tells you when that work is merged."
           : `Call it as the new signature ${sig(c.newSignature)} expects, or leave that call until ${name}'s work is merged; Synapse tells you when it is.`,
-        "If your task cannot be done without it, say so and stop; the person decides.",
+        `${own} If nothing of it is left to do until then, end your turn and say you are waiting; Synapse tells you when to go on, and you then finish your task.`,
       ].join("\n");
     }
     return [
       `Synapse stopped your edit to ${o.path}: it ${what}, and ${name}${task} has new code that calls it (${where}). The two changes would merge as text and still break.`,
       "Keep the old way of calling it working (for example, a new parameter with a default), or leave the signature alone for now. Synapse tells you when that work is merged.",
-      "If your task cannot be done without it, say so and stop; the person decides.",
+      `${own} If nothing of it is left to do until then, end your turn and say you are waiting; Synapse tells you when to go on, and you then finish your task.`,
     ].join("\n");
   }
 
   /** Waits for lines that are free again, to tell the waiting agents (called after ownership changes). */
-  released(): { agentId: string; overlap: Overlap }[] {
-    const out: { agentId: string; overlap: Overlap }[] = [];
+  released(): { agentId: string; overlap: Overlap; taskId?: string }[] {
+    const out: { agentId: string; overlap: Overlap; taskId?: string }[] = [];
     for (const [agentId, o] of this.waits) {
       if (o.calls) {
         // Free when the holder's work is merged, reset or discarded.
         if (!(this.store.getOwnership(o.holder)?.files.length ?? 0)) {
           this.waits.delete(agentId);
           this.told.get(agentId)?.forEach((k) => k.startsWith(`${o.holder}|`) && this.told.get(agentId)!.delete(k));
-          out.push({ agentId, overlap: o });
+          out.push({ agentId, overlap: o, taskId: this.waitTasks.get(agentId) });
+          this.waitTasks.delete(agentId);
         }
         continue;
       }
@@ -355,7 +378,8 @@ export class ClaimService {
       if (!theirs || !touching([o.lines], oldRanges(theirs))) {
         this.waits.delete(agentId);
         this.told.get(agentId)?.forEach((k) => k.startsWith(`${o.holder}|${o.path}|`) && this.told.get(agentId)!.delete(k));
-        out.push({ agentId, overlap: o });
+        out.push({ agentId, overlap: o, taskId: this.waitTasks.get(agentId) });
+        this.waitTasks.delete(agentId);
       }
     }
     return out;
@@ -378,6 +402,7 @@ export class ClaimService {
   /** Forgets an agent (removed): it neither waits nor holds anything. */
   forget(agentId: string): void {
     this.waits.delete(agentId);
+    this.waitTasks.delete(agentId);
     this.told.delete(agentId);
   }
 

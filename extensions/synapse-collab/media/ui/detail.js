@@ -137,7 +137,8 @@
   function entry(e, a, state, streaming) {
     switch (e.kind) {
       case "prompt": {
-        if (e.followup) return h("div", { class: "divider tiny muted" }, [t("detail.followup")]);
+        if (e.followup) return h("div", { class: "divider tiny muted" }, [t(e.by === "synapse" ? "detail.followupSynapse" : "detail.followup")]);
+        if (e.by === "synapse") return bubble(trText(e.text, 1500), "Synapse", e.at);
         const task = e.taskId ? state.tasks.find((x) => x.id === e.taskId) : undefined;
         if (task) {
           return h("div", { class: "card task-card" }, [
@@ -149,6 +150,7 @@
         return bubble(trText(e.text, 1500), t("detail.you"), e.at);
       }
       case "guidance":
+        if (e.by === "synapse") return bubble(trText(e.text, 1500), e.mode === "now" ? t("detail.synapseNow") : t("detail.synapseNext"), e.at);
         return bubble(trText(e.text, 1500), e.mode === "now" ? t("detail.guidanceNow") : t("detail.guidanceNext"), e.at);
       case "message":
         {

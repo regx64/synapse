@@ -58,6 +58,8 @@ export interface CollabDeps {
   config: () => SynapseConfig;
   refreshOwnership: (agentId: string) => Promise<AgentOwnership | undefined>;
   log: (msg: string) => void;
+  /** Whether the agent was stopped and waits for another agent's lines (claims.ts). */
+  isWaiting?: (agentId: string) => boolean;
 }
 
 export class CollabService {
@@ -244,6 +246,13 @@ export class CollabService {
       return;
     }
     const t = this.store.getTask(taskId);
+    // Stopped and waiting for another agent's lines is not finished: the task
+    // stays in progress and the agent on it, and Synapse sends it back to the
+    // task when the lines are free (E2b: marking it done lost the task).
+    if (t?.status === "in_progress" && !t.plan && !error && stopReason !== "refusal" && stopReason !== "cancelled" && this.deps.isWaiting?.(agentId)) {
+      this.schedule();
+      return;
+    }
     this.store.updateAgent(agentId, { currentTaskId: undefined });
     if (!t || t.status !== "in_progress") return;
     if (t.plan?.state === "drafting") {

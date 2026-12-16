@@ -65,6 +65,8 @@ export interface Guidance {
   /** "now": the turn is interrupted and continues with it; "next": it follows when the turn ends. */
   mode: "now" | "next";
   at: string;
+  /** "synapse": Synapse's own message to the agent (an edit it stopped), not the person's guidance. */
+  by?: "synapse";
 }
 
 /** Result of handing one agent's unfinished work to another. */
@@ -817,6 +819,8 @@ export interface AgentOutputEvent {
   /** For "turn" with phase "guidance". */
   mode?: "now" | "next";
   guidance?: string;
+  /** For "turn" with phase "prompt", "guidance" or "followup": "synapse" when Synapse, not the person, sent it. */
+  by?: "synapse";
   /** For "turn" with phase "end". */
   stopReason?: string;
   error?: string;
@@ -842,6 +846,8 @@ export interface TranscriptEntry {
   checkpoint?: string;
   /** guidance: when the agent gets it. */
   mode?: "now" | "next";
+  /** prompt, guidance: "synapse" when Synapse sent it, not the person. */
+  by?: "synapse";
   /** tool */
   toolId?: string;
   toolKind?: string;

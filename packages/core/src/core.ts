@@ -125,6 +125,7 @@ export class SynapseCore {
       config: () => this.config,
       refreshOwnership: (id) => this.ownership.refresh(id),
       log: this.log,
+      isWaiting: (id) => this.claims.isWaiting(id),
     });
     this.transcripts = new TranscriptStore(this.store);
     this.agentTests = new AgentTestService({ store: this.store, agents: this.agents, config: () => this.config, refreshOwnership: (id) => this.ownership.refresh(id), log: this.log });
@@ -254,7 +255,7 @@ export class SynapseCore {
     this.log(`claims: stopped ${me}'s edit to ${edit.path} (${o.calls ? `it does not fit ${what}` : `${holder} is changing lines ${o.lines[0]}–${o.lines[1]}`})`);
     const cycle = this.claims.deadlock();
     if (cycle) this.log(`warning: ${cycle.map((id) => this.store.getAgent(id)?.name ?? id).join(" and ")} are each waiting for lines the other is changing. Let one of them finish, or reset one.`);
-    return { action: "refuse", message: this.claims.explain(o) };
+    return { action: "refuse", message: this.claims.explain(o, agentId) };
   }
 
   /** Agents told lines are free while busy: moved onto the new base and told after their turn. */
@@ -267,13 +268,23 @@ export class SynapseCore {
    * merged version, not the old one.
    */
   private releaseClaims(): void {
-    for (const { agentId, overlap } of this.claims.released()) {
+    for (const { agentId, overlap, taskId } of this.claims.released()) {
       const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
+      // Back to the agent's own task, restated: E2b's refused agent, told only
+      // that the lines were free, took up the other agent's task instead.
+      const task = taskId ? this.store.getTask(taskId) : undefined;
+      const desc = task?.description?.trim();
+      const back = task
+        ? `Go back to your own task "${task.title}"${desc ? `:\n\n${desc.length > 2000 ? `${desc.slice(0, 2000)}…` : desc}\n\n` : ". "}Finish it, then end with a short summary of what you changed.`
+        : "Go back to your own task and finish it.";
       this.toMove.set(
         agentId,
-        overlap.calls
-          ? `${holder}'s work, which your edit to \`${overlap.calls.symbol}\` would have broken with, is merged or set aside now. Look at \`${overlap.calls.symbol}\` in ${overlap.path} as it is now, then go on.`
-          : `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`,
+        [
+          overlap.calls
+            ? `${holder}'s work, which your edit to \`${overlap.calls.symbol}\` would have broken with, is merged or set aside now. Look at \`${overlap.calls.symbol}\` in ${overlap.path} as it is now before you go on.`
+            : `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. Read ${overlap.path} again before you edit it: it may now have ${holder}'s change.`,
+          back,
+        ].join("\n"),
       );
       void this.moveAndTell(agentId);
     }
@@ -289,7 +300,7 @@ export class SynapseCore {
       const moved = await this.agents.moveOntoBase(agentId);
       const note = moved ? "" : " Your worktree could not be moved onto the latest base (your work does not merge onto it); the person decides what to do.";
       if (!moved) this.log(`warning: ${a.name}'s work does not merge onto the latest ${this.store.baseRef}; it stays on its old base`);
-      if (a.status === "idle") this.agents.prompt(agentId, text + note);
+      if (a.status === "idle") this.agents.prompt(agentId, text + note, undefined, "synapse");
     } catch (err) {
       this.log(`could not tell ${agentId} that lines are free: ${(err as Error).message}`);
     }

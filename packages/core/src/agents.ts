@@ -287,7 +287,7 @@ export class AgentManager {
   }
 
   /** @param purpose why Synapse sends this prompt (absent: the person's own) */
-  prompt(id: string, text: string, purpose?: TurnPurpose): void {
+  prompt(id: string, text: string, purpose?: TurnPurpose, by?: Guidance["by"]): void {
     const agent = this.require(id);
     const proc = this.procs.get(id);
     if (!proc?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
@@ -301,7 +301,7 @@ export class AgentManager {
     this.stderrTail.delete(id);
     this.costAtTurnStart.set(id, agent.usage?.cost);
     this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
-    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}` });
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}`, ...(by ? { by } : {}) });
     this.runTurn(id, proc, full);
   }
 
@@ -357,7 +357,7 @@ export class AgentManager {
    * "next" waits for it to end. Either way a follow-up turn continues the same
    * work (and task) with the guidance. An idle agent just gets a prompt.
    */
-  steer(id: string, text: string, mode: Guidance["mode"] = "next"): AgentState {
+  steer(id: string, text: string, mode: Guidance["mode"] = "next", by?: Guidance["by"]): AgentState {
     const agent = this.require(id);
     const t = String(text ?? "").trim();
     if (!t) throw new RpcError(ErrorCodes.InvalidParams, "Guidance needs some text");
@@ -366,11 +366,11 @@ export class AgentManager {
     if (!this.procs.get(id)?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
     if (this.takingOver.has(id)) throw new RpcError(ErrorCodes.Conflict, `${agent.name}'s work is being handed over`);
     if (agent.status !== "working" && agent.status !== "awaiting-approval") {
-      this.prompt(id, t);
+      this.prompt(id, t, undefined, by);
       return this.store.getAgent(id)!;
     }
-    const next = this.store.updateAgent(id, { guidance: [...(agent.guidance ?? []), { text: t, mode, at: nowIso() }] })!;
-    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "guidance", mode, guidance: t, text: `guidance (${mode === "now" ? "interrupting" : "after this turn"}): ${t}` });
+    const next = this.store.updateAgent(id, { guidance: [...(agent.guidance ?? []), { text: t, mode, at: nowIso(), ...(by ? { by } : {}) }] })!;
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "guidance", mode, guidance: t, ...(by ? { by } : {}), text: `guidance (${mode === "now" ? "interrupting" : "after this turn"}): ${t}` });
     if (mode === "now") this.cancel(id, true);
     return next;
   }
@@ -447,7 +447,8 @@ export class AgentManager {
     const guidance = this.store.getAgent(id)?.guidance ?? [];
     if (guidance.length && proc.running && stopReason !== "refusal") {
       const turn = agent.turn;
-      const text = guidanceBlock(guidance, stopReason === "cancelled");
+      // An interrupted turn is given its request again: an agent can lose a turn it never answered (Gemini CLI does).
+      const text = guidanceBlock(guidance, stopReason === "cancelled", stopReason === "cancelled" ? turn?.prompt : undefined);
       this.store.updateAgent(id, {
         status: "working",
         guidance: undefined,
@@ -455,7 +456,8 @@ export class AgentManager {
         turn: { prompt: turn?.prompt ?? text, startedAt: turn?.startedAt ?? nowIso(), steered: (turn?.steered ?? 0) + 1, purpose: turn?.purpose },
       });
       this.costAtTurnStart.set(id, this.store.getAgent(id)?.usage?.cost);
-      this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}` });
+      const bySynapse = guidance.every((g) => g.by === "synapse");
+      this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}`, ...(bySynapse ? { by: "synapse" as const } : {}) });
       this.runTurn(id, proc, text);
       return;
     }
@@ -522,7 +524,27 @@ export class AgentManager {
       by: "human",
     });
     this.refreshApprovalStatus(approval.agentId);
+    if (!kind.startsWith("allow")) this.tellDeclined(approval.agentId, approval.title);
     return resolved;
+  }
+
+  /**
+   * A "no" from the person to an edit Synapse asked about (it overlaps or
+   * breaks another agent's work) reaches the agent only as a rejected tool
+   * call; it is told why, after its turn, and that it is not the end of its task.
+   */
+  private tellDeclined(agentId: string, title: string): void {
+    const overlap = /^Overlaps (.+?)'s lines \S+ of (.+?): /.exec(title);
+    const breaks = /^Breaks with (.+?)'s (?:change to|calls to) `(.+?)`/.exec(title);
+    if (!overlap && !breaks) return;
+    const text = overlap
+      ? `The person said no to your edit of ${overlap[2]}: ${overlap[1]} is changing those lines. Leave them for now and carry on with the rest of your task; Synapse tells you when they are free, and you then finish your task.`
+      : `The person said no to that edit: it does not fit ${breaks![1]}'s work on \`${breaks![2]}\`. Leave it for now and carry on with the rest of your task; Synapse tells you when that work is merged, and you then finish your task.`;
+    try {
+      this.steer(agentId, text, "next", "synapse");
+    } catch (err) {
+      this.deps.log(`could not tell ${agentId} why the person said no: ${(err as Error).message}`);
+    }
   }
 
   /** The agent's color and mark, as the person picks them; null puts the default back. */
@@ -655,7 +677,7 @@ export class AgentManager {
           const a = this.store.getAgent(agentId);
           if (!texts.length || !a || (a.status !== "working" && a.status !== "awaiting-approval") || a.turn?.startedAt !== turnAt) return;
           try {
-            this.steer(agentId, texts.join("\n\n").slice(0, MAX_GUIDANCE - 100), "now");
+            this.steer(agentId, texts.join("\n\n").slice(0, MAX_GUIDANCE - 100), "now", "synapse");
           } catch (err) {
             this.deps.log(`could not tell ${agentId} about signature changes: ${(err as Error).message}`);
           }
@@ -710,7 +732,7 @@ export class AgentManager {
         // The agent is told why: the refusal alone carries no reason.
         setTimeout(() => {
           try {
-            this.steer(agentId, edit.message, "now");
+            this.steer(agentId, edit.message, "now", "synapse");
           } catch (err) {
             this.deps.log(`could not tell ${agentId} why its edit was stopped: ${(err as Error).message}`);
           }
@@ -883,13 +905,28 @@ export class AgentManager {
   }
 }
 
-/** The follow-up prompt that gives an agent the person's guidance. */
-function guidanceBlock(guidance: Guidance[], interrupted = false): string {
-  return [
-    interrupted
+/** Characters of an interrupted turn's request given again with the guidance. */
+const ASKED_AGAIN_LIMIT = 4000;
+
+/**
+ * The follow-up prompt that gives an agent guidance: the person's, or
+ * Synapse's own (an edit it stopped), each said to come from who sent it.
+ * After an interruption, the interrupted turn's request is repeated.
+ */
+function guidanceBlock(guidance: Guidance[], interrupted = false, askedBefore?: string): string {
+  const fromSynapse = guidance.every((g) => g.by === "synapse");
+  const head = fromSynapse
+    ? interrupted
+      ? "Synapse interrupted your turn (this message is from Synapse, not the person). Continue your own task with it in mind; don't start over, build on what you have already done."
+      : "A message from Synapse (not the person) about the work you are doing. Continue your own task with it in mind; don't start over, build on what you have already done."
+    : interrupted
       ? "The person interrupted your turn to add guidance. Continue the same work with it in mind; don't start over, build on what you have already done."
-      : "Guidance from the person for the work you are doing. Continue the same work with it in mind; don't start over, build on what you have already done.",
+      : "Guidance from the person for the work you are doing. Continue the same work with it in mind; don't start over, build on what you have already done.";
+  const asked = askedBefore?.trim();
+  return [
+    head,
     "",
-    ...guidance.map((g) => `- ${g.text}`),
+    ...guidance.map((g) => `- ${g.by === "synapse" && !fromSynapse ? "(from Synapse) " : ""}${g.text}`),
+    ...(interrupted && asked ? ["", "What you were asked in the interrupted turn, for reference:", "", asked.length > ASKED_AGAIN_LIMIT ? `${asked.slice(0, ASKED_AGAIN_LIMIT)}…` : asked] : []),
   ].join("\n");
 }

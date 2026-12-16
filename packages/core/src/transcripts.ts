@@ -81,9 +81,10 @@ export class TranscriptStore {
       }
       case "turn": {
         if (o.phase === "prompt" || o.phase === "followup") {
-          const taskId = this.store.getAgent(o.agentId)?.currentTaskId;
-          add({ kind: "prompt", text: o.text.replace(/^> /, ""), taskId, followup: o.phase === "followup" || undefined });
-        } else if (o.phase === "guidance") add({ kind: "guidance", text: o.guidance ?? o.text, mode: o.mode });
+          // A prompt Synapse sent (lines free again) is shown as its message, not as the task.
+          const taskId = o.by === "synapse" ? undefined : this.store.getAgent(o.agentId)?.currentTaskId;
+          add({ kind: "prompt", text: o.text.replace(/^> /, ""), taskId, followup: o.phase === "followup" || undefined, ...(o.by ? { by: o.by } : {}) });
+        } else if (o.phase === "guidance") add({ kind: "guidance", text: o.guidance ?? o.text, mode: o.mode, ...(o.by ? { by: o.by } : {}) });
         else if (o.phase === "checkpoint" && o.checkpoint) {
           const prompt = [...list].reverse().find((e) => e.kind === "prompt");
           if (prompt && !prompt.checkpoint) {
@@ -103,7 +104,7 @@ export class TranscriptStore {
   private linkTask(a: { id: string; currentTaskId?: string }): void {
     if (!a.currentTaskId) return;
     const list = this.byAgent.get(a.id);
-    const prompt = list?.slice(-3).reverse().find((e) => e.kind === "prompt" && !e.followup);
+    const prompt = list?.slice(-3).reverse().find((e) => e.kind === "prompt" && !e.followup && e.by !== "synapse");
     if (prompt && !prompt.taskId) {
       prompt.taskId = a.currentTaskId;
       this.touch(a.id);

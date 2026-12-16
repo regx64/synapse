@@ -124,13 +124,21 @@ stopped before they happen: when an agent goes to change lines that another
 agent has already changed (lines that overlap or touch, in the version both
 started from) and git could not merge the two changes, Synapse refuses the
 edit and tells the agent why, who holds
-the lines, and what it can work on instead. Other parts of the same file
-stay free. If the agent comes back to the same lines, you decide (an
-approval card says whose lines it would overlap). When the other agent's
-work is merged, reset or discarded, the waiting agent is told the lines are
-free; it is first moved onto the latest base (its own work kept), so it
-changes the merged version. Agents that wait for each other's lines are
-reported.
+the lines, that its own task has not changed (by name), and to do the rest
+of it first, or to end its turn and wait if nothing else is left. The
+message is shown as Synapse's in the agent's conversation, not as yours.
+Other parts of the same file stay free. If the agent comes back to the same
+lines, you decide (an approval card says whose lines it would overlap); if
+you say no, the agent is told why. While it waits, its task stays in
+progress rather than going to review. When the other agent's work is
+merged, reset or discarded, the waiting agent is moved onto the latest base
+(its own work kept), told the lines are free and to read the file again,
+and given its own task again to finish. Agents that wait for each other's
+lines are reported.
+
+Whenever Synapse interrupts a turn (a refusal, or a read notice below), the
+follow-up repeats what the agent was asked in that turn: an agent can lose
+a turn it had not answered yet, and Gemini CLI does.
 
 Lines, not files or functions, because that is what git cannot merge; and
 when lines only touch, git's own three-way merge of the file has the last
