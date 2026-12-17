@@ -609,7 +609,7 @@ export class AgentManager {
       if (!isInside(wt, real)) return { decision: "deny", rule: "outside the agent's worktree" };
       rel = toPosix(path.relative(wt, real));
     }
-    return evaluatePermission(agent.policy, { ...q, path: rel });
+    return evaluatePermission(agent.policy, { ...q, path: rel }, realpathLoose(agent.worktree.path));
   }
 
   private checkedPolicy(p: AgentPolicy): AgentPolicy {

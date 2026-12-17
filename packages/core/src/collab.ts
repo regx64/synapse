@@ -49,6 +49,22 @@ export function screenText(text: string): string[] {
 /** Keeps agent text from closing or opening Synapse's context block. */
 const neutralize = (s: string) => s.replace(/<\/?synapse-context[^>]*>/gi, "[tag removed]");
 
+/**
+ * A file path or symbol name an agent supplied (or a file it created), as it
+ * may appear in a prompt: one line, no control or direction characters, no
+ * context tags, bounded. A file named `</synapse-context>` is possible.
+ */
+export function cleanName(s: unknown, max = 300): string {
+  return neutralize(String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, " ")).trim().slice(0, max);
+}
+
+/** A list of names from an agent: strings only, cleaned, empty ones dropped. */
+function cleanNames(list: unknown, max: number): string[] {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new RpcError(ErrorCodes.InvalidParams, "files and symbols must be lists of strings");
+  return list.filter((x): x is string => typeof x === "string").map((x) => cleanName(x)).filter(Boolean).slice(0, max);
+}
+
 /** Characters of the agent's message kept as its plan. */
 const PLAN_LIMIT = 6000;
 
@@ -394,7 +410,7 @@ export class CollabService {
         .join("\n\n");
       this.send(fromId, { to: toId, kind: "handoff", taskId: t?.id, subject, body, files, symbols });
       const intro = [
-        `You are taking over ${t ? `task ${t.id}` : "a request"} from ${from.name}, who stopped partway. Their work so far is already in your worktree, uncommitted changes included${files.length ? ` (${files.length} file(s): ${files.slice(0, 20).join(", ")}${files.length > 20 ? ", …" : ""})` : ""}.`,
+        `You are taking over ${t ? `task ${t.id}` : "a request"} from ${from.name}, who stopped partway. Their work so far is already in your worktree, uncommitted changes included${files.length ? ` (${files.length} file(s), listed in the handoff below)` : ""}.`,
         "Look at what is there before changing anything, keep what is done, and finish the rest.",
         opts.note?.trim() ? `\nNote from the person: ${opts.note.trim().slice(0, BODY_LIMIT)}` : "",
         "",
@@ -495,8 +511,11 @@ export class CollabService {
     // Tags that would open or close Synapse's context block are removed, so no message can break out of it.
     const body = neutralize(p.body ?? "").slice(0, BODY_LIMIT);
     const subject = neutralize(p.subject);
+    // Files and symbols reach the recipient's prompt too: cleaned and screened like the rest.
+    const files = cleanNames(p.files, 200);
+    const symbols = cleanNames(p.symbols, 400);
     const fromAgent = from !== "human";
-    const flags = fromAgent ? screenText(`${subject}\n${body}`) : [];
+    const flags = fromAgent ? screenText(`${subject}\n${body}\n${files.join("\n")}\n${symbols.join("\n")}`) : [];
     const recipients =
       p.to === "all" ? this.store.listAgents().map((a) => a.id).filter((id) => id !== from) : [p.to];
     for (const r of recipients) {
@@ -514,8 +533,8 @@ export class CollabService {
         taskId: p.taskId,
         subject: subject.trim().slice(0, 200),
         body,
-        files: (p.files ?? []).slice(0, 200),
-        symbols: (p.symbols ?? []).slice(0, 400),
+        files,
+        symbols,
         // Messages to the person are shown on the board; there is nothing to deliver.
         status: flags.length ? "held" : to === "human" ? "delivered" : "pending",
         flags,
@@ -583,8 +602,8 @@ export class CollabService {
       for (const m of messages) {
         lines.push(`- [${m.kind} from ${name(m.from)}${m.taskId ? `, task ${m.taskId}` : ""}] ${neutralize(m.subject)}`);
         if (m.body) lines.push(...neutralize(m.body).split("\n").map((l) => `    ${l}`));
-        if (m.files.length) lines.push(`    files: ${m.files.join(", ")}`);
-        if (m.symbols.length) lines.push(`    symbols: ${m.symbols.slice(0, 40).join(", ")}${m.symbols.length > 40 ? ", …" : ""}`);
+        if (m.files.length) lines.push(`    files: ${m.files.map((f) => cleanName(f)).join(", ")}`);
+        if (m.symbols.length) lines.push(`    symbols: ${m.symbols.slice(0, 40).map((x) => cleanName(x)).join(", ")}${m.symbols.length > 40 ? ", …" : ""}`);
       }
     }
     lines.push("</synapse-context>");

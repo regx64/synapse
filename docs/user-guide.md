@@ -359,8 +359,14 @@ Each agent has a policy; `synapse.config.json` sets the default for all.
 - A command runs without asking only when **every part** of it (split on
   `&&`, `||`, `;`, `|`, `&`) matches an allow pattern; any part matching a
   deny pattern refuses it. Command and process substitutions (`$(…)`,
-  backticks, `<(…)`) and output written to a file (`> file`, `>> file`)
-  always ask; `2>&1` and `> /dev/null` do not count.
+  backticks, `<(…)`) and output written to a file (`> file`, `>> file`,
+  `--output=file`, `-o file`) always ask; `2>&1` and `> /dev/null` do not
+  count.
+- Protected files are looked for in every word of a command: quotes removed,
+  option values (`--file=.env`), git object paths (`HEAD:.env`), and links
+  inside the worktree followed. Words the shell expands later (`*`, `$VAR`,
+  `~`, `{a,b}`) and paths outside the agent's worktree cannot be checked, so
+  such a command asks.
 - Network commands (curl, wget, git push/fetch, npm publish…) follow `network`.
 - Everything else follows `otherwise`; "ask" puts an approval card on the home tab and in the agent's conversation.
 
