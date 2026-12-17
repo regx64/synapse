@@ -24,12 +24,16 @@ delivered as data.
 
 Synapse is **not an OS sandbox**. Agents run as your user. An agent's own
 shell tools can read and write anything your user can, including other
-worktrees and `.synapse/core.json`. Synapse logs commands agents report and
-warns about risky ones they ran without asking, but cannot prevent them. Run
-agents you do not trust in a container or VM.
+worktrees. Synapse keeps the core's token out of the repository (in
+`~/.synapse/run`, mode 0700) and refuses agent commands that name that
+folder, but an agent's own code, run without asking, could still find it.
+Synapse logs commands agents report and warns about risky ones they ran
+without asking, but cannot prevent them. Run agents you do not trust in a
+container or VM.
 
 The core API listens on a local socket (mode 0600 on Unix; a named pipe on
-Windows) and requires the token in `.synapse/core.json` (mode 0600).
+Windows) and requires the token in the core's discovery file
+(`~/.synapse/run/<id>.json`, mode 0600).
 Agents' MCP servers get a separate per-agent token that opens only the
 restricted agent API.
 

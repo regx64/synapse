@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { CoreEvent, DiscoveryFile } from "@synapse/protocol";
-import { CORE_API_VERSION, DISCOVERY_DIR, DISCOVERY_FILE, ErrorCodes, JsonRpcPeer, RpcError } from "@synapse/protocol";
+import { CORE_API_VERSION, DISCOVERY_DIR, DISCOVERY_FILE, ErrorCodes, JsonRpcPeer, RpcError, discoveryPath, synapseRunDir } from "@synapse/protocol";
 import type { SynapseCore } from "./core.js";
 import { addSecret } from "./redact.js";
 import { nowIso, shortHash } from "./util.js";
@@ -20,14 +20,15 @@ export function defaultSocketPath(repoRoot: string): string {
 /** `<tmp>/synapse-<uid>`, created private (0700); refused if someone else owns it. */
 export function userSocketDir(): string {
   const uid = process.getuid?.() ?? 0;
-  const dir = path.join(os.tmpdir(), `synapse-${uid}`);
-  try {
-    fs.mkdirSync(dir, { mode: 0o700 });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-  }
+  return privateDir(path.join(os.tmpdir(), `synapse-${uid}`));
+}
+
+/** A folder only this user can enter: created 0700 (parents too), refused if someone else owns it or it is a link. */
+function privateDir(dir: string): string {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (process.platform === "win32") return dir;
   const st = fs.lstatSync(dir);
-  if (!st.isDirectory() || st.uid !== uid) throw new Error(`${dir} is not a folder of yours: remove it and start again`);
+  if (!st.isDirectory() || st.uid !== process.getuid!()) throw new Error(`${dir} is not a folder of yours: remove it and start again`);
   if ((st.mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
   return dir;
 }
@@ -121,8 +122,10 @@ export async function serve(core: SynapseCore, opts: { socket?: string } = {}): 
   });
   if (process.platform !== "win32") fs.chmodSync(socket, 0o600);
 
-  const discoveryFile = path.join(core.repoRoot, DISCOVERY_DIR, DISCOVERY_FILE);
-  fs.mkdirSync(path.dirname(discoveryFile), { recursive: true });
+  // Outside the repository, so outside every agent's worktree: the token gives full control of the core.
+  privateDir(synapseRunDir());
+  const discoveryFile = discoveryPath(core.repoRoot);
+  removeLegacyDiscovery(core.repoRoot);
   const discovery: DiscoveryFile = { pid: process.pid, socket, token, version: CORE_API_VERSION, startedAt: nowIso() };
   // A new file renamed over the old one: never follows a link at that path, and is
   // always owner-only (writing over an existing file would keep that file's mode).
@@ -172,4 +175,15 @@ function isAlive(socket: string): Promise<boolean> {
     });
     c.once("error", () => resolve(false));
   });
+}
+
+/** An older core's `<repo>/.synapse/core.json`: its token sat where agents could read it. */
+function removeLegacyDiscovery(repoRoot: string): void {
+  const file = path.join(repoRoot, DISCOVERY_DIR, DISCOVERY_FILE);
+  try {
+    const st = fs.lstatSync(file);
+    if (st.isFile() || st.isSymbolicLink()) fs.rmSync(file, { force: true });
+  } catch {
+    /* none */
+  }
 }

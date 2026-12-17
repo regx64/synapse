@@ -12,7 +12,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { _electron as electron } from "playwright-core";
-import { findAppRoot, readJson } from "./lib.mjs";
+import { discoveryFileFor, findAppRoot, readJson } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const outDir = args.find((a) => !a.startsWith("--") && args[args.indexOf(a) - 1] !== "--screenshot");
@@ -105,9 +105,9 @@ try {
   check("window title", titleOk, windowTitle);
 
   // The built-in extension starts synapse-core for the open repository.
-  const coreFile = path.join(repo, ".synapse", "core.json");
+  const coreFile = discoveryFileFor(repo);
   const started = await waitFor(() => fs.existsSync(coreFile), 90_000);
-  check("synapse-core starts for the open repository", started, started ? "" : "no .synapse/core.json");
+  check("synapse-core starts for the open repository", started, started ? "" : `no discovery file at ${coreFile}`);
 
   // The new layout: agents on the left, home tab in the middle, agent detail on the right.
   const frameWith = (text) =>

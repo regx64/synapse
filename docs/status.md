@@ -90,9 +90,13 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
   worktree. That needs the phase 3 permission model and OS sandboxing.
 - **Upstream branding in the UI.** The build renames "VS Code" to Synapse in UI text (`build/rebrand.mjs`). Left: phrases naming Microsoft's real products, "Microsoft" for its own services, and help links to Microsoft's documentation; see [branding-audit.md](branding-audit.md).
 - **No built-in AI chat.** The built-in GitHub Copilot is removed (patch 0002) and the editor's own AI features (chat, Agents window) are off by default (`chat.disableAIFeatures`). Synapse's agents work through its own views, not that chat.
-- **Same-user processes.** An agent's shell can read `.synapse/core.json`
-  and talk to the core as the person. Only OS-level isolation (containers,
-  separate users) closes that.
+- **Same-user processes.** The core's full-access token is kept outside the
+  repository, in `~/.synapse/run` (mode 0700), and agent commands that name
+  that folder are refused; it used to be in `.synapse/core.json`, two folders
+  up from every worktree. An agent's own code that runs without asking (its
+  shell, or a test it wrote and the person allowed) runs as the person and can
+  still reach it. Only OS-level isolation (containers, separate users) closes
+  that.
 - **Instruction screening is heuristic.** It catches common injection
   phrasing, not every attack; agent text is always labeled as data as the
   main defense.

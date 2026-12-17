@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as path from "node:path";
 import type { CoreEvent, CoreMethodName, DiscoveryFile, HelloResult, ParamsOf, ResultOf } from "@synapse/protocol";
-import { DISCOVERY_DIR, DISCOVERY_FILE, JsonRpcPeer } from "@synapse/protocol";
+import { DISCOVERY_DIR, JsonRpcPeer, discoveryPath } from "@synapse/protocol";
 
 export * from "@synapse/protocol";
 
@@ -28,7 +28,7 @@ export function findRepoRoot(dir: string): string | undefined {
 
 export function readDiscovery(repoRoot: string): DiscoveryFile | undefined {
   try {
-    const file = path.join(repoRoot, DISCOVERY_DIR, DISCOVERY_FILE);
+    const file = discoveryPath(repoRoot);
     const disc = JSON.parse(fs.readFileSync(file, "utf8")) as DiscoveryFile;
     return trustedDiscovery(file, disc) ? disc : undefined;
   } catch {
@@ -37,11 +37,10 @@ export function readDiscovery(repoRoot: string): DiscoveryFile | undefined {
 }
 
 /**
- * Whether a discovery file was written by a core of this user's. A
- * repository can ship a `.synapse/core.json` of its own, naming any socket:
- * the file must be private and this user's (git checks files out readable by
- * all), and the socket it names must be a socket this user owns, or on
- * Windows one of Synapse's named pipes.
+ * Whether a discovery file was written by a core of this user's: the file
+ * must be private and this user's, and the socket it names must be a socket
+ * this user owns, or on Windows one of Synapse's named pipes. (Discovery files
+ * used to sit in the repository, where a clone could carry one of its own.)
  */
 export function trustedDiscovery(file: string, disc: DiscoveryFile): boolean {
   if (!disc || typeof disc.socket !== "string" || typeof disc.token !== "string") return false;

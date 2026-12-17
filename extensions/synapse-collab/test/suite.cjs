@@ -23,9 +23,9 @@ exports.run = async function run() {
   await ext.activate();
 
   // The extension starts synapse-core with the editor's own runtime.
-  const discovery = path.join(repo, ".synapse", "core.json");
+  const { SynapseClient, discoveryPath } = await import(path.join(__dirname, "..", "..", "..", "packages", "client", "dist", "src", "index.js"));
+  const discovery = discoveryPath(repo);
   await waitFor(() => fs.existsSync(discovery), "synapse-core to start");
-  const { SynapseClient } = await import(path.join(__dirname, "..", "..", "..", "packages", "client", "dist", "src", "index.js"));
   const client = await SynapseClient.connect({ workspace: repo, clientName: "smoke" });
   try {
     const steps = (...s) => JSON.stringify({ steps: s });

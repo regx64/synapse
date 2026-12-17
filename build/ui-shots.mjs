@@ -14,7 +14,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { _electron as electron } from "playwright-core";
-import { ROOT } from "./lib.mjs";
+import { ROOT, discoveryFileFor } from "./lib.mjs";
 
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -89,7 +89,7 @@ try {
     w.setSize(1440, 900);
   });
   await page.waitForSelector(".monaco-workbench", { timeout: 120_000 });
-  const discovery = path.join(repo, ".synapse", "core.json");
+  const discovery = discoveryFileFor(repo);
   await waitFor(() => fs.existsSync(discovery), 90_000, "synapse-core");
   client = await SynapseClient.connect({ workspace: repo, clientName: "ui-shots" });
 

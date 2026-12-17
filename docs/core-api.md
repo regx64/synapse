@@ -11,7 +11,9 @@ wire protocol directly.
 - A Unix domain socket (`$TMPDIR/synapse-<uid>/synapse-<hash>.sock`, mode
   0600, in a folder of mode 0700), or a named pipe on Windows
   (`\\.\pipe\synapse-<hash>`).
-- Discovery: `<repo>/.synapse/core.json` (mode 0600) holds `pid`, `socket`,
+- Discovery: `~/.synapse/run/<id>.json` (`discoveryPath(repoRoot)` in
+  `@synapse/protocol`: the first 16 hex digits of the SHA-1 of the
+  repository's real path; mode 0600, folder 0700) holds `pid`, `socket`,
   `token`, `version`, `startedAt`. Clients ignore a discovery file that is not
   the user's own and private, or that names anything but a socket the user
   owns (on Windows, a `synapse-` named pipe).

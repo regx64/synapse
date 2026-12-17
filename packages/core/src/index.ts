@@ -6,3 +6,4 @@ export { detectConflicts } from "./conflicts.js";
 export { listPresets } from "./presets.js";
 export { loadConfig, type SynapseConfig } from "./config.js";
 export * from "@synapse/protocol";
+export { evaluateCommand, DEFAULT_POLICY } from "./policy.js";

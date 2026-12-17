@@ -8,7 +8,7 @@
  * Transport: JSON-RPC 2.0, newline-delimited, over a local socket (Unix
  * domain socket, or a named pipe on Windows). The first call on every
  * connection must be `session.hello` with the token from the discovery file
- * `<repo>/.synapse/core.json`.
+ * (`discoveryPath(repoRoot)`, in the user's private `~/.synapse/run`).
  */
 
 export const CORE_API_VERSION = "0.1.0";
@@ -1073,7 +1073,7 @@ export type CoreMethodName = keyof CoreMethods;
 export type ParamsOf<M extends CoreMethodName> = CoreMethods[M]["params"];
 export type ResultOf<M extends CoreMethodName> = CoreMethods[M]["result"];
 
-/** Contents of `<repo>/.synapse/core.json`, written by a running core. */
+/** Contents of the discovery file (`discoveryPath`), written by a running core. */
 export interface DiscoveryFile {
   pid: number;
   socket: string;
@@ -1082,7 +1082,9 @@ export interface DiscoveryFile {
   startedAt: string;
 }
 
+/** The folder in a repository that holds Synapse's data and agents' worktrees. */
 export const DISCOVERY_DIR = ".synapse";
+/** Where older cores wrote their discovery file, in DISCOVERY_DIR: removed when found. */
 export const DISCOVERY_FILE = "core.json";
 
 /**
