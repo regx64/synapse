@@ -225,14 +225,27 @@ function fits(argCount: number | undefined, params: { min: number; max: number }
   return argCount >= params.min && argCount <= params.max;
 }
 
+/** Each parsed file's named and default imports by local name (the first one, as a lookup in order would find). */
+const importIndex = new WeakMap<ParsedFile, Map<string, ImportBinding>>();
+function namedImports(parsed: ParsedFile): Map<string, ImportBinding> {
+  let m = importIndex.get(parsed);
+  if (!m) {
+    m = new Map();
+    for (const b of parsed.imports) if ((b.kind === "named" || b.kind === "default") && !m.has(b.local)) m.set(b.local, b);
+    importIndex.set(parsed, m);
+  }
+  return m;
+}
+
 function findCallSites(agentId: string, details: Map<string, FileDetail>, shortName: string, defPath: string, isMethod: boolean, className?: string): (CallSite & { member: boolean; object?: string })[] {
   const fam = family(defPath);
   const sites: (CallSite & { member: boolean; object?: string })[] = [];
   for (const d of details.values()) {
     const parsed = d.newParsed;
     if (!parsed || family(d.path) !== fam) continue;
+    const imports = namedImports(parsed);
     for (const call of parsed.calls) {
-      const binding = parsed.imports.find((b) => b.local === call.callee && (b.kind === "named" || b.kind === "default"));
+      const binding = imports.get(call.callee);
       const name = binding?.kind === "named" ? binding.imported : call.callee;
       if (name !== shortName && !(binding?.kind === "default")) continue;
       if (binding?.kind === "default" && call.callee !== shortName && !moduleMatches(d.path, binding.source, defPath)) continue;
@@ -307,7 +320,7 @@ export function refersTo(
   // A method, or a call through an object: the calling file must be able to see the definition.
   if (call.member || isMethod) {
     if ((fam === "go" || fam === "java") && sameDir) return true;
-    if (parsed.imports.some(resolves)) return true;
+    if (seesFile(parsed, callPath, defPath, () => parsed.imports.some(resolves))) return true;
     if (opts.className && opts.text && new RegExp(`\\b${opts.className.replace(/[^\w$]/g, "")}\\b`).test(opts.text)) return true;
     return !parsed.hasImports && fam !== "go" && fam !== "java" && fam !== "rust";
   }
@@ -325,10 +338,35 @@ export function refersTo(
   return !parsed.hasImports;
 }
 
+/** Whether a parsed file imports the file that defines something: the same for every call in it, so asked once. */
+const sees = new WeakMap<ParsedFile, Map<string, boolean>>();
+function seesFile(parsed: ParsedFile, callPath: string, defPath: string, compute: () => boolean): boolean {
+  let m = sees.get(parsed);
+  if (!m) sees.set(parsed, (m = new Map()));
+  const key = `${callPath}\0${defPath}`;
+  let v = m.get(key);
+  if (v === undefined) m.set(key, (v = compute()));
+  return v;
+}
+
 const JS_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+
+/** moduleMatches results: a pure function of three strings, asked over and over in large repositories. */
+const moduleMatchCache = new Map<string, boolean>();
 
 /** Whether an import specifier written in `fromPath` resolves to `targetPath` (repo-relative, `/`-separated). */
 export function moduleMatches(fromPath: string, source: string, targetPath: string): boolean {
+  const key = `${fromPath}\0${source}\0${targetPath}`;
+  let v = moduleMatchCache.get(key);
+  if (v === undefined) {
+    v = moduleMatchesUncached(fromPath, source, targetPath);
+    if (moduleMatchCache.size > 100_000) moduleMatchCache.clear();
+    moduleMatchCache.set(key, v);
+  }
+  return v;
+}
+
+function moduleMatchesUncached(fromPath: string, source: string, targetPath: string): boolean {
   const fam = family(fromPath);
   if (fam === "js") {
     if (source.startsWith(".")) {
@@ -453,25 +491,39 @@ export async function findAmbiguousMethods(cwd: string, rev: string, ownership: 
   const resolved = (await runGit(cwd, ["rev-parse", "--verify", "-q", `${rev}^{commit}`]).catch(() => undefined))?.stdout.trim();
   if (!resolved) return out;
   rev = resolved;
+  // Every method to look up, then one repository search per language for all of them.
+  const wantedMethods: { key: string; out: string; short: string; fam: string; path: string }[] = [];
   for (const o of ownership) {
     for (const f of o.files) {
       for (const sym of f.symbols) {
         if (sym.kind !== "method" || !(sym.signatureChanged || sym.change === "removed")) continue;
         if (only && !only.has(`${f.path}::${sym.name}`)) continue;
         const fam = family(f.path) ?? "";
-        const pattern = DEF_PATTERNS[fam];
-        if (!pattern) continue;
+        if (!DEF_PATTERNS[fam]) continue;
         const short = shortNameOf(sym.name);
-        const key = `${rev}:${fam}:${short}:${f.path}`;
-        if (!cache.has(key)) {
-          const r = await runGit(cwd, ["grep", "-l", "-E", pattern(short.replace(/\$/g, "\\$")), rev, "--", ...GLOBS[fam]!]).catch(() => undefined);
-          const files = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => l.slice(rev.length + 1));
-          cache.set(key, files.some((p) => p !== f.path));
-        }
-        if (cache.get(key)) out.add(`${f.path}::${sym.name}`);
+        wantedMethods.push({ key: `${rev}:${fam}:${short}:${f.path}`, out: `${f.path}::${sym.name}`, short, fam, path: f.path });
       }
     }
   }
+  const missing = wantedMethods.filter((w) => !cache.has(w.key));
+  for (const fam of new Set(missing.map((w) => w.fam))) {
+    const pattern = DEF_PATTERNS[fam]!;
+    const names = [...new Set(missing.filter((w) => w.fam === fam).map((w) => w.short))];
+    const ere = (n: string) => pattern(n.replace(/\$/g, "\\$"));
+    // git grep speaks POSIX classes; the same patterns in JavaScript tell the names apart in its output.
+    const js = new Map(names.map((n) => [n, new RegExp(ere(n).replace(/\[:space:\]/g, "\\s"))]));
+    const r = await runGit(cwd, ["grep", "-z", "-E", names.map((n) => `(${ere(n)})`).join("|"), rev, "--", ...GLOBS[fam]!]).catch(() => undefined);
+    const files = new Map<string, Set<string>>(names.map((n) => [n, new Set<string>()]));
+    for (const line of (r?.stdout ?? "").split("\n")) {
+      const at = line.indexOf("\0");
+      if (at < 0) continue;
+      const file = line.slice(rev.length + 1, at);
+      const text = line.slice(at + 1);
+      for (const [n, re] of js) if (re.test(text)) files.get(n)!.add(file);
+    }
+    for (const w of missing.filter((x) => x.fam === fam)) cache.set(w.key, [...files.get(w.short)!].some((p) => p !== w.path));
+  }
+  for (const w of wantedMethods) if (cache.get(w.key)) out.add(w.out);
   return out;
 }
 

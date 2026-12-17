@@ -24,6 +24,7 @@
   "cmd.agentAppearance": "Change Agent Color and Icon",
   "cmd.newTask": "New Task…",
   "cmd.initConfig": "Create synapse.config.json",
+  "cmd.trustRepoCommands": "Trust This Repository's Commands",
   "cmd.pinDecision": "Pin a Decision Here…",
   "config.autoStartCore": "Start synapse-core automatically when a git repository is open.",
   "config.corePath": "Path to synapse-core's main script. Empty: use the core bundled with this extension.",

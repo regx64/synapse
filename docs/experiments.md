@@ -143,6 +143,130 @@ the three refuse runs, so this shows the mechanism working end to end, not
 a rate. A paid key, more runs, and more pairs of tasks are needed for
 numbers to compare with E1.
 
+### E2b: the same, with more runs and a no-tool arm (plan written before the runs; results below)
+
+E2 was too small to tell the modes apart (3 runs each, 2 cut short by a free
+key's quota). E2b runs it again with:
+
+- **Three arms**, at least 10 runs each: `refuse` (Synapse stops overlapping
+  edits), `off` (Synapse's worktrees and merge queue, nothing stopped), and
+  `none` (no tool: each agent is Gemini CLI on its own, approving its own
+  tool calls, both in one shared folder at the same time).
+- **The same two tasks and agents** as E2 (`bench/live-claims/run.mjs`).
+- **Hidden checks, fixed before the runs**: `bench/live-claims/checks.mjs`,
+  never shown to the agents. Task A passes when `applyDiscount` takes at most
+  `cap` off and nothing changes without one; task B when it throws a
+  `RangeError` for percents below 0 or above 100 and still works for 0 and
+  100. They run on the code that ends up on main (for `none`, in the shared
+  folder).
+- **The outcome that counts**: runs where both tasks pass the hidden checks
+  on main. Also reported: each task alone, whether `node test.js` passes,
+  edits stopped, the person asked, time, and tokens (as the agents report
+  them; the free key costs nothing in money).
+- A run that hits the key's quota is rested and run once more; if it hits it
+  again, it is reported as cut short, not dropped.
+
+**Results (stopped at 8 of 30 runs).** The runs were stopped after 8: on the
+free key, two agents working at once keep hitting the per-minute quota, and
+the session's background job ends after two hours. Raw results:
+`bench/live-claims/results-e2b.json` (it now holds 14 runs; the table is
+the first 8, and the 14 are summed up below).
+
+| Arm | Runs | Both tasks on main | Task A | Task B | `node test.js` passes | Cut short by the quota |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| refuse | 3 | 0 | 0 | 3 | 3 | 2 |
+| off | 3 | 0 | 3 | 0 | 3 | 0 |
+| none | 2 | 1 | 2 | 1 | 2 | 1 |
+
+- **off**: in all 3 runs both agents finished, Alpha's work merged, and
+  Beta's work did not merge cleanly on top of it, so task B never reached
+  main.
+- **none**: in run 2 both agents ended without an error and the tests
+  passed, but B's validation was not in the shared folder at the end; A's
+  cap was. The runner did not keep the agents' messages for this arm, so
+  whether A's write replaced B's or B's never stuck cannot be told; either
+  way nothing reported the loss. In run 1 (cut short: A's last request hit
+  the quota) both tasks were in the folder.
+- **refuse**: in runs 2 and 3 Alpha stopped on the quota after one edit was
+  refused, so task A never landed. In run 1, with no quota trouble, Alpha's
+  edit was refused once; on its second turn Alpha reported checking the
+  percent validation (Beta's task) and merged without the cap. The refusal
+  sent Alpha off its own task instead of back to it. That is a fault in
+  Synapse's refusal guidance, found here; it is not fixed yet.
+- Time and tokens: refuse 50–249 s and 123k–571k tokens a run; off 68–71 s
+  and 189k–223k; none 59–72 s and 101k–285k (as the agents report them).
+
+**Why the refused agent left its task (found after the 8 runs).** Run
+again to 14 (refuse 0 of 5 with both tasks, 3 cut short; off 0 of 5; none 1
+of 4), the refuse arm failed the same way in both runs without quota
+trouble. With the transcripts not kept, the flow was replayed with scripted
+agents (`packages/core/test/refusal-flow.test.ts`) and checked against real
+Gemini CLI turns:
+
+- The message telling the agent its lines were free said only "Lines 1–2 of
+  src/pricing.js, which Beta was changing, are free now. You can change
+  them." It did not give the agent's task back or say Beta's change was now
+  in its files.
+- When the refused agent's turn ended, its task went to review, as if done;
+  the lines-free message then came outside any task.
+- The refusal reached the agent as "The person interrupted your turn to add
+  guidance. Continue the same work…", and the only task it named was the
+  other agent's.
+- "Work on other parts of your task first" had nothing to point to: both
+  tasks are entirely in the same lines.
+- Gemini CLI forgets a turn that is interrupted before its first answer
+  (asked for a code word from that prompt, it replied UNKNOWN; interrupted
+  at a permission request, as a refusal is, it remembered).
+- A "no" from the person to a repeated overlapping edit reached the agent
+  with no reason (it did not happen in these runs).
+
+All of these are fixed (see the user guide, "Overlapping edits"). The
+experiment also had faults of its own: the faster model was always Beta, so
+the agent stopped was always the same model, and the one with the smaller
+quota; transcripts were not kept; the no-tool arm kept no messages; and
+"merged" meant a queue merge in two arms and the hidden check in the third.
+The runner now alternates the models between the agents (`--alternate`),
+keeps transcripts (`--dump`), and records each run's models. The 14 runs
+above are with the old messages.
+
+**The refuse arm again, with the fixes (10 runs).** Same tasks, agents,
+hidden checks and free key, with the refusal-flow fixes in place and the
+models alternated between Alpha and Beta (`--alternate`: in odd runs Alpha is
+`gemini-3.5-flash-lite`, in even runs Beta is). Raw results:
+`bench/live-claims/results-e2b-fixed.json`.
+
+| Arm | Runs | Both tasks on main | Task A | Task B | `node test.js` passes | Cut short by the quota |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| refuse, before the fixes | 5 | 0 | 0 | 5 | 5 | 3 |
+| refuse, with the fixes | 10 | 7 | 8 | 9 | 10 | 2 |
+
+- In every run one edit was stopped (two in run 7). In the 7 runs where both
+  tasks landed, the stopped agent's own task passed the hidden checks on
+  main and both agents' work merged through the queue; before the fixes,
+  the stopped agent's task never landed.
+- Runs 7 and 9 were cut short: Alpha (`gemini-3.5-flash-lite` both times)
+  ran out of the key's quota after its edit was stopped, so task A never
+  landed. Counting only the 8 runs the quota left alone, both tasks landed
+  in 7.
+- Run 5 is the one clean failure: both agents finished, but Beta's work did
+  not merge cleanly on top of Alpha's in four queue rounds, and the person
+  was asked 3 times. Beta's last message says it also added tests for the
+  new `cap` signature, Alpha's task, in the same test lines.
+- Time 48–435 s and 86k–617k tokens a run (as the agents report them); the
+  two runs where the person was asked were the slowest (313 and 435 s).
+
+**What this does and does not show.** Eight runs, five of them clean, are
+too few to rank the arms, and the quota hits fall unevenly (two of three
+refuse runs). Two failure modes showed up: without
+stopping, the second agent's work does not merge (`off`, 3 of 3); and with
+no tool, one task can go missing without any error (`none`, 1 of 2). The
+first refuse runs showed the refusal flow sent the stopped agent off its
+task; with that fixed, refuse got both tasks onto main in 7 of 10 runs (7 of
+the 8 the quota left alone), against 0 of 5 before. The other arms were not
+run again, so this shows the fix worked, not that refuse beats `off` or
+`none`: that needs those arms rerun the same way, a paid key or one agent at
+a time, and at least 10 runs each.
+
 ## E3: where start-up time goes
 
 **Method.** `build/startup-bench.mjs` launches a built app (Linux x64, in a
@@ -190,6 +314,34 @@ run on the same machine:
   that.
 - The memory does not go down while the window is hidden: it is the cost
   of the mode, which is why it is off by default.
+
+**On macOS and Windows.** The development builds now run both benchmarks
+on every OS (`.github/workflows/dev-build.yml`), on GitHub's hosted runners
+(macOS 15 on Apple silicon, Windows Server x64, Ubuntu x64 under Xvfb).
+Medians of the 4 warm starts and of 5 reopens, one run each (raw:
+`bench/startup/`):
+
+| | macOS (arm64) | Windows (x64) | Linux (x64) |
+| --- | ---: | ---: | ---: |
+| Window on screen | 1.40 s | 0.36 s | 0.57 s |
+| Workbench | 2.61 s | 1.19 s | 1.94 s |
+| synapse-core serving | 3.75 s | 2.35 s | 2.58 s |
+| Home tab drawn | 4.07 s | 2.57 s | 3.24 s |
+| First start (fresh profile), home tab | 5.80 s | 4.48 s | 6.11 s |
+| **Stay running: window back on screen** | **0.60 s** | **0.27 s** | **0.37 s** |
+| Memory while closed (open) | 1,853 MB (1,817) | 1,587 MB (1,538) | 1,888 MB (1,793) |
+
+- Stay running brings the window back in under 0.6 s on all three, against
+  2.6–4.1 s for a warm start. On macOS this is the time for a second launch
+  of the binary; clicking the dock icon does not start a second process.
+- The second launch takes longer to exit than to hand over (1.5 s on macOS,
+  2.2 s on Windows, 1.4 s on Linux); the window is already back by then.
+- Hosted runners are shared virtual machines without a GPU, so absolute
+  times on a real laptop will differ; the macOS runner was the slowest.
+- The first two attempts never finished on macOS and Windows: Playwright's
+  `close()` does not return there once the editor is running. The bench now
+  ends the app's process tree when `close()` has not returned in 20 s, and
+  every wait has a limit.
 
 ## E4: large repositories, and real parallel branches
 
@@ -354,4 +506,78 @@ Run it again:
 ```
 npm run build
 node bench/signature-cases/run.mjs <clone>... --per-repo 40 --files 900 --out results.json
+```
+
+## E6: how long an edit waits for the check
+
+**Question.** Every edit an agent asks to make waits for Synapse's edit
+check (`ClaimService.check`: the line check, then the signature check).
+How long is that wait on real repositories, and is it within a budget?
+
+**Budget.** For every repository: median (p50) at most 20 ms, p99 at most
+500 ms, and no single edit over 2 s. An agent's own edit takes seconds to
+write, so 20 ms is not felt; half a second now and then is noticed but does
+not break the flow. This budget was set after the first measurement below,
+not before it.
+
+**Method.** `bench/edit-latency/run.mjs`. For up to 150 pairs of
+consecutive commits A then C on each repository's first-parent history,
+agent "alpha" holds A's change (as in the replay, E1) and agent "beta"
+edits each file C changes, one edit at a time, from A's version to C's (at
+most 20 edits per pair). Alpha's work is analysed once per pair, as the app
+does in the background; each of beta's edits is timed through the same
+function the app calls. Times are on this cloud machine (one run, cold
+caches at the start of each pair).
+
+**Data.** The E1 and E4 clones: requests, click, httpx, ky, zod, express,
+vscode, kubernetes, moby, numpy, spring-boot, git. 5,040 timed edits. Raw
+results: `bench/edit-latency/results-e6.json` (and `results-e6-before.json`
+for the first run).
+
+**Results.** Every edit, in ms:
+
+| Repository | Edits | p50 | p90 | p99 | max | first run: p99 / max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| requests | 281 | 3.7 | 8.4 | 17 | 151 | 52 / 280 |
+| click | 372 | 6.4 | 14.7 | 27 | 56 | 69 / 277 |
+| httpx | 413 | 5.2 | 7.9 | 15 | 28 | 15 / 24 |
+| ky | 734 | 7.7 | 16.4 | 48 | 94 | 43 / 189 |
+| zod | 596 | 8.6 | 27.6 | 68 | 106 | 21 / 27 |
+| express | 294 | 0.1 | 8.4 | 19 | 21 | 19 / 22 |
+| vscode | 1,160 | 12.5 | 29.6 | **383** | **1,464** | 2,196 / 15,813 |
+| kubernetes | 208 | 0 | 32.7 | 232 | 415 | 242 / 1,040 |
+| moby | 228 | 11.2 | 23.3 | 42 | 334 | 61 / 1,666 |
+| numpy | 454 | 0 | 32.7 | 340 | 530 | 76 / 326 |
+| spring-boot | 197 | 10.5 | 13.7 | 19 | 22 | 38 / 46 |
+| git | 103 | 0 | 9.3 | 18 | 19 | 49 / 115 |
+
+- All twelve repositories are within the budget. The slowest is vscode:
+  p99 383 ms, one edit at 1.5 s.
+- The first run was not: vscode had p99 2.2 s and one edit at 15.8 s.
+  Profiling showed the time going to matching each call's module against
+  every import, to one `git grep` per method name (the search for other
+  types' methods of the same name), and to parsing files of 2 MB and more.
+  The fixes: module matches and import lookups are remembered; the search is
+  one `git grep` per language for all names; files over 1 MB are not parsed
+  for signatures (the same cap ownership analysis already used); and the
+  signature check is skipped when the edit mentions none of the names, files
+  or callees another agent is changing.
+- The decisions did not change: the same edits are refused in both runs
+  (208 in all), and E5 run again after the fixes gives the same results
+  (430 of 430 breaks caught, 0 of 759 fine calls stopped, 76 of 100 untyped).
+- p50 of 0 ms (express, kubernetes, numpy, git) means most of beta's edits
+  there are to files alpha does not touch and call nothing alpha changes:
+  the check ends at the first test.
+
+**Limits.** One machine, one run; times on a laptop will differ. Numbers
+are for the check alone, not for the round trip through the agent's
+protocol. A file over 1 MB gets the line check but not the signature check.
+The 1.5 s edit in vscode is a large file in a large repository; a check that
+size is still possible there.
+
+Run it again:
+
+```
+npm run build
+node bench/edit-latency/run.mjs <clone>... --pairs 150 --edits 20 --out results.json
 ```

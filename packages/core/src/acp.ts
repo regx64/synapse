@@ -78,6 +78,8 @@ export interface AcpAgentOptions {
   clientVersion: string;
   /** Name used in errors and logs. */
   label: string;
+  /** `_meta` for session/new (agent-specific session options). */
+  sessionMeta?: Record<string, unknown>;
 }
 
 export interface InitializeResult {
@@ -92,6 +94,8 @@ export class AcpAgentProcess extends EventEmitter {
   private peer?: JsonRpcPeer;
   sessionId?: string;
   initResult?: InitializeResult;
+  /** Token usage the last prompt response reported (ACP PromptResponse.usage), if any. */
+  lastUsage?: { totalTokens?: number; inputTokens?: number; outputTokens?: number };
 
   constructor(
     private readonly opts: AcpAgentOptions,
@@ -153,7 +157,7 @@ export class AcpAgentProcess extends EventEmitter {
 
     let session: { sessionId: string };
     try {
-      session = await peer.request<{ sessionId: string }>("session/new", { cwd: this.opts.cwd, mcpServers }, { timeoutMs: 120_000 });
+      session = await peer.request<{ sessionId: string }>("session/new", { cwd: this.opts.cwd, mcpServers, ...(this.opts.sessionMeta ? { _meta: this.opts.sessionMeta } : {}) }, { timeoutMs: 120_000 });
     } catch (err) {
       if (err instanceof RpcError && err.code === ErrorCodes.AuthRequired) {
         const methods = (init.authMethods ?? []).map((m) => m.name).join(", ");
@@ -170,10 +174,12 @@ export class AcpAgentProcess extends EventEmitter {
   /** Runs one prompt turn. Resolves with the stop reason when the turn ends. */
   async prompt(text: string): Promise<string> {
     if (!this.peer || !this.sessionId) throw new Error(`${this.opts.label}: not started`);
-    const r = await this.peer.request<{ stopReason: string }>("session/prompt", {
+    this.lastUsage = undefined;
+    const r = await this.peer.request<{ stopReason: string; usage?: AcpAgentProcess["lastUsage"] | null }>("session/prompt", {
       sessionId: this.sessionId,
       prompt: [{ type: "text", text }],
     });
+    this.lastUsage = r?.usage ?? undefined;
     return r?.stopReason ?? "end_turn";
   }
 

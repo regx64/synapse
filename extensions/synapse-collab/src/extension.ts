@@ -384,11 +384,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         testCommand: "npm test",
         setupCommand: "npm ci",
         decisionLogPath: "docs/decisions.md",
-        policy: { network: "ask", commands: { allow: ["npm test*", "npm run lint*", "git status*", "git diff*"] } },
+        // Tests and builds are left out of the allowed commands: they run code the agent can write.
+        policy: { network: "ask" },
       };
       await vscode.workspace.fs.writeFile(uri, Buffer.from(JSON.stringify(template, null, 2) + "\n"));
     }
     await vscode.window.showTextDocument(uri);
+  });
+  register("synapse.trustRepoCommands", async () => {
+    const u = await conn.call("config.untrustedCommands");
+    if (!u) {
+      void vscode.window.showInformationMessage(l("This repository's config names no commands that need your trust."));
+      return;
+    }
+    const trust = l("Trust and Run Them");
+    const ok = await vscode.window.showWarningMessage(
+      l("This repository's config names commands Synapse would run on your computer. Trust them only if you trust whoever wrote this repository."),
+      { modal: true, detail: u.commands.join("\n") },
+      trust,
+    );
+    if (ok !== trust) return;
+    await conn.call("config.trustRepoCommands", { fingerprint: u.fingerprint });
+    void vscode.window.showInformationMessage(l("Synapse: the repository's commands are trusted. If they change, Synapse asks again."));
   });
   register("synapse.resetAgent", async (id) => {
     const a = await pickAgent(id);

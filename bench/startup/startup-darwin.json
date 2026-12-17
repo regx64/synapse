@@ -1,0 +1,85 @@
+{
+  "runs": [
+    {
+      "run": 1,
+      "first": true,
+      "window": 1462,
+      "workbench": 3635,
+      "core": 5092,
+      "home": 5801,
+      "marks": {
+        "code/didLoadWorkbenchMain": 1690,
+        "code/didRestoreEditors": 2239,
+        "code/didStartWorkbench": 2239,
+        "code/willLoadExtensions": 2313,
+        "code/didLoadExtensions": 3061
+      }
+    },
+    {
+      "run": 2,
+      "first": false,
+      "window": 1410,
+      "workbench": 2522,
+      "core": 3754,
+      "home": 4068,
+      "marks": {
+        "code/didLoadWorkbenchMain": 747,
+        "code/willLoadExtensions": 1192,
+        "code/didLoadExtensions": 1427,
+        "code/didRestoreEditors": 2245,
+        "code/didStartWorkbench": 2245
+      }
+    },
+    {
+      "run": 3,
+      "first": false,
+      "window": 1031,
+      "workbench": 2011,
+      "core": 2765,
+      "home": 2953,
+      "marks": {
+        "code/didLoadWorkbenchMain": 646,
+        "code/willLoadExtensions": 921,
+        "code/didLoadExtensions": 1010,
+        "code/didRestoreEditors": 1564,
+        "code/didStartWorkbench": 1564
+      }
+    },
+    {
+      "run": 4,
+      "first": false,
+      "window": 1374,
+      "workbench": 2779,
+      "core": 3854,
+      "home": 4198,
+      "marks": {
+        "code/didLoadWorkbenchMain": 841,
+        "code/willLoadExtensions": 1263,
+        "code/didLoadExtensions": 1452,
+        "code/didRestoreEditors": 2433,
+        "code/didStartWorkbench": 2433
+      }
+    },
+    {
+      "run": 5,
+      "first": false,
+      "window": 1397,
+      "workbench": 2611,
+      "core": 3392,
+      "home": 3527,
+      "marks": {
+        "code/didLoadWorkbenchMain": 826,
+        "code/willLoadExtensions": 1144,
+        "code/didLoadExtensions": 1260,
+        "code/didRestoreEditors": 1894,
+        "code/didStartWorkbench": 1894
+      }
+    }
+  ],
+  "warm": {
+    "window": 1397,
+    "workbench": 2611,
+    "core": 3754,
+    "home": 4068
+  }
+}

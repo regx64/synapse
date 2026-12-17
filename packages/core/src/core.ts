@@ -17,7 +17,7 @@ import { detectDecisionConflicts } from "./anchors.js";
 import { CommentService } from "./comments.js";
 import { TeamService } from "./team.js";
 import { computeTextConflicts, detectConflictsChecked } from "./conflicts.js";
-import { currentBranch, ensureLocalExclude, repoRootOf, revParse } from "./git.js";
+import { currentBranch, ensureLocalExclude, repoRootOf, revParse, runGit } from "./git.js";
 import { OwnershipService } from "./ownership.js";
 import { listPresets } from "./presets.js";
 import { ReviewService } from "./review.js";
@@ -115,6 +115,8 @@ export class SynapseCore {
       },
       mcpServerFor: (id) => this.mcpServerFor(id),
       checkEdit: (id, worktree, filePath, content, raw) => this.checkEdit(id, worktree, filePath, content, raw),
+      trustedAgentSettings: () => this.config.trustedAgentSettings,
+      readNotice: (id, filePath) => this.claims.readNotice(id, filePath),
     });
     this.claims = new ClaimService(this.store, this.ownership, this.repoRoot, () => this.config.claims ?? "refuse");
     this.combinedTests = new CombinedTests(this.store, this.repoRoot, () => this.config, this.log, () => this.scheduleConflictCheck());
@@ -124,6 +126,7 @@ export class SynapseCore {
       config: () => this.config,
       refreshOwnership: (id) => this.ownership.refresh(id),
       log: this.log,
+      isWaiting: (id) => this.claims.isWaiting(id),
     });
     this.transcripts = new TranscriptStore(this.store);
     this.agentTests = new AgentTestService({ store: this.store, agents: this.agents, config: () => this.config, refreshOwnership: (id) => this.ownership.refresh(id), log: this.log });
@@ -151,6 +154,8 @@ export class SynapseCore {
     await ensureLocalExclude(repoRoot, "/.synapse/");
     const core = new SynapseCore(repoRoot, baseRef, config, opts);
     core.store.load();
+    if (core.store.loadWarning) core.log(`warning: ${core.store.loadWarning}`);
+    core.warnIgnoredPolicy();
     await core.team.start();
     // Agents restored from disk are stopped; refresh what they own.
     for (const a of core.store.listAgents()) void core.ownership.refresh(a.id).catch(() => {});
@@ -199,10 +204,47 @@ export class SynapseCore {
 
   async reloadConfig(): Promise<void> {
     this.config = await loadConfig(this.repoRoot);
+    this.warnIgnoredPolicy();
   }
 
-  /** Team mode on for this clone: `.synapse/config.json` gets `team.enabled` (and the name and remote, when given). */
-  private async enableTeam(name?: string, remote?: string): Promise<ReturnType<TeamService["status"]>> {
+  /** The repository's config asked for wider agent permissions, or names commands to run: say what was not applied, and how to accept it. */
+  private warnIgnoredPolicy(): void {
+    const untrusted = this.config.untrustedCommands;
+    if (untrusted) {
+      const message =
+        `This repository's config names commands Synapse would run (${untrusted.commands.join("; ")}). ` +
+        `They are not run until you trust them: "Synapse: Trust This Repository's Commands" in the editor, or \`synapse trust\`.`;
+      this.log(`warning: ${message}`);
+      this.store.emitEvent("core.log", { level: "warning", message });
+    }
+    const ignored = this.config.policyIgnored;
+    if (!ignored?.length) return;
+    const message =
+      `synapse.config.json asks for wider agent permissions than Synapse's default, which a repository's own config cannot give: ${ignored.join("; ")}. ` +
+      `Not applied. To accept them, put them in .synapse/config.json (not committed), or set "trustRepoPolicy": true there.`;
+    this.log(`warning: ${message}`);
+    this.store.emitEvent("core.log", { level: "warning", message });
+  }
+
+  /**
+   * Trusts the repository's commands as they are now (the fingerprint the
+   * person was shown): written to their own .synapse/config.json.
+   */
+  private async trustRepoCommands(fingerprint: string): Promise<{ commands: string[] }> {
+    this.config = await loadConfig(this.repoRoot);
+    const untrusted = this.config.untrustedCommands;
+    if (!untrusted) throw new RpcError(ErrorCodes.Conflict, "This repository's config names no commands that need trust");
+    if (fingerprint !== untrusted.fingerprint) throw new RpcError(ErrorCodes.Conflict, "The repository's commands changed since they were shown: look at them again");
+    const tracked = (await runGit(this.repoRoot, ["ls-files", "--error-unmatch", "--", ".synapse/config.json"])).code === 0;
+    if (tracked) throw new RpcError(ErrorCodes.Conflict, "This repository commits its own .synapse/config.json, so trust cannot be recorded there. Remove it from the repository first.");
+    this.writeLocalConfig({ trustedRepoCommands: fingerprint });
+    await this.reloadConfig();
+    this.log(`trusted the repository's commands: ${untrusted.commands.join("; ")}`);
+    return { commands: untrusted.commands };
+  }
+
+  /** Merges keys into the person's own .synapse/config.json. */
+  private writeLocalConfig(patch: Record<string, unknown>): void {
     const file = path.join(this.repoRoot, ".synapse", "config.json");
     let local: Record<string, unknown> = {};
     try {
@@ -210,11 +252,22 @@ export class SynapseCore {
     } catch {
       /* no local config yet */
     }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ ...local, ...patch }, null, 2) + "\n");
+  }
+
+  /** Team mode on for this clone: `.synapse/config.json` gets `team.enabled` (and the name and remote, when given). */
+  private async enableTeam(name?: string, remote?: string): Promise<ReturnType<TeamService["status"]>> {
+    let local: Record<string, unknown> = {};
+    try {
+      local = JSON.parse(fs.readFileSync(path.join(this.repoRoot, ".synapse", "config.json"), "utf8")) as Record<string, unknown>;
+    } catch {
+      /* no local config yet */
+    }
     const team: Record<string, unknown> = { ...((local.team as Record<string, unknown> | undefined) ?? {}), enabled: true };
     if (name?.trim()) team.name = name.trim();
     if (remote?.trim()) team.remote = remote.trim();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ ...local, team }, null, 2) + "\n");
+    this.writeLocalConfig({ team });
     await this.reloadConfig();
     this.team.stop();
     await this.team.start();
@@ -253,7 +306,7 @@ export class SynapseCore {
     this.log(`claims: stopped ${me}'s edit to ${edit.path} (${o.calls ? `it does not fit ${what}` : `${holder} is changing lines ${o.lines[0]}–${o.lines[1]}`})`);
     const cycle = this.claims.deadlock();
     if (cycle) this.log(`warning: ${cycle.map((id) => this.store.getAgent(id)?.name ?? id).join(" and ")} are each waiting for lines the other is changing. Let one of them finish, or reset one.`);
-    return { action: "refuse", message: this.claims.explain(o) };
+    return { action: "refuse", message: this.claims.explain(o, agentId) };
   }
 
   /** Agents told lines are free while busy: moved onto the new base and told after their turn. */
@@ -266,13 +319,25 @@ export class SynapseCore {
    * merged version, not the old one.
    */
   private releaseClaims(): void {
-    for (const { agentId, overlap } of this.claims.released()) {
+    for (const { agentId, overlap, taskId } of this.claims.released()) {
       const holder = this.store.getAgent(overlap.holder)?.name ?? overlap.holder;
+      // Back to the agent's own task, restated: E2b's refused agent, told only
+      // that the lines were free, took up the other agent's task instead.
+      // Only a task still in progress (the person may have closed it meanwhile).
+      const found = taskId ? this.store.getTask(taskId) : undefined;
+      const task = found?.status === "in_progress" ? found : undefined;
+      const desc = task?.description?.trim();
+      const back = task
+        ? `Go back to your own task "${task.title}"${desc ? `:\n\n${desc.length > 2000 ? `${desc.slice(0, 2000)}…` : desc}\n\n` : ". "}Finish it, then end with a short summary of what you changed.`
+        : "Go back to your own task and finish it.";
       this.toMove.set(
         agentId,
-        overlap.calls
-          ? `${holder}'s work, which your edit to \`${overlap.calls.symbol}\` would have broken with, is merged or set aside now. Look at \`${overlap.calls.symbol}\` in ${overlap.path} as it is now, then go on.`
-          : `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. You can change them.`,
+        [
+          overlap.calls
+            ? `${holder}'s work, which your edit to \`${overlap.calls.symbol}\` would have broken with, is merged or set aside now. Look at \`${overlap.calls.symbol}\` in ${overlap.path} as it is now before you go on.`
+            : `Lines ${overlap.lines[0]}–${overlap.lines[1]} of ${overlap.path}, which ${holder} was changing, are free now. Read ${overlap.path} again before you edit it: it may now have ${holder}'s change.`,
+          back,
+        ].join("\n"),
       );
       void this.moveAndTell(agentId);
     }
@@ -288,7 +353,7 @@ export class SynapseCore {
       const moved = await this.agents.moveOntoBase(agentId);
       const note = moved ? "" : " Your worktree could not be moved onto the latest base (your work does not merge onto it); the person decides what to do.";
       if (!moved) this.log(`warning: ${a.name}'s work does not merge onto the latest ${this.store.baseRef}; it stays on its old base`);
-      if (a.status === "idle") this.agents.prompt(agentId, text + note);
+      if (a.status === "idle") this.agents.prompt(agentId, text + note, undefined, "synapse");
     } catch (err) {
       this.log(`could not tell ${agentId} that lines are free: ${(err as Error).message}`);
     }
@@ -372,6 +437,12 @@ export class SynapseCore {
       "team.status": () => this.team.status(),
       "team.sync": () => this.team.sync(),
       "team.enable": (p) => this.enableTeam(p?.name, p?.remote),
+      // Read again: the person may have just edited the config.
+      "config.untrustedCommands": async () => {
+        this.config = await loadConfig(this.repoRoot);
+        return this.config.untrustedCommands ?? null;
+      },
+      "config.trustRepoCommands": (p) => this.trustRepoCommands(String(p?.fingerprint ?? "")),
       "team.leave": () => this.team.leave(),
       "team.adopt": async (p) => {
         if (this.team.role() !== "editor") throw new RpcError(ErrorCodes.Unauthorized, "Viewers in team mode cannot continue teammates' work");

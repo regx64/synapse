@@ -2,16 +2,16 @@ diff --git a/src/vs/code/electron-main/app.ts b/src/vs/code/electron-main/app.ts
 index c2091164..35ff67b9 100644
 --- a/src/vs/code/electron-main/app.ts
 +++ b/src/vs/code/electron-main/app.ts
-@@ -105,7 +105,7 @@ import { WebviewMainService } from '../../platform/webview/electron-main/webview
+@@ -105,7 +105,8 @@ import { WebviewMainService } from '../../platform/webview/electron-main/webview
  import { AgentsWindowOpenSource, ChatSessionToOpen, extractChatSessionToOpen, isFolderToOpen, isWorkspaceToOpen, IWindowOpenable, parseExternalAgentsWindowNewSessionLinkUri } from '../../platform/window/common/window.js';
  import { FolderLocationsMainService, IFolderLocationsMainService } from '../../platform/windows/electron-main/folderLocationsMainService.js';
  import { getAllWindowsExcludingOffscreen, isHiddenWindowMode, IWindowsMainService, OpenContext } from '../../platform/windows/electron-main/windows.js';
--import { ICodeWindow } from '../../platform/window/electron-main/window.js';
-+import { FocusMode, ICodeWindow } from '../../platform/window/electron-main/window.js';
+ import { ICodeWindow } from '../../platform/window/electron-main/window.js';
++import { FocusMode } from '../../platform/native/common/native.js';
  import { WindowsMainService } from '../../platform/windows/electron-main/windowsMainService.js';
  import { ActiveWindowManager } from '../../platform/windows/node/windowTracker.js';
  import { hasWorkspaceFileExtension } from '../../platform/workspace/common/workspace.js';
-@@ -566,6 +566,14 @@ export class CodeApplication extends Disposable {
+@@ -566,6 +567,14 @@ export class CodeApplication extends Disposable {
  			// Hidden windows never count as visible, and a new window
  			// would inherit the extension test arguments.
  			if (!hasVisibleWindows && !isHiddenWindowMode(this.environmentMainService)) {

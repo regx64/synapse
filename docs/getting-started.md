@@ -37,6 +37,12 @@ result:
 }
 ```
 
+Commands in a repository's config (`testCommand`, `setupCommand`, preset
+commands) run on your computer, so Synapse runs them only once you trust them:
+**Synapse: Trust This Repository's Commands** in the editor, or `synapse
+trust`. If they change, it asks again. Commands in your own
+`.synapse/config.json` (not committed) need no trust.
+
 No repository at hand? Copy [examples/shop-js](../examples/shop-js).
 
 ## 3. Add two agents

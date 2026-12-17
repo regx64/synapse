@@ -83,7 +83,7 @@ export class AgentTestService {
         const now = this.deps.store.getAgent(agentId);
         if (now && now.status === "idle") {
           this.set(agentId, { ...result, feedbackCount: failedInARow + 1 });
-          this.deps.agents.steer(agentId, feedback(result), "next");
+          this.deps.agents.steer(agentId, feedback(result), "next", "synapse");
         }
       }
     } finally {

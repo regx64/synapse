@@ -7,7 +7,13 @@ import { similarity } from "./linediff.js";
 import { parseSource, type ParsedFile } from "./symbols.js";
 import { KeyedSerializer, isInside, nowIso, realpathLoose, toPosix } from "./util.js";
 
-const MAX_PARSE_BYTES = 1024 * 1024;
+/** Larger files are tracked as whole files: not parsed, and not given to the signature check. */
+export const MAX_PARSE_BYTES = 1024 * 1024;
+/** Characters findMoves compares at most in one analysis. */
+const MOVE_COMPARE_BUDGET = 32 * 1024 * 1024;
+/** A teammate's snapshot: at most this much content is read, and this many files analyzed. */
+const PEER_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+const PEER_MAX_FILES = 2000;
 
 export interface FileDetail {
   path: string;
@@ -38,11 +44,29 @@ export function findMoves(details: Map<string, FileDetail>): void {
   const added = [...details.values()].filter((d) => d.status === "added");
   if (!gone.length || !added.length) return;
   const pairs: { from: FileDetail; to: FileDetail; score: number }[] = [];
+  const lines = new Map<FileDetail, number>();
+  const lineCount = (d: FileDetail, t: string) => {
+    let n = lines.get(d);
+    if (n === undefined) lines.set(d, (n = t.split("\n").length));
+    return n;
+  };
+  // Comparing texts is the costly part, and a teammate's snapshot decides how
+  // many there are: a budget of characters compared keeps it bounded.
+  let budget = MOVE_COMPARE_BUDGET;
   for (const from of gone) {
     for (const to of added) {
       let score = 0;
       if (from.oldOid && from.oldOid === to.newOid) score = 2;
-      else if (from.oldText !== null && to.newText !== null && gone.length * added.length <= 400) score = similarity(from.oldText, to.newText);
+      else if (from.oldText !== null && to.newText !== null && gone.length * added.length <= 400) {
+        const a = lineCount(from, from.oldText);
+        const b = lineCount(to, to.newText);
+        // Kept lines are at most the shorter file's: under half, never a move.
+        const cost = from.oldText.length + to.newText.length;
+        if (Math.min(a, b) * 2 >= Math.max(a, b) && cost <= budget) {
+          budget -= cost;
+          score = similarity(from.oldText, to.newText);
+        }
+      }
       // Same name in another folder first, as git does.
       if (score >= 0.5) pairs.push({ from, to, score: score + (path.posix.basename(from.path) === path.posix.basename(to.path) ? 0.01 : 0) });
     }
@@ -189,8 +213,11 @@ export async function analyzeSnapshot(
   base: string,
   snapshot: string,
   previous?: { details: Map<string, FileDetail>; files: FileChange[] },
+  opts: { peer?: boolean } = {},
 ): Promise<{ files: FileChange[]; details: Map<string, FileDetail> }> {
-  const [entries, numstat] = await Promise.all([diffRaw(cwd, base, snapshot), diffNumstat(cwd, base, snapshot)]);
+  const [allEntries, numstat] = await Promise.all([diffRaw(cwd, base, snapshot), diffNumstat(cwd, base, snapshot)]);
+  // A teammate's snapshot is not ours: how much of it is read is bounded.
+  const entries = opts.peer ? allEntries.slice(0, PEER_MAX_FILES) : allEntries;
   const files: FileChange[] = [];
   const details = new Map<string, FileDetail>();
   const prevFiles = new Map((previous?.files ?? []).map((f) => [f.path, f]));
@@ -199,7 +226,12 @@ export async function analyzeSnapshot(
     return d && d.oldOid === e.oldOid && d.newOid === e.newOid && prevFiles.has(e.path) ? d : undefined;
   };
   // All other contents in one git call (cached by blob id across refreshes).
-  const blobs = await readBlobs(cwd, entries.filter((e) => !reusable(e)).flatMap((e) => [e.oldOid, e.newOid]).filter((o): o is string => !!o));
+  // Blobs over MAX_PARSE_BYTES are never read: they would not be parsed anyway.
+  const blobs = await readBlobs(
+    cwd,
+    entries.filter((e) => !reusable(e)).flatMap((e) => [e.oldOid, e.newOid]).filter((o): o is string => !!o),
+    { maxBlobBytes: MAX_PARSE_BYTES, maxTotalBytes: opts.peer ? PEER_MAX_TOTAL_BYTES : undefined },
+  );
   const text = (oid?: string) => {
     const t = oid ? blobs.get(oid) : undefined;
     return t === undefined || t.length > MAX_PARSE_BYTES || t.includes("\u0000") ? null : t;

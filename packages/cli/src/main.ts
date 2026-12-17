@@ -9,6 +9,7 @@ import {
   readDiscovery,
   type AgentOutputEvent,
   type AgentState,
+  type TeamState,
   type Approval,
   type Conflict,
   type CoreEvent,
@@ -48,6 +49,8 @@ Coordination
   team adopt <@person/agent> <your-agent> [--note TEXT]
                                      continue a teammate's agent's work with one of yours
   team dismiss <claim-id>            dismiss a teammate's claim on one of your agents
+  trust [fingerprint]                the commands this repository's config would have Synapse run
+                                     (tests, setup, agent commands); run only once you trust them
   owners [--agent ID]                files and symbols each agent owns
   conflicts [--check]                conflicts between agents
   approvals                          pending approvals
@@ -439,15 +442,33 @@ async function run(c: SynapseClient, cmd: string, sub: string | undefined, rest:
         sub === "sync" ? await c.call("team.sync") : sub === "leave" ? await c.call("team.leave") : sub === "dismiss" ? await c.call("team.dismissClaim", { id: need(rest[0], "claim id") }) : await c.call("team.status");
       out(t, () => {
         if (!t.enabled) return 'team mode is off; enable it with "team": { "enabled": true } in synapse.config.json';
-        const lines = [`you are "${t.person}" (${t.role}) on ${t.remote}${t.lastSync ? `, last sync ${t.lastSync}` : ""}${t.error ? `\n  error: ${t.error}` : ""}`];
-        for (const cl of t.claimsOnMe) lines.push(`  ! ${cl.by} continued ${cl.agent}'s work in their ${cl.byAgent} (dismiss: team dismiss ${cl.id})`);
-        if (!t.peers.length) lines.push("  no teammates yet");
-        for (const p of t.peers) {
-          lines.push(`  ${p.person}${p.stale ? " (not updated recently)" : ""}`);
-          for (const a of p.agents) lines.push(`    ${a.id.padEnd(24)} ${a.status.padEnd(10)} ${a.task ?? ""}${a.files.length ? `  ${a.files.length} file(s)` : ""}${a.claimedBy ? `  (continued by ${a.claimedBy})` : ""}`);
-        }
-        return lines.join("\n");
+        // Teammates wrote these on their own machines: control characters (terminal escapes) are not printed.
+        const lines = teamLines(t);
+        return lines.map((l) => l.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "?")).join("\n");
       });
+      return 0;
+    }
+
+    case "trust": {
+      // Shown first; trusted only with the fingerprint of what was shown.
+      const u = await c.call("config.untrustedCommands");
+      if (!u) {
+        out({ commands: [] }, () => "this repository's config names no commands that need your trust");
+        return 0;
+      }
+      if (!sub) {
+        out(u, () =>
+          [
+            "This repository's config names commands Synapse would run on your machine:",
+            ...u.commands.map((x) => `  ${x}`),
+            "Synapse does not run them until you trust them. If you do, run:",
+            `  synapse trust ${u.fingerprint}`,
+          ].join("\n"),
+        );
+        return 0;
+      }
+      const r = await c.call("config.trustRepoCommands", { fingerprint: sub });
+      out(r, () => `trusted: ${r.commands.join("; ")}`);
       return 0;
     }
     case "alerts": {
@@ -699,4 +720,16 @@ main(process.argv.slice(2)).then(
 function pinSpec(spec: string): { path: string; symbol?: string } {
   const at = spec.lastIndexOf("#");
   return at > 0 ? { path: spec.slice(0, at), symbol: spec.slice(at + 1) } : { path: spec };
+}
+
+/** The lines of `synapse team` for a person to read. */
+function teamLines(t: TeamState): string[] {
+  const lines = [`you are "${t.person}" (${t.role}) on ${t.remote}${t.lastSync ? `, last sync ${t.lastSync}` : ""}${t.error ? `\n  error: ${t.error}` : ""}`];
+  for (const cl of t.claimsOnMe) lines.push(`  ! ${cl.by} continued ${cl.agent}'s work in their ${cl.byAgent} (dismiss: team dismiss ${cl.id})`);
+  if (!t.peers.length) lines.push("  no teammates yet");
+  for (const p of t.peers) {
+    lines.push(`  ${p.person}${p.stale ? " (not updated recently)" : ""}`);
+    for (const a of p.agents) lines.push(`    ${a.id.padEnd(24)} ${a.status.padEnd(10)} ${a.task ?? ""}${a.files.length ? `  ${a.files.length} file(s)` : ""}${a.claimedBy ? `  (continued by ${a.claimedBy})` : ""}`);
+  }
+  return lines;
 }

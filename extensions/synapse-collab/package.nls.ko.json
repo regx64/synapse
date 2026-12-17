@@ -24,6 +24,7 @@
   "cmd.agentAppearance": "에이전트 색과 아이콘 바꾸기",
   "cmd.newTask": "새 작업…",
   "cmd.initConfig": "synapse.config.json 만들기",
+  "cmd.trustRepoCommands": "이 저장소의 명령 신뢰하기",
   "cmd.pinDecision": "여기에 결정 고정…",
   "cmd.openHome": "홈 열기",
   "cmd.showFiles": "파일 보기",

@@ -66,34 +66,36 @@ function myers(a: string[], b: string[]): string[] | undefined {
   const trace: Int32Array[] = [];
   for (let d = 0; d <= max; d++) {
     if (d > MAX_EDITS) return undefined;
-    trace.push(v.slice());
+    // Only the diagonals step d can reach (-d-1…d+1): a copy of all of v per step
+    // costs (n+m)×d, gigabytes for long files.
+    trace.push(v.slice(offset - d - 1, offset + d + 2));
     for (let k = -d; k <= d; k += 2) {
       let x = k === -d || (k !== d && v[offset + k - 1]! < v[offset + k + 1]!) ? v[offset + k + 1]! : v[offset + k - 1]! + 1;
       let y = x - k;
       while (x < n && y < m && a[x] === b[y]) (x++, y++);
       v[offset + k] = x;
-      if (x >= n && y >= m) return backtrack(trace, v, d, n, m, offset);
+      if (x >= n && y >= m) return backtrack(trace, d, n, m);
     }
   }
   return undefined;
 }
 
-function backtrack(trace: Int32Array[], last: Int32Array, d: number, n: number, m: number, offset: number): string[] {
+function backtrack(trace: Int32Array[], d: number, n: number, m: number): string[] {
   const ops: string[] = [];
   let x = n;
   let y = m;
   for (let step = d; step > 0; step--) {
-    const v = trace[step]!;
+    const row = trace[step]!;
+    const at = (kk: number) => row[kk + step + 1]!;
     const k = x - y;
-    const prevK = k === -step || (k !== step && v[offset + k - 1]! < v[offset + k + 1]!) ? k + 1 : k - 1;
-    const prevX = v[offset + prevK]!;
+    const prevK = k === -step || (k !== step && at(k - 1) < at(k + 1)) ? k + 1 : k - 1;
+    const prevX = at(prevK);
     const prevY = prevX - prevK;
     while (x > prevX && y > prevY) (ops.push("="), x--, y--);
     if (x === prevX) (ops.push("+"), y--);
     else (ops.push("-"), x--);
   }
   while (x > 0 && y > 0) (ops.push("="), x--, y--);
-  void last;
   return ops.reverse();
 }
 

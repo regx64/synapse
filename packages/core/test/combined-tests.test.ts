@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SynapseCore } from "../src/index.js";
-import { makeRepo, waitFor } from "../src/testing.js";
+import { makeRepo, trustRepo, waitFor } from "../src/testing.js";
 
 const FILES = {
   "src/pricing.js": "exports.applyDiscount = (total, percent) => total - (total * percent) / 100;\n",
@@ -22,7 +22,9 @@ async function turn(core: SynapseCore, id: string, steps: unknown[]) {
 }
 
 test("work that passes its tests separately and fails together is a conflict", async () => {
-  const core = await SynapseCore.open({ workspace: makeRepo(FILES), ephemeral: true });
+  const repo = makeRepo(FILES);
+  await trustRepo(repo);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   try {
     await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
     await core.agents.add({ preset: "mock", id: "beta", name: "Beta", start: true });

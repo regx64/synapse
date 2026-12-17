@@ -120,9 +120,9 @@ function cacheBlob(oid: string, text: string): void {
  * Reads many blobs with one `git cat-file --batch`. Missing blobs are left out
  * of the result. Cached by blob id.
  */
-export async function readBlobs(cwd: string, oids: string[]): Promise<Map<string, string>> {
+export async function readBlobs(cwd: string, oids: string[], limits: { maxBlobBytes?: number; maxTotalBytes?: number } = {}): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const missing: string[] = [];
+  let missing: string[] = [];
   for (const oid of new Set(oids)) {
     const hit = blobCache.get(oid);
     if (hit === undefined) missing.push(oid);
@@ -132,6 +132,8 @@ export async function readBlobs(cwd: string, oids: string[]): Promise<Map<string
       out.set(oid, hit);
     }
   }
+  if (!missing.length) return out;
+  if (limits.maxBlobBytes !== undefined || limits.maxTotalBytes !== undefined) missing = await withinLimits(cwd, missing, limits);
   if (!missing.length) return out;
   const r = await runGitRaw(cwd, ["cat-file", "--batch"], { input: missing.join("\n") + "\n" });
   if (r.code !== 0) throw new GitError(`git cat-file --batch failed: ${r.stderr.trim()}`, ["cat-file", "--batch"], r.code, r.stderr);
@@ -153,6 +155,28 @@ export async function readBlobs(cwd: string, oids: string[]): Promise<Map<string
     }
   }
   return out;
+}
+
+/**
+ * The blobs worth reading: sizes come first (`--batch-check`), so a blob over
+ * `maxBlobBytes`, or past `maxTotalBytes` in all, is never loaded. Used for
+ * contents that are not ours, such as a teammate's snapshot.
+ */
+async function withinLimits(cwd: string, oids: string[], limits: { maxBlobBytes?: number; maxTotalBytes?: number }): Promise<string[]> {
+  const r = await runGitRaw(cwd, ["cat-file", "--batch-check"], { input: oids.join("\n") + "\n" });
+  if (r.code !== 0) throw new GitError(`git cat-file --batch-check failed: ${r.stderr.trim()}`, ["cat-file", "--batch-check"], r.code, r.stderr);
+  const keep: string[] = [];
+  let total = 0;
+  for (const line of r.stdout.toString("utf8").split("\n")) {
+    const [oid, type, size] = line.split(" ");
+    const n = Number(size);
+    if (!oid || type !== "blob" || !Number.isFinite(n)) continue;
+    if (limits.maxBlobBytes !== undefined && n > limits.maxBlobBytes) continue;
+    if (limits.maxTotalBytes !== undefined && total + n > limits.maxTotalBytes) continue;
+    total += n;
+    keep.push(oid);
+  }
+  return keep;
 }
 
 /**

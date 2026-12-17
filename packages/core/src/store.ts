@@ -387,19 +387,33 @@ export class StateStore extends EventEmitter {
   // -------------------------------------------------------------------------
   // Persistence. Agent env values are deliberately not persisted (risk C4).
 
+  /** Set when the saved state could not be read at load (it was set aside). */
+  loadWarning?: string;
+
   load(): void {
     if (!this.stateFile || !fs.existsSync(this.stateFile)) return;
-    const data = JSON.parse(fs.readFileSync(this.stateFile, "utf8")) as PersistedState;
+    let data: PersistedState;
+    try {
+      data = JSON.parse(fs.readFileSync(this.stateFile, "utf8")) as PersistedState;
+    } catch (err) {
+      // A damaged state file must not keep Synapse from starting: it is set aside, and Synapse starts empty.
+      const aside = `${this.stateFile}.damaged-${Date.now()}`;
+      fs.renameSync(this.stateFile, aside);
+      this.loadWarning = `The saved state could not be read (${(err as Error).message}); it was moved to ${aside} and Synapse started without it.`;
+      return;
+    }
     // State saved before version 2 had colourful default agent colours: give those agents their grey, once.
     const oldColors = (data.version ?? 1) < 2;
     for (const a of data.agents ?? []) {
-      this.agents.set(a.id, { ...a, color: oldColors ? migrateAgentColor(a.color) : a.color, status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy() });
+      // No turn survives a restart: tasks in progress go back to to-do below, so no agent is still on one.
+      this.agents.set(a.id, { ...a, color: oldColors ? migrateAgentColor(a.color) : a.color, status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy(), currentTaskId: undefined, guidance: undefined });
     }
     for (const r of data.reviews ?? []) this.reviews.set(r.id, r);
     this.conflicts = data.conflicts ?? [];
     for (const t of data.tasks ?? []) this.tasks.set(t.id, t.status === "in_progress" ? { ...t, status: "todo" } : t);
     for (const m of data.messages ?? []) this.messages.set(m.id, m);
-    for (const d of data.decisions ?? []) this.decisions.set(d.id, d);
+    // Tags were not checked before: a stored "x" would break every write of the decision log.
+    for (const d of data.decisions ?? []) this.decisions.set(d.id, { ...d, tags: Array.isArray(d.tags) ? d.tags.filter((t) => typeof t === "string") : [] });
     for (const c of data.comments ?? []) this.comments.set(c.id, c);
     for (const e of data.mergeQueue ?? []) this.queue.set(e.id, e.status === "merging" ? { ...e, status: "queued" } : e);
     for (const g of data.goals ?? []) this.goals.set(g.id, g.status === "splitting" ? { ...g, status: "failed", error: "Synapse restarted while the agent was splitting the goal" } : g);

@@ -65,7 +65,7 @@ Tested with scripted agents (`packages/cli/test/phase3.test.ts`, `packages/core/
 
 | Item | State |
 | --- | --- |
-| macOS signing and notarization, Windows signing, auto-update | Scaffolding: `release.yml` (signing steps run when secrets exist), update feed generator and a no-dependency update server implementing the Code - OSS update protocol (tested). Not run: needs certificates, a host and the full build |
+| macOS signing and notarization, Windows signing, auto-update | Scaffolding: `release.yml` (signing steps run when secrets exist), update feed generator and a no-dependency update server implementing the Code - OSS update protocol (tested). The unsigned release builds run end to end on all four platforms (15 Dec 2026, by hand, not published). Not run: signing (needs certificates) and an update host |
 | Docs, onboarding, example repos | Done: getting started, user guide, privacy and data flow, release guide; in-editor walkthrough; `examples/shop-js`, `examples/inventory-py` (their tests pass) |
 | Telemetry and crash reports | Decided: no telemetry at all (removed 2026-11-23). Crash reports are redacted and stay on the user's machine. Upstream's collection endpoints are kept out by `build/check-branding.mjs` |
 | GitHub issues, contribution guide, public roadmap | Done: issue and PR templates, CONTRIBUTING, ROADMAP, SECURITY, CODE_OF_CONDUCT |

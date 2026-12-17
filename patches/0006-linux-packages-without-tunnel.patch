@@ -1,0 +1,37 @@
+diff --git a/build/linux/dependencies-generator.ts b/build/linux/dependencies-generator.ts
+index 8d886549..eb7984ac 100644
+--- a/build/linux/dependencies-generator.ts
++++ b/build/linux/dependencies-generator.ts
+@@ -3,6 +3,7 @@
+  *  Licensed under the MIT License. See License.txt in the project root for license information.
+  *--------------------------------------------------------------------------------------------*/
+ import { spawnSync } from 'child_process';
++import fs from 'fs';
+ import path from 'path';
+ import { getChromiumSysroot, getVSCodeSysroot } from './debian/install-sysroot.ts';
+ import { generatePackageDeps as generatePackageDepsDebian } from './debian/calculate-deps.ts';
+@@ -20,7 +21,9 @@ import product from '../../product.json' with { type: 'json' };
+ // If true, we fail the build if there are new dependencies found during that task.
+ // The reference dependencies, which one has to update when the new dependencies
+ // are valid, are in dep-lists.ts
+-const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = true;
++// Synapse: its builds leave out the Copilot packages and the tunnel binary, so
++// the list differs from upstream's reference; warn instead of failing.
++const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = false;
+ 
+ // Based on https://source.chromium.org/chromium/chromium/src/+/refs/tags/150.0.7871.250:chrome/installer/linux/BUILD.gn;l=64-80
+ // and the Linux Archive build
+@@ -56,8 +59,11 @@ export async function getDependencies(packageType: 'deb' | 'rpm', buildDir: stri
+ 	const appPath = path.join(buildDir, applicationName);
+ 	// Add the native modules
+ 	const files = findResult.stdout.toString().trimEnd().split('\n');
+-	// Add the tunnel binary.
+-	files.push(path.join(buildDir, 'bin', product.tunnelApplicationName));
++	// Add the tunnel binary, when it was built (Synapse does not build it).
++	const tunnelPath = path.join(buildDir, 'bin', product.tunnelApplicationName);
++	if (fs.existsSync(tunnelPath)) {
++		files.push(tunnelPath);
++	}
+ 	// Add the main executable.
+ 	files.push(appPath);
+ 	// Add chrome sandbox and crashpad handler.

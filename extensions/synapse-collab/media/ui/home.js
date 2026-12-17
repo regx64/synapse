@@ -129,6 +129,7 @@
     "plan-review": ["task", "needs"],
     "goal-split": ["list", "info"],
     "queue-failed": ["merge", "error"],
+    "usage-limit": ["alert", "needs"],
   };
 
   /** The alert's title in the person's language, built from state; the core's English title if the item is gone. */
@@ -186,6 +187,10 @@
       case "tests-failed": {
         const ag = agentOf(state, a.ref);
         return ag ? t("alert.testsFailed", ag.name) : a.title;
+      }
+      case "usage-limit": {
+        const ag = agentOf(state, a.ref);
+        return ag ? t("alert.usageLimit", ag.name) : a.title;
       }
       case "team-claim": {
         const c = (state.team?.claimsOnMe || []).find((x) => x.id === a.ref);
@@ -245,6 +250,13 @@
   /** Conflicts read in the person's language; other details are the core's. */
   function alertDetail(a, state) {
     if (a.kind === "tests-failed") return h("code", { class: "pre" }, [a.detail || ""]);
+    if (a.kind === "usage-limit") {
+      // What the agent said (as it said it), then when its work was last saved, in the person's language.
+      const ag = agentOf(state, a.ref);
+      const u = ag && ag.usageLimit;
+      if (!u) return a.detail;
+      return [u.detail, u.savedAt ? ` · ${t("alert.usageLimitSaved", ago(u.savedAt))}` : "", ` · ${t("alert.usageLimitHint")}`].join("");
+    }
     if (a.kind !== "conflict") return a.detail;
     const c = state.conflicts.find((x) => x.id === a.ref);
     return c ? conflictText(c, (id) => nameOf(state, id)) : a.detail;
@@ -279,6 +291,8 @@
       }
       case "agent-error":
         return [button(t("needs.restart"), () => cmd("synapse.restartAgent", a.ref), "primary"), button(t("needs.handOff"), () => cmd("synapse.takeover", a.ref))];
+      case "usage-limit":
+        return [button(t("needs.handOff"), () => cmd("synapse.takeover", a.ref), "primary"), button(t("needs.seeOutput"), () => post("select", { id: a.ref }), "ghost")];
       case "held-message":
         return [button(t("needs.release"), () => post("messageAction", { id: a.ref, action: "release" })), button(t("needs.reject"), () => post("messageAction", { id: a.ref, action: "reject" }), "primary"), button(t("needs.details"), () => go("messages"), "ghost")];
       case "proposed-decision":

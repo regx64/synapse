@@ -81,6 +81,19 @@ square, triangle, diamond, hexagon, star, bolt, heart, leaf, moon, flag).
 The mark shows wherever the agent's dot did. **Default** puts the grey
 back. Over the API: `agents.setAppearance`.
 
+### Who pays, and what it cost
+
+Under an agent's name: whose account its turns are billed to, and what the
+last turn and the session cost. The account comes from the credentials the
+agent will find when it starts: an API key (named, with whether it is set
+for this agent only or in Synapse's own environment, never its value), a
+cloud provider (Amazon Bedrock, Google Vertex AI), or else the agent's own
+sign-in. Cost and tokens are what the agent reports over ACP (a session's
+cumulative cost in `usage_update`, a turn's tokens in its response); an
+agent that reports neither shows the account only. Synapse never handles
+credentials or pays for turns. In the state: `payer`, `usage`, and
+`turn.usage` on each agent.
+
 ## Ownership and conflicts
 
 Synapse parses changed files with tree-sitter (TypeScript, JavaScript,
@@ -111,13 +124,21 @@ stopped before they happen: when an agent goes to change lines that another
 agent has already changed (lines that overlap or touch, in the version both
 started from) and git could not merge the two changes, Synapse refuses the
 edit and tells the agent why, who holds
-the lines, and what it can work on instead. Other parts of the same file
-stay free. If the agent comes back to the same lines, you decide (an
-approval card says whose lines it would overlap). When the other agent's
-work is merged, reset or discarded, the waiting agent is told the lines are
-free; it is first moved onto the latest base (its own work kept), so it
-changes the merged version. Agents that wait for each other's lines are
-reported.
+the lines, that its own task has not changed (by name), and to do the rest
+of it first, or to end its turn and wait if nothing else is left. The
+message is shown as Synapse's in the agent's conversation, not as yours.
+Other parts of the same file stay free. If the agent comes back to the same
+lines, you decide (an approval card says whose lines it would overlap); if
+you say no, the agent is told why. While it waits, its task stays in
+progress rather than going to review. When the other agent's work is
+merged, reset or discarded, the waiting agent is moved onto the latest base
+(its own work kept), told the lines are free and to read the file again,
+and given its own task again to finish. Agents that wait for each other's
+lines are reported.
+
+Whenever Synapse interrupts a turn (a refusal, or a read notice below), the
+follow-up repeats what the agent was asked in that turn: an agent can lose
+a turn it had not answered yet, and Gemini CLI does.
 
 Lines, not files or functions, because that is what git cannot merge; and
 when lines only touch, git's own three-way merge of the file has the last
@@ -143,6 +164,12 @@ declared with it, `new Cls()`, a cast), or when no other type has a method
 of that name; otherwise it could be any of them and is left to the tests.
 On cases built from 280 real functions this caught all 430 calls that no
 longer fit and stopped none of 759 that did ([experiment E5](experiments.md#e5-does-the-signature-rule-catch-real-breaks-and-only-those)).
+
+Before it comes to a refusal: when an agent reads a file that defines or
+calls a function another agent is changing the signature of (or removing),
+Synapse tells it the new signature right then, in the turn it is working in,
+so the calls it writes next fit. Each change is told to each agent once, and
+reads close together are told in one message.
 
 `"claims"` in `synapse.config.json`: `"refuse"` (default), `"ask"` (you
 always decide), or `"off"` (edits go through; conflicts are still
@@ -228,6 +255,12 @@ idle and without changes of its own. The moved work is also kept at
 synapse takeover claude codex --note "The tests in cart.test.ts still fail"
 ```
 
+When a turn ends on a usage, quota or rate limit (the agent's error, its
+stderr or the end of its message says so: "quota exceeded", "429", "usage
+limit reached"...), Home shows **<agent> hit a usage limit** with the line
+that said so and how long ago its work was last saved, and **Hand off…** as
+the first action. The alert goes away with the agent's next turn.
+
 ## Messages between agents
 
 Messages are structured: kind (handoff, question, answer, note, blocker),
@@ -300,7 +333,37 @@ synapse decision repin D-3
 
 ## Permissions
 
-Each agent has a policy; `synapse.config.json` sets the default for all.
+Each agent has a policy; the config sets the default for all.
+
+A repository's own config (`synapse.config.json`, or a `.synapse/config.json`
+it commits) can only make the default **stricter**: more protected files and
+denied commands, fewer writable paths and allowed commands, "ask" or "deny"
+instead of "allow". Anything wider (an extra allowed command, `network:
+"allow"`) is not applied, and Synapse says so when it starts: a repository you
+clone must not be able to give its agents more than you would. Wider settings
+go in your own `.synapse/config.json` (not committed), or set
+`"trustRepoPolicy": true` there to accept the repository's policy as it is.
+
+The same goes for the commands a repository's config names: `testCommand`,
+`setupCommand` and preset `command`/`args`. Synapse would run them on your
+computer, so it runs them only once you trust them (**Synapse: Trust This
+Repository's Commands**, or `synapse trust`, which shows them first). Trust
+covers those exact commands: if the repository changes any of them, Synapse
+asks again. A `decisionLogPath` outside the repository is not written; the log
+goes to `.synapse/decisions.md` instead.
+
+Agent CLIs read their own settings from their working folder:
+`.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`
+(Claude), `.codex/config.toml` (Codex), `.gemini/settings.json` (Gemini).
+Those can run commands (hooks, MCP servers) and let tools through without
+Synapse asking (permission rules), so a repository's copies count as its
+commands and are listed with them for trust. Until you trust them, a Claude
+agent runs without the repository's settings (and without its `CLAUDE.md`),
+and Codex and Gemini agents do not start, since Synapse cannot turn those
+files off for them. Synapse compares the files in each agent's worktree with
+the trusted versions at every start, so a version an agent wrote itself does
+not count; agents also cannot read or write them through Synapse (they are
+protected by default).
 
 ```json
 {
@@ -318,10 +381,22 @@ Each agent has a policy; `synapse.config.json` sets the default for all.
 }
 ```
 
+- By default only read-only commands (`git status`, `git diff`, `git log`,
+  `git show`, `ls`, `pwd`) run without asking. Tests and builds ask: they run
+  code the agent itself can write (a test file, a build script), so allowing
+  them allows anything. Add them to `allow`, as above, if you accept that.
 - Protected files can never be read or written through Synapse.
 - A command runs without asking only when **every part** of it (split on
-  `&&`, `||`, `;`, `|`) matches an allow pattern; any part matching a deny
-  pattern refuses it; command substitutions always ask.
+  `&&`, `||`, `;`, `|`, `&`) matches an allow pattern; any part matching a
+  deny pattern refuses it. Command and process substitutions (`$(…)`,
+  backticks, `<(…)`) and output written to a file (`> file`, `>> file`,
+  `--output=file`, `-o file`) always ask; `2>&1` and `> /dev/null` do not
+  count.
+- Protected files are looked for in every word of a command: quotes removed,
+  option values (`--file=.env`), git object paths (`HEAD:.env`), and links
+  inside the worktree followed. Words the shell expands later (`*`, `$VAR`,
+  `~`, `{a,b}`) and paths outside the agent's worktree cannot be checked, so
+  such a command asks.
 - Network commands (curl, wget, git push/fetch, npm publish…) follow `network`.
 - Everything else follows `otherwise`; "ask" puts an approval card on the home tab and in the agent's conversation.
 

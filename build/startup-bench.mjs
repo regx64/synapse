@@ -43,15 +43,37 @@ git("-c", "user.email=bench@example.com", "-c", "user.name=bench", "commit", "-q
 const user = path.join(tmp, "user");
 fs.mkdirSync(path.join(user, "User"), { recursive: true });
 fs.writeFileSync(path.join(user, "User", "settings.json"), JSON.stringify({ "workbench.tips.enabled": false, "security.workspace.trust.enabled": false, ...(reopen ? { "window.stayRunning": true } : {}) }));
-const launchArgs = [`--user-data-dir=${user}`, `--extensions-dir=${path.join(tmp, "ext")}`, "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--disable-gpu", ...(process.platform === "linux" ? ["--no-sandbox"] : [])];
+// In-memory secret storage, as in the smoke test: on a CI Mac the keychain can block the app.
+const launchArgs = [`--user-data-dir=${user}`, `--extensions-dir=${path.join(tmp, "ext")}`, "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--use-inmemory-secretstorage", "--disable-gpu", ...(process.platform === "linux" ? ["--no-sandbox"] : [])];
+// Every wait below is bounded, and the whole run too: a hung app must not hold a CI job for hours.
+const say = (msg) => console.error(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
+const giveUp = setTimeout(() => {
+  console.error("startup-bench: gave up after 15 minutes");
+  process.exit(1);
+}, 15 * 60_000);
+const within = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out: ${what}`)), ms))]);
+// Close the app; if it does not exit in 20 s, end its whole process tree.
+async function shut(app) {
+  const pid = app.process().pid;
+  await within(app.close(), 20_000, "close").catch((e) => say(e.message));
+  if (!pid) return;
+  try {
+    if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    else process.kill(pid, "SIGKILL");
+  } catch {
+    // already gone
+  }
+}
 if (reopen) {
   await reopenBench();
+  clearTimeout(giveUp);
   process.exit(0);
 }
 
 const results = [];
 for (let i = 0; i < runs; i++) {
   const t0 = Date.now();
+  say(`run ${i + 1}: launch`);
   const app = await electron.launch({
     executablePath: exe,
     args: [repo, ...launchArgs],
@@ -59,10 +81,12 @@ for (let i = 0; i < runs; i++) {
   });
   const r = { run: i + 1, first: i === 0 };
   try {
-    const page = await app.firstWindow();
+    const page = await app.firstWindow({ timeout: 120_000 });
     r.window = Date.now() - t0;
+    say(`run ${i + 1}: window`);
     await page.waitForSelector(".monaco-workbench", { timeout: 60_000 });
     r.workbench = Date.now() - t0;
+    say(`run ${i + 1}: workbench`);
     const core = path.join(repo, ".synapse", "core.json");
     const coreStart = fs.existsSync(core) ? fs.statSync(core).mtimeMs : 0;
     for (let k = 0; k < 3000 && r.core === undefined; k++) {
@@ -73,13 +97,17 @@ for (let i = 0; i < runs; i++) {
       for (const f of page.frames()) if (await f.locator("#root h1").count().catch(() => 0)) r.home = Date.now() - t0;
       if (r.home === undefined) await new Promise((res) => setTimeout(res, 20));
     }
+    say(`run ${i + 1}: core ${r.core ?? "-"}, home ${r.home ?? "-"}`);
     r.marks = Object.fromEntries(
-      JSON.parse(await page.evaluate(() => JSON.stringify(performance.getEntriesByType("mark").map((m) => [m.name, Math.round(m.startTime)])))).filter(([n]) =>
+      JSON.parse(await within(page.evaluate(() => JSON.stringify(performance.getEntriesByType("mark").map((m) => [m.name, Math.round(m.startTime)]))), 10_000, "marks")).filter(([n]) =>
         /code\/(didLoadWorkbenchMain|didStartWorkbench|willLoadExtensions|didLoadExtensions|didRestoreEditors)$/.test(n),
       ),
     );
+  } catch (err) {
+    r.error = err.message.split("\n")[0];
+    say(`run ${i + 1}: ${r.error}`);
   } finally {
-    await app.close().catch(() => {});
+    await shut(app);
   }
   // Stop the core, so every run starts it (as after a reboot).
   try {
@@ -101,6 +129,8 @@ const summary = Object.fromEntries(["window", "workbench", "core", "home"].map((
 console.log(`warm start, median of ${warm.length}: window ${summary.window} ms, workbench ${summary.workbench} ms, core ${summary.core} ms, home ${summary.home} ms`);
 const out = opt("out", undefined);
 if (out) fs.writeFileSync(out, JSON.stringify({ runs: results, warm: summary }, null, 2) + "\n");
+clearTimeout(giveUp);
+process.exit(0);
 
 async function reopenBench() {
   const app = await electron.launch({ executablePath: exe, args: [repo, ...launchArgs], timeout: 120_000 });
@@ -108,8 +138,9 @@ async function reopenBench() {
   const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.webContents.isOffscreen()).map((w) => w.isVisible()));
   const out = [];
   try {
-    const page = await app.firstWindow();
+    const page = await app.firstWindow({ timeout: 120_000 });
     await page.waitForSelector(".monaco-workbench", { timeout: 60_000 });
+    say("reopen: workbench");
     for (let k = 0; k < 3000; k++) {
       if ((await Promise.all(page.frames().map((f) => f.locator("#root h1").count().catch(() => 0)))).some(Boolean)) break;
       await new Promise((res) => setTimeout(res, 20));
@@ -131,14 +162,20 @@ async function reopenBench() {
         if ((await visible()).some(Boolean)) shown = Date.now() - t0;
         else await new Promise((res) => setTimeout(res, 5));
       }
-      const handedOver = await new Promise((res) => second.on("exit", () => res(Date.now() - t0)));
+      const handedOver = await within(new Promise((res) => second.on("exit", () => res(Date.now() - t0))), 30_000, "second launch to exit").catch((e) => {
+        say(e.message);
+        second.kill();
+        return undefined;
+      });
       out.push({ run: i + 1, shown, secondInstanceExited: handedOver, memoryOpenMB: open, memoryWaitingMB: waiting });
       console.log(`run ${i + 1}: window back on screen ${shown} ms (second launch exited at ${handedOver} ms); memory while closed ${waiting} MB (open: ${open} MB)`);
       await new Promise((res) => setTimeout(res, 500));
     }
+  } catch (err) {
+    say(`reopen: ${err.message.split("\n")[0]}`);
   } finally {
-    await app.evaluate(({ app }) => app.quit()).catch(() => {});
-    await app.close().catch(() => {});
+    await within(app.evaluate(({ app }) => app.quit()), 10_000, "quit").catch(() => {});
+    await shut(app);
   }
   const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
   const summary = { shown: median(out.map((r) => r.shown)), memoryWaitingMB: median(out.map((r) => r.memoryWaitingMB)), memoryOpenMB: out[0]?.memoryOpenMB };

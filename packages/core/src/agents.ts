@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
+import * as os from "node:os";
 import * as path from "node:path";
-import type { AddAgentParams, AgentIcon, AgentPolicy, AgentState, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
+import type { AddAgentParams, AgentIcon, AgentPayer, AgentPolicy, AgentState, TurnUsage, UsageCost, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
 import { AGENT_ICONS, CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import { AcpAgentProcess, type AcpMcpServerStdio, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpPlanUpdate, type AcpSessionUpdate, type AcpToolCallUpdate } from "./acp.js";
 import type { StateStore } from "./store.js";
@@ -10,6 +11,7 @@ import { AGENT_COLORS, AGENT_ID_RE, debounce, isInside, nowIso, randomId, realpa
 import { git, revParse, snapshotWorktree } from "./git.js";
 import { commandFromRawInput, evaluatePermission, isRisky, matchesAny, mergePolicy, pathFromRawInput, urlFromRawInput, validatePolicy } from "./policy.js";
 import { addSecret, redact } from "./redact.js";
+import { AGENT_SETTINGS } from "./config.js";
 
 const MAX_TOOL_CALLS = 30;
 const MAX_GUIDANCE = 4000;
@@ -36,7 +38,69 @@ export interface AgentManagerDeps {
    * claims.ts): allowed, refused (the agent is told why), or asked of the person.
    */
   checkEdit?: (agentId: string, worktree: string, filePath: string | undefined, content: AcpDiffContent[] | undefined, raw: unknown) => Promise<EditVerdict>;
+  /** What to tell an agent that has just read a file (claims.ts readNotice), if anything. */
+  readNotice?: (agentId: string, filePath: string) => Promise<string | undefined>;
+  /** The repository's agent CLI settings files the person trusted (path → blob id), if any (config.ts). */
+  trustedAgentSettings?: () => Record<string, string> | undefined;
 }
+
+/** Credentials agents read from their environment, most specific first: what each one bills. */
+const CREDENTIALS: { variable: string; kind: AgentPayer["kind"]; label: string }[] = [
+  { variable: "CLAUDE_CODE_USE_BEDROCK", kind: "cloud", label: "Amazon Bedrock" },
+  { variable: "CLAUDE_CODE_USE_VERTEX", kind: "cloud", label: "Google Vertex AI" },
+  { variable: "GOOGLE_GENAI_USE_VERTEXAI", kind: "cloud", label: "Google Vertex AI" },
+  { variable: "ANTHROPIC_API_KEY", kind: "api-key", label: "Anthropic API key" },
+  { variable: "CODEX_API_KEY", kind: "api-key", label: "OpenAI API key" },
+  { variable: "OPENAI_API_KEY", kind: "api-key", label: "OpenAI API key" },
+  { variable: "GEMINI_API_KEY", kind: "api-key", label: "Gemini API key" },
+  { variable: "GOOGLE_API_KEY", kind: "api-key", label: "Google API key" },
+];
+/** Which credentials each preset's agent reads (others it ignores). */
+const PRESET_CREDENTIALS: Record<string, string[]> = {
+  claude: ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_API_KEY"],
+  codex: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+  gemini: ["GOOGLE_GENAI_USE_VERTEXAI", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
+};
+
+/**
+ * Whose account an agent's turns are billed to, from the credentials it will
+ * find in its environment: names and where they come from, never values.
+ * Without one, the agent uses its own sign-in (or, for the mock, nothing).
+ */
+export function payerOf(preset: string | undefined, agentEnv: Record<string, string>, coreEnv: NodeJS.ProcessEnv = process.env): AgentPayer | undefined {
+  if (preset === "mock") return undefined;
+  const wanted = PRESET_CREDENTIALS[preset ?? ""];
+  for (const c of CREDENTIALS) {
+    if (wanted && !wanted.includes(c.variable)) continue;
+    const from = agentEnv[c.variable] ? "agent" : coreEnv[c.variable] ? "environment" : undefined;
+    if (from) return { kind: c.kind, label: c.label, variable: c.variable, from };
+  }
+  return { kind: "sign-in", label: "the agent's own sign-in" };
+}
+
+/** The cost of a turn: how much the session's cumulative cost grew. */
+function costDelta(before: UsageCost | undefined, after: UsageCost | undefined): UsageCost | undefined {
+  if (!after) return undefined;
+  if (before && before.currency !== after.currency) return undefined;
+  const amount = Math.max(0, after.amount - (before?.amount ?? 0));
+  return { amount: Math.round(amount * 1e6) / 1e6, currency: after.currency };
+}
+
+/** What agents and their APIs say when an account's usage, quota or rate limit is reached. */
+const USAGE_LIMIT = /(usage|rate|quota|token|request)[ _-]?limit|quota (exceeded|exhausted)|exceeded (your|the) (current )?(quota|limit)|resource[ _]?exhausted|too many requests|\b429\b|insufficient[ _]quota|credit balance is too low|out of credits|limit (reached|exceeded)/i;
+
+/** The line that says so, if a turn's error or the end of its message says the account ran out. */
+export function usageLimitIn(...texts: (string | undefined)[]): string | undefined {
+  for (const t of texts) {
+    if (!t) continue;
+    const line = t.split("\n").map((l) => l.trim()).filter(Boolean).reverse().find((l) => USAGE_LIMIT.test(l));
+    if (line) return line.length > 200 ? `${line.slice(0, 197)}…` : line;
+  }
+  return undefined;
+}
+
+/** Reads close together are told in one interruption. */
+const READ_NOTICE_DELAY_MS = 1000;
 
 /** An ACP tool call's content, as far as edits go. */
 export type AcpDiffContent = { type?: string; path?: string; oldText?: string | null; newText?: string };
@@ -62,6 +126,12 @@ export class AgentManager {
   private readonly decidedEdits = new Map<string, number>();
   /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
   private readonly afterTool = new Set<string>();
+  /** The end of each agent's stderr during its current turn. */
+  private readonly stderrTail = new Map<string, string>();
+  /** The session's cost when each agent's current turn began. */
+  private readonly costAtTurnStart = new Map<string, UsageCost | undefined>();
+  /** Notices waiting to be told to an agent, and the timer that tells them. */
+  private readonly readNotices = new Map<string, { texts: string[]; timer: NodeJS.Timeout }>();
 
   constructor(private readonly deps: AgentManagerDeps) {}
 
@@ -135,6 +205,24 @@ export class AgentManager {
     this.store.removeAgent(id);
   }
 
+  /**
+   * The agent CLI's settings files in a worktree that are not the versions the
+   * person trusted (a repository's own, or ones an agent wrote there itself).
+   */
+  private async untrustedAgentSettings(preset: string | undefined, worktree: string): Promise<string[]> {
+    const files = (preset && AGENT_SETTINGS[preset]) || [];
+    const present = files.filter((f) => fs.existsSync(path.join(worktree, f)));
+    if (!present.length) return [];
+    const trusted = this.deps.trustedAgentSettings?.() ?? {};
+    const out: string[] = [];
+    for (const f of present) {
+      // Blob ids, as git computes them (line endings normalized like the commit's).
+      const oid = await git(worktree, ["hash-object", "--", f]).catch(() => "");
+      if (!oid || trusted[f] !== oid) out.push(f);
+    }
+    return out;
+  }
+
   async start(id: string): Promise<AgentState> {
     const agent = this.require(id);
     if (this.procs.get(id)?.running) return this.store.listAgents().find((a) => a.id === id)!;
@@ -150,7 +238,24 @@ export class AgentManager {
       this.store.updateAgent(id, { status: "error", error: message });
       throw new RpcError(ErrorCodes.InvalidParams, message);
     }
-    this.store.updateAgent(id, { status: "starting", error: undefined });
+    // The agent CLI's own settings in the worktree (hooks, MCP servers, permission rules):
+    // only the versions the person trusted. Claude can run without them; Codex and Gemini cannot.
+    const untrusted = await this.untrustedAgentSettings(agent.preset, agent.worktree.path);
+    let sessionMeta: Record<string, unknown> | undefined;
+    if (untrusted.length) {
+      const what = untrusted.join(", ");
+      if (agent.preset === "claude") {
+        sessionMeta = { claudeCode: { options: { settingSources: ["user"] } } };
+        const message = `${agent.name} runs without this repository's ${what} (hooks, MCP servers, permission rules) and its CLAUDE.md, until you trust them ("Synapse: Trust This Repository's Commands", or \`synapse trust\`).`;
+        this.deps.log(`warning: ${message}`);
+        this.store.emitEvent("core.log", { level: "warning", message });
+      } else {
+        const message = `${agent.name} was not started: its worktree has ${what}, which ${agent.preset === "codex" ? "Codex" : "Gemini CLI"} would apply (MCP servers, hooks, approval settings) and Synapse cannot turn off. Trust them first ("Synapse: Trust This Repository's Commands", or \`synapse trust\`), or remove them from the repository.`;
+        this.store.updateAgent(id, { status: "error", error: message });
+        throw new RpcError(ErrorCodes.Conflict, message);
+      }
+    }
+    this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
     const proc = new AcpAgentProcess(
       {
         command: agent.command,
@@ -159,6 +264,7 @@ export class AgentManager {
         env,
         clientVersion: CORE_API_VERSION,
         label: agent.name,
+        sessionMeta,
       },
       {
         readTextFile: (p) => this.readTextFile(id, p),
@@ -168,21 +274,23 @@ export class AgentManager {
       },
     );
     this.procs.set(id, proc);
-    proc.on("stderr", (text: string) => this.store.emitEvent("agent.output", { agentId: id, kind: "stderr", text: redact(text) }));
+    proc.on("stderr", (text: string) => {
+      this.store.emitEvent("agent.output", { agentId: id, kind: "stderr", text: redact(text) });
+      // Kept for the turn's end: some agents only say they ran out of quota on stderr.
+      this.stderrTail.set(id, ((this.stderrTail.get(id) ?? "") + text).slice(-2000));
+    });
     proc.on("exit", (code: number | null, signal: string | null) => {
       if (this.procs.get(id) !== proc) return;
       this.procs.delete(id);
       this.cancelPermissions(id);
       this.unwatch(id);
-      this.releaseWaiters(id);
       const a = this.store.getAgent(id);
-      if (!a) return;
+      if (!a) return this.releaseWaiters(id);
       const clean = code === 0 || signal === "SIGTERM";
-      this.store.updateAgent(id, {
-        status: clean ? "stopped" : "error",
-        sessionId: undefined,
-        error: clean ? undefined : `Agent exited (${signal ?? `code ${code}`})`,
-      });
+      const error = clean ? undefined : `Agent exited (${signal ?? `code ${code}`})`;
+      const inTurn = this.inTurn(id);
+      this.store.updateAgent(id, { status: clean ? "stopped" : "error", sessionId: undefined, error });
+      this.abandonTurn(id, inTurn, clean ? "cancelled" : "error", error);
     });
     try {
       const mcp = this.deps.mcpServerFor?.(id);
@@ -204,11 +312,38 @@ export class AgentManager {
   async stop(id: string): Promise<AgentState> {
     this.require(id);
     const proc = this.procs.get(id);
+    const inTurn = this.inTurn(id);
     this.procs.delete(id);
     this.cancelPermissions(id);
     this.unwatch(id);
     if (proc) await proc.stop();
-    return this.store.updateAgent(id, { status: "stopped", sessionId: undefined })!;
+    const next = this.store.updateAgent(id, { status: "stopped", sessionId: undefined })!;
+    this.abandonTurn(id, inTurn, "cancelled");
+    return this.store.getAgent(id) ?? next;
+  }
+
+  private inTurn(id: string): boolean {
+    const s = this.store.getAgent(id)?.status;
+    return s === "working" || s === "awaiting-approval";
+  }
+
+  /**
+   * The end of a turn the agent never finished, because it was stopped or
+   * exited: whoever waits for the turn is let go, notices for it are dropped,
+   * and its task is updated as for any other turn end (a stopped turn's task
+   * goes back to to-do, a crashed one fails), so the agent can take new work.
+   */
+  private abandonTurn(id: string, wasInTurn: boolean, stopReason: "cancelled" | "error", error?: string): void {
+    const notice = this.readNotices.get(id);
+    if (notice) {
+      clearTimeout(notice.timer);
+      this.readNotices.delete(id);
+    }
+    this.releaseWaiters(id);
+    if (!wasInTurn) return;
+    this.store.updateAgent(id, { guidance: undefined });
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "end", stopReason, error, text: `turn ended: ${stopReason}${error ? ` (${error})` : ""}` });
+    if (!this.takingOver.has(id)) this.deps.onTurnEnd?.(id, stopReason, error);
   }
 
   async restart(id: string): Promise<AgentState> {
@@ -217,7 +352,7 @@ export class AgentManager {
   }
 
   /** @param purpose why Synapse sends this prompt (absent: the person's own) */
-  prompt(id: string, text: string, purpose?: TurnPurpose): void {
+  prompt(id: string, text: string, purpose?: TurnPurpose, by?: Guidance["by"]): void {
     const agent = this.require(id);
     const proc = this.procs.get(id);
     if (!proc?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
@@ -228,8 +363,10 @@ export class AgentManager {
     const pending = agent.guidance ?? [];
     const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
     this.afterTool.delete(id);
-    this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined });
-    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}` });
+    this.stderrTail.delete(id);
+    this.costAtTurnStart.set(id, agent.usage?.cost);
+    this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${full}`, ...(by ? { by } : {}) });
     this.runTurn(id, proc, full);
   }
 
@@ -285,7 +422,7 @@ export class AgentManager {
    * "next" waits for it to end. Either way a follow-up turn continues the same
    * work (and task) with the guidance. An idle agent just gets a prompt.
    */
-  steer(id: string, text: string, mode: Guidance["mode"] = "next"): AgentState {
+  steer(id: string, text: string, mode: Guidance["mode"] = "next", by?: Guidance["by"]): AgentState {
     const agent = this.require(id);
     const t = String(text ?? "").trim();
     if (!t) throw new RpcError(ErrorCodes.InvalidParams, "Guidance needs some text");
@@ -294,11 +431,11 @@ export class AgentManager {
     if (!this.procs.get(id)?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
     if (this.takingOver.has(id)) throw new RpcError(ErrorCodes.Conflict, `${agent.name}'s work is being handed over`);
     if (agent.status !== "working" && agent.status !== "awaiting-approval") {
-      this.prompt(id, t);
+      this.prompt(id, t, undefined, by);
       return this.store.getAgent(id)!;
     }
-    const next = this.store.updateAgent(id, { guidance: [...(agent.guidance ?? []), { text: t, mode, at: nowIso() }] })!;
-    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "guidance", mode, guidance: t, text: `guidance (${mode === "now" ? "interrupting" : "after this turn"}): ${t}` });
+    const next = this.store.updateAgent(id, { guidance: [...(agent.guidance ?? []), { text: t, mode, at: nowIso(), ...(by ? { by } : {}) }] })!;
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "guidance", mode, guidance: t, ...(by ? { by } : {}), text: `guidance (${mode === "now" ? "interrupting" : "after this turn"}): ${t}` });
     if (mode === "now") this.cancel(id, true);
     return next;
   }
@@ -347,10 +484,25 @@ export class AgentManager {
   private endTurn(id: string, proc: AcpAgentProcess, stopReason: string, error?: string): void {
     const agent = this.store.getAgent(id);
     if (!agent || this.procs.get(id) !== proc) return;
+    // Out of usage: the person can hand the work to another agent (alerts.ts).
+    const limit = stopReason === "cancelled" ? undefined : usageLimitIn(error, this.stderrTail.get(id), (agent.lastMessage ?? "").slice(-600));
+    this.stderrTail.delete(id);
+    // What the turn used: the growth of the session's cost, and the tokens its response reported.
+    const u = proc.lastUsage;
+    const tokens = u && Number.isFinite(u.totalTokens) ? { total: u.totalTokens ?? 0, input: u.inputTokens ?? 0, output: u.outputTokens ?? 0 } : undefined;
+    const turnUsage: TurnUsage | undefined = (() => {
+      const cost = costDelta(this.costAtTurnStart.get(id), agent.usage?.cost);
+      return cost || tokens ? { cost, tokens } : undefined;
+    })();
+    const usage = tokens
+      ? { ...agent.usage, tokens: { total: (agent.usage?.tokens?.total ?? 0) + tokens.total, input: (agent.usage?.tokens?.input ?? 0) + tokens.input, output: (agent.usage?.tokens?.output ?? 0) + tokens.output } }
+      : agent.usage;
     this.store.updateAgent(id, {
       status: proc.running ? "idle" : "stopped",
-      turn: agent.turn ? { ...agent.turn, endedAt: nowIso(), stopReason } : undefined,
+      usage,
+      turn: agent.turn ? { ...agent.turn, endedAt: nowIso(), stopReason, usage: turnUsage } : undefined,
       error,
+      usageLimit: limit ? { at: nowIso(), detail: limit, savedAt: this.store.getOwnership(id)?.updatedAt } : undefined,
     });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "end", stopReason, error, text: `turn ended: ${stopReason}${error ? ` (${error})` : ""}` });
     this.deps.onFilesChanged(id);
@@ -360,14 +512,17 @@ export class AgentManager {
     const guidance = this.store.getAgent(id)?.guidance ?? [];
     if (guidance.length && proc.running && stopReason !== "refusal") {
       const turn = agent.turn;
-      const text = guidanceBlock(guidance, stopReason === "cancelled");
+      // An interrupted turn is given its request again: an agent can lose a turn it never answered (Gemini CLI does).
+      const text = guidanceBlock(guidance, stopReason === "cancelled", stopReason === "cancelled" ? turn?.prompt : undefined);
       this.store.updateAgent(id, {
         status: "working",
         guidance: undefined,
         error: undefined,
         turn: { prompt: turn?.prompt ?? text, startedAt: turn?.startedAt ?? nowIso(), steered: (turn?.steered ?? 0) + 1, purpose: turn?.purpose },
       });
-      this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}` });
+      this.costAtTurnStart.set(id, this.store.getAgent(id)?.usage?.cost);
+      const bySynapse = guidance.every((g) => g.by === "synapse");
+      this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}`, ...(bySynapse ? { by: "synapse" as const } : {}) });
       this.runTurn(id, proc, text);
       return;
     }
@@ -434,7 +589,27 @@ export class AgentManager {
       by: "human",
     });
     this.refreshApprovalStatus(approval.agentId);
+    if (!kind.startsWith("allow")) this.tellDeclined(approval.agentId, approval.title);
     return resolved;
+  }
+
+  /**
+   * A "no" from the person to an edit Synapse asked about (it overlaps or
+   * breaks another agent's work) reaches the agent only as a rejected tool
+   * call; it is told why, after its turn, and that it is not the end of its task.
+   */
+  private tellDeclined(agentId: string, title: string): void {
+    const overlap = /^Overlaps (.+?)'s lines \S+ of (.+?): /.exec(title);
+    const breaks = /^Breaks with (.+?)'s (?:change to|calls to) `(.+?)`/.exec(title);
+    if (!overlap && !breaks) return;
+    const text = overlap
+      ? `The person said no to your edit of ${overlap[2]}: ${overlap[1]} is changing those lines. Leave them for now and carry on with the rest of your task; Synapse tells you when they are free, and you then finish your task.`
+      : `The person said no to that edit: it does not fit ${breaks![1]}'s work on \`${breaks![2]}\`. Leave it for now and carry on with the rest of your task; Synapse tells you when that work is merged, and you then finish your task.`;
+    try {
+      this.steer(agentId, text, "next", "synapse");
+    } catch (err) {
+      this.deps.log(`could not tell ${agentId} why the person said no: ${(err as Error).message}`);
+    }
   }
 
   /** The agent's color and mark, as the person picks them; null puts the default back. */
@@ -465,13 +640,15 @@ export class AgentManager {
   evaluate(id: string, q: PermissionQuery): PolicyDecision {
     const agent = this.require(id);
     let rel = q.path;
-    if (rel && path.isAbsolute(rel)) {
+    if (rel) {
+      // Relative paths too: "../../../src/x.ts" from a worktree is the person's own checkout.
       const wt = realpathLoose(agent.worktree.path);
-      const real = realpathLoose(rel);
+      const expanded = rel === "~" || rel.startsWith("~/") || rel.startsWith("~\\") ? path.join(os.homedir(), rel.slice(1)) : rel;
+      const real = realpathLoose(path.isAbsolute(expanded) ? expanded : path.join(agent.worktree.path, expanded));
       if (!isInside(wt, real)) return { decision: "deny", rule: "outside the agent's worktree" };
       rel = toPosix(path.relative(wt, real));
     }
-    return evaluatePermission(agent.policy, { ...q, path: rel });
+    return evaluatePermission(agent.policy, { ...q, path: rel }, realpathLoose(agent.worktree.path));
   }
 
   private checkedPolicy(p: AgentPolicy): AgentPolicy {
@@ -522,6 +699,10 @@ export class AgentManager {
       throw new RpcError(ErrorCodes.InvalidParams, `Access denied: ${why}`);
     };
     if (!inside) deny(`${p} is outside this agent's worktree (${agent.worktree.path})`, "outside the agent's worktree");
+    // A symbolic link whose target does not exist yet looks like a missing file
+    // inside the worktree, but writing through it creates its target, wherever that is.
+    const dangling = danglingLink(abs);
+    if (dangling) deny(`${toPosix(path.relative(agent.worktree.path, dangling)) || p} is a symbolic link to a file that does not exist`, "dangling symbolic link");
     const rel = shown;
     if (rel.split("/")[0] === ".git") deny(".git is managed by Synapse", ".git");
     const prot = matchesAny(agent.policy.protected, rel);
@@ -532,6 +713,7 @@ export class AgentManager {
 
   private async readTextFile(agentId: string, p: { path: string; line?: number; limit?: number }): Promise<{ content: string }> {
     const abs = this.resolveAgentPath(agentId, p.path, "read");
+    this.noticeRead(agentId, abs);
     let content = await fsp.readFile(abs, "utf8");
     if (p.line !== undefined || p.limit !== undefined) {
       const lines = content.split("\n");
@@ -539,6 +721,42 @@ export class AgentManager {
       content = lines.slice(start, p.limit !== undefined ? start + p.limit : undefined).join("\n");
     }
     return { content };
+  }
+
+  /**
+   * Tells an agent in a turn, once and right away, about signature changes
+   * that touch a file it just read (deps.readNotice), so its next edit fits
+   * them instead of being refused. Reads within READ_NOTICE_DELAY_MS are told
+   * together, in one interruption.
+   */
+  private noticeRead(agentId: string, filePath: string): void {
+    if (!this.deps.readNotice) return;
+    this.deps
+      .readNotice(agentId, filePath)
+      .then((text) => {
+        if (!text) return;
+        const pending = this.readNotices.get(agentId);
+        if (pending) {
+          pending.texts.push(text);
+          return;
+        }
+        // Only within the turn that read the file: a turn that ended has nothing to interrupt.
+        const turnAt = this.store.getAgent(agentId)?.turn?.startedAt;
+        const timer = setTimeout(() => {
+          const texts = this.readNotices.get(agentId)?.texts ?? [];
+          this.readNotices.delete(agentId);
+          const a = this.store.getAgent(agentId);
+          if (!texts.length || !a || (a.status !== "working" && a.status !== "awaiting-approval") || a.turn?.startedAt !== turnAt) return;
+          try {
+            this.steer(agentId, texts.join("\n\n").slice(0, MAX_GUIDANCE - 100), "now", "synapse");
+          } catch (err) {
+            this.deps.log(`could not tell ${agentId} about signature changes: ${(err as Error).message}`);
+          }
+        }, READ_NOTICE_DELAY_MS);
+        timer.unref?.();
+        this.readNotices.set(agentId, { texts: [text], timer });
+      })
+      .catch((err: Error) => this.deps.log(`read notice for ${agentId} failed: ${err.message}`));
   }
 
   private async writeTextFile(agentId: string, p: { path: string; content: string }): Promise<null> {
@@ -568,24 +786,44 @@ export class AgentManager {
     this.askedToolCalls.add(`${agentId}:${tc.toolCallId}`);
     const raw = tc.rawInput ?? this.toolInputs.get(`${agentId}:${tc.toolCallId}`);
     const command = commandFromRawInput(raw);
-    const filePath = pathFromRawInput(raw) ?? tc.locations?.[0]?.path;
     const toolKind = tc.kind ?? this.store.getAgent(agentId)?.toolCalls.find((c) => c.id === tc.toolCallId)?.kind;
-    let verdict = this.evaluate(agentId, { toolKind, title: tc.title, command, path: filePath, url: urlFromRawInput(raw) });
+    const diffs = (req.toolCall?.content ?? []).filter((c) => c.type === "diff");
+    // Every path the request names is checked, not only the first: a request
+    // can carry several (locations, diffs, raw input), and the strictest wins.
+    const wt = this.store.getAgent(agentId)?.worktree.path ?? "";
+    const named = [pathFromRawInput(raw), ...(tc.locations ?? []).map((l) => l?.path), ...diffs.map((c) => c.path)].filter((x): x is string => typeof x === "string" && x.length > 0);
+    const paths = [...new Map(named.map((x) => [path.resolve(wt, x), x])).values()];
+    const filePath = paths[0];
+    const isEdit = EDIT_KINDS.has(toolKind ?? "") || diffs.length > 0;
+    const query = { toolKind, title: tc.title, command, url: urlFromRawInput(raw) };
+    let verdict = strictest(paths.length ? paths.map((p) => this.evaluate(agentId, { ...query, path: p })) : [this.evaluate(agentId, query)]);
+    // An edit that names no file cannot be checked against writable or protected paths.
+    if (isEdit && !paths.length && verdict.decision === "allow") verdict = { decision: "ask", rule: "edit names no file" };
     const options = (req.options ?? []).map((o) => ({ optionId: o.optionId, name: o.name, kind: o.kind }));
     const auditBase = { toolKind, title: tc.title ?? toolKind ?? "permission", command, path: filePath };
     let title = tc.title ?? tc.kind ?? "Permission requested";
 
     // An edit that would collide with another agent's work, whatever the policy says.
     const agent = this.store.getAgent(agentId);
-    if (agent && this.deps.checkEdit && verdict.decision !== "deny" && (EDIT_KINDS.has(toolKind ?? "") || req.toolCall?.content?.some((c) => c.type === "diff"))) {
-      const edit = await this.deps.checkEdit(agentId, agent.worktree.path, filePath, req.toolCall?.content, raw).catch(() => ({ action: "allow" as const }));
+    if (agent && this.deps.checkEdit && verdict.decision !== "deny" && isEdit) {
+      // Each file on its own (with its own diff), so a second file's overlap is not missed.
+      const verdicts: EditVerdict[] = [];
+      const rawPath = pathFromRawInput(raw);
+      for (const p of paths.length ? paths : [undefined]) {
+        const same = (x: string) => p !== undefined && path.resolve(wt, x) === path.resolve(wt, p);
+        // A diff without a path belongs to the first file, as before.
+        const own = p === undefined ? diffs : diffs.filter((c) => (c.path ? same(c.path) : p === filePath));
+        const ownRaw = p === undefined || (rawPath && same(rawPath)) ? raw : undefined;
+        verdicts.push(await this.deps.checkEdit(agentId, agent.worktree.path, p, own.length ? own : undefined, ownRaw).catch(() => ({ action: "allow" as const })));
+      }
+      const edit: EditVerdict = verdicts.find((v) => v.action === "refuse") ?? verdicts.find((v) => v.action === "ask") ?? { action: "allow" };
       if (edit.action === "refuse") {
         this.audit(agentId, { ...auditBase, outcome: "denied", by: "policy", rule: "claim" });
         const reject = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind.startsWith("reject"));
         // The agent is told why: the refusal alone carries no reason.
         setTimeout(() => {
           try {
-            this.steer(agentId, edit.message, "now");
+            this.steer(agentId, edit.message, "now", "synapse");
           } catch (err) {
             this.deps.log(`could not tell ${agentId} why its edit was stopped: ${(err as Error).message}`);
           }
@@ -597,7 +835,7 @@ export class AgentManager {
         title = `${edit.note}: ${title}`;
       }
     }
-    if (filePath && verdict.decision === "allow") this.decidedEdits.set(`${agentId}|${path.isAbsolute(filePath) ? filePath : path.join(agent?.worktree.path ?? "", filePath)}`, Date.now());
+    if (verdict.decision === "allow") for (const p of paths) this.decidedEdits.set(`${agentId}|${path.isAbsolute(p) ? p : path.join(agent?.worktree.path ?? "", p)}`, Date.now());
 
     if (verdict.decision !== "ask") {
       const want = verdict.decision === "allow" ? "allow" : "reject";
@@ -678,6 +916,8 @@ export class AgentManager {
         };
         if (idx >= 0) calls[idx] = next;
         else calls.push(next);
+        // The agent's own read tool: what it reads may touch another agent's signature change.
+        if (next.kind === "read" && !prev && next.status !== "failed") for (const loc of next.locations ?? []) this.noticeRead(agentId, loc);
         const key = `${agentId}:${u.toolCallId}`;
         if (u.rawInput !== undefined) this.toolInputs.set(key, u.rawInput);
         if (next.status === "completed" && next.kind === "execute" && (!prev || prev.status !== "completed")) {
@@ -696,6 +936,14 @@ export class AgentManager {
         if (next.status === "completed" && (next.kind === "edit" || next.kind === "delete" || next.kind === "move" || next.kind === "execute")) {
           this.deps.onFilesChanged(agentId);
         }
+        return;
+      }
+      case "usage_update": {
+        // The session's context and cumulative cost, as the agent reports them.
+        const u = update as { used?: number; size?: number; cost?: { amount?: number; currency?: string } | null };
+        const cost = u.cost && Number.isFinite(u.cost.amount) && u.cost.currency ? { amount: Number(u.cost.amount), currency: String(u.cost.currency) } : agent.usage?.cost;
+        const context = Number.isFinite(u.used) && Number.isFinite(u.size) ? { used: Number(u.used), size: Number(u.size) } : agent.usage?.context;
+        this.patchQuietly(agentId, { usage: { ...agent.usage, cost, context } });
         return;
       }
       case "plan": {
@@ -748,13 +996,54 @@ export class AgentManager {
   }
 }
 
-/** The follow-up prompt that gives an agent the person's guidance. */
-function guidanceBlock(guidance: Guidance[], interrupted = false): string {
-  return [
-    interrupted
+/** Characters of an interrupted turn's request given again with the guidance. */
+const ASKED_AGAIN_LIMIT = 4000;
+
+/**
+ * The follow-up prompt that gives an agent guidance: the person's, or
+ * Synapse's own (an edit it stopped), each said to come from who sent it.
+ * After an interruption, the interrupted turn's request is repeated.
+ */
+function guidanceBlock(guidance: Guidance[], interrupted = false, askedBefore?: string): string {
+  const fromSynapse = guidance.every((g) => g.by === "synapse");
+  const head = fromSynapse
+    ? interrupted
+      ? "Synapse interrupted your turn (this message is from Synapse, not the person). Continue your own task with it in mind; don't start over, build on what you have already done."
+      : "A message from Synapse (not the person) about the work you are doing. Continue your own task with it in mind; don't start over, build on what you have already done."
+    : interrupted
       ? "The person interrupted your turn to add guidance. Continue the same work with it in mind; don't start over, build on what you have already done."
-      : "Guidance from the person for the work you are doing. Continue the same work with it in mind; don't start over, build on what you have already done.",
+      : "Guidance from the person for the work you are doing. Continue the same work with it in mind; don't start over, build on what you have already done.";
+  const asked = askedBefore?.trim();
+  return [
+    head,
     "",
-    ...guidance.map((g) => `- ${g.text}`),
+    ...guidance.map((g) => `- ${g.by === "synapse" && !fromSynapse ? "(from Synapse) " : ""}${g.text}`),
+    ...(interrupted && asked ? ["", "What you were asked in the interrupted turn, for reference:", "", asked.length > ASKED_AGAIN_LIMIT ? `${asked.slice(0, ASKED_AGAIN_LIMIT)}…` : asked] : []),
   ].join("\n");
+}
+
+/** The strictest of several policy decisions: deny, then ask, then allow. */
+function strictest(list: PolicyDecision[]): PolicyDecision {
+  return list.find((d) => d.decision === "deny") ?? list.find((d) => d.decision === "ask") ?? list[0]!;
+}
+
+/** The first part of `p` that is a symbolic link to nothing, if any. Parts after a missing one are not looked at. */
+function danglingLink(p: string): string | undefined {
+  const parts = path.resolve(p).split(path.sep);
+  for (let i = 1; i <= parts.length; i++) {
+    const at = parts.slice(0, i).join(path.sep) || path.sep;
+    let st: fs.Stats;
+    try {
+      st = fs.lstatSync(at);
+    } catch {
+      return undefined;
+    }
+    if (!st.isSymbolicLink()) continue;
+    try {
+      fs.statSync(at);
+    } catch {
+      return at;
+    }
+  }
+  return undefined;
 }
