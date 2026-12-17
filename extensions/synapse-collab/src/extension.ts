@@ -384,7 +384,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         testCommand: "npm test",
         setupCommand: "npm ci",
         decisionLogPath: "docs/decisions.md",
-        policy: { network: "ask", commands: { allow: ["npm test*", "npm run lint*", "git status*", "git diff*"] } },
+        // Tests and builds are left out of the allowed commands: they run code the agent can write.
+        policy: { network: "ask" },
       };
       await vscode.workspace.fs.writeFile(uri, Buffer.from(JSON.stringify(template, null, 2) + "\n"));
     }

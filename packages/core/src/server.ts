@@ -12,8 +12,24 @@ import { nowIso, shortHash } from "./util.js";
 export function defaultSocketPath(repoRoot: string): string {
   const id = shortHash(repoRoot, 12);
   if (process.platform === "win32") return `\\\\.\\pipe\\synapse-${id}`;
-  // Unix socket paths are limited to ~104 bytes, so they live in the temp dir, not the repo.
-  return path.join(os.tmpdir(), `synapse-${id}.sock`);
+  // Unix socket paths are limited to ~104 bytes, so they live in the temp dir, not the repo:
+  // in a folder of this user's own, so another user of the machine cannot take the name first.
+  return path.join(userSocketDir(), `synapse-${id}.sock`);
+}
+
+/** `<tmp>/synapse-<uid>`, created private (0700); refused if someone else owns it. */
+export function userSocketDir(): string {
+  const uid = process.getuid?.() ?? 0;
+  const dir = path.join(os.tmpdir(), `synapse-${uid}`);
+  try {
+    fs.mkdirSync(dir, { mode: 0o700 });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+  }
+  const st = fs.lstatSync(dir);
+  if (!st.isDirectory() || st.uid !== uid) throw new Error(`${dir} is not a folder of yours: remove it and start again`);
+  if ((st.mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
+  return dir;
 }
 
 export interface ServerHandle {
@@ -108,7 +124,18 @@ export async function serve(core: SynapseCore, opts: { socket?: string } = {}): 
   const discoveryFile = path.join(core.repoRoot, DISCOVERY_DIR, DISCOVERY_FILE);
   fs.mkdirSync(path.dirname(discoveryFile), { recursive: true });
   const discovery: DiscoveryFile = { pid: process.pid, socket, token, version: CORE_API_VERSION, startedAt: nowIso() };
-  fs.writeFileSync(discoveryFile, JSON.stringify(discovery, null, 2), { mode: 0o600 });
+  // A new file renamed over the old one: never follows a link at that path, and is
+  // always owner-only (writing over an existing file would keep that file's mode).
+  const tmp = `${discoveryFile}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(discovery, null, 2), { mode: 0o600, flag: "wx" });
+  try {
+    fs.renameSync(tmp, discoveryFile);
+  } catch (err) {
+    // Windows refuses to replace a file another process has open.
+    fs.rmSync(tmp, { force: true });
+    if (process.platform !== "win32") throw err;
+    fs.writeFileSync(discoveryFile, JSON.stringify(discovery, null, 2), { mode: 0o600 });
+  }
   core.log(`serving ${core.repoRoot} on ${socket}`);
 
   return {

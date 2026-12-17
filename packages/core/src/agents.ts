@@ -660,6 +660,10 @@ export class AgentManager {
       throw new RpcError(ErrorCodes.InvalidParams, `Access denied: ${why}`);
     };
     if (!inside) deny(`${p} is outside this agent's worktree (${agent.worktree.path})`, "outside the agent's worktree");
+    // A symbolic link whose target does not exist yet looks like a missing file
+    // inside the worktree, but writing through it creates its target, wherever that is.
+    const dangling = danglingLink(abs);
+    if (dangling) deny(`${toPosix(path.relative(agent.worktree.path, dangling)) || p} is a symbolic link to a file that does not exist`, "dangling symbolic link");
     const rel = shown;
     if (rel.split("/")[0] === ".git") deny(".git is managed by Synapse", ".git");
     const prot = matchesAny(agent.policy.protected, rel);
@@ -743,17 +747,37 @@ export class AgentManager {
     this.askedToolCalls.add(`${agentId}:${tc.toolCallId}`);
     const raw = tc.rawInput ?? this.toolInputs.get(`${agentId}:${tc.toolCallId}`);
     const command = commandFromRawInput(raw);
-    const filePath = pathFromRawInput(raw) ?? tc.locations?.[0]?.path;
     const toolKind = tc.kind ?? this.store.getAgent(agentId)?.toolCalls.find((c) => c.id === tc.toolCallId)?.kind;
-    let verdict = this.evaluate(agentId, { toolKind, title: tc.title, command, path: filePath, url: urlFromRawInput(raw) });
+    const diffs = (req.toolCall?.content ?? []).filter((c) => c.type === "diff");
+    // Every path the request names is checked, not only the first: a request
+    // can carry several (locations, diffs, raw input), and the strictest wins.
+    const wt = this.store.getAgent(agentId)?.worktree.path ?? "";
+    const named = [pathFromRawInput(raw), ...(tc.locations ?? []).map((l) => l?.path), ...diffs.map((c) => c.path)].filter((x): x is string => typeof x === "string" && x.length > 0);
+    const paths = [...new Map(named.map((x) => [path.resolve(wt, x), x])).values()];
+    const filePath = paths[0];
+    const isEdit = EDIT_KINDS.has(toolKind ?? "") || diffs.length > 0;
+    const query = { toolKind, title: tc.title, command, url: urlFromRawInput(raw) };
+    let verdict = strictest(paths.length ? paths.map((p) => this.evaluate(agentId, { ...query, path: p })) : [this.evaluate(agentId, query)]);
+    // An edit that names no file cannot be checked against writable or protected paths.
+    if (isEdit && !paths.length && verdict.decision === "allow") verdict = { decision: "ask", rule: "edit names no file" };
     const options = (req.options ?? []).map((o) => ({ optionId: o.optionId, name: o.name, kind: o.kind }));
     const auditBase = { toolKind, title: tc.title ?? toolKind ?? "permission", command, path: filePath };
     let title = tc.title ?? tc.kind ?? "Permission requested";
 
     // An edit that would collide with another agent's work, whatever the policy says.
     const agent = this.store.getAgent(agentId);
-    if (agent && this.deps.checkEdit && verdict.decision !== "deny" && (EDIT_KINDS.has(toolKind ?? "") || req.toolCall?.content?.some((c) => c.type === "diff"))) {
-      const edit = await this.deps.checkEdit(agentId, agent.worktree.path, filePath, req.toolCall?.content, raw).catch(() => ({ action: "allow" as const }));
+    if (agent && this.deps.checkEdit && verdict.decision !== "deny" && isEdit) {
+      // Each file on its own (with its own diff), so a second file's overlap is not missed.
+      const verdicts: EditVerdict[] = [];
+      const rawPath = pathFromRawInput(raw);
+      for (const p of paths.length ? paths : [undefined]) {
+        const same = (x: string) => p !== undefined && path.resolve(wt, x) === path.resolve(wt, p);
+        // A diff without a path belongs to the first file, as before.
+        const own = p === undefined ? diffs : diffs.filter((c) => (c.path ? same(c.path) : p === filePath));
+        const ownRaw = p === undefined || (rawPath && same(rawPath)) ? raw : undefined;
+        verdicts.push(await this.deps.checkEdit(agentId, agent.worktree.path, p, own.length ? own : undefined, ownRaw).catch(() => ({ action: "allow" as const })));
+      }
+      const edit: EditVerdict = verdicts.find((v) => v.action === "refuse") ?? verdicts.find((v) => v.action === "ask") ?? { action: "allow" };
       if (edit.action === "refuse") {
         this.audit(agentId, { ...auditBase, outcome: "denied", by: "policy", rule: "claim" });
         const reject = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind.startsWith("reject"));
@@ -772,7 +796,7 @@ export class AgentManager {
         title = `${edit.note}: ${title}`;
       }
     }
-    if (filePath && verdict.decision === "allow") this.decidedEdits.set(`${agentId}|${path.isAbsolute(filePath) ? filePath : path.join(agent?.worktree.path ?? "", filePath)}`, Date.now());
+    if (verdict.decision === "allow") for (const p of paths) this.decidedEdits.set(`${agentId}|${path.isAbsolute(p) ? p : path.join(agent?.worktree.path ?? "", p)}`, Date.now());
 
     if (verdict.decision !== "ask") {
       const want = verdict.decision === "allow" ? "allow" : "reject";
@@ -957,4 +981,30 @@ function guidanceBlock(guidance: Guidance[], interrupted = false, askedBefore?: 
     ...guidance.map((g) => `- ${g.by === "synapse" && !fromSynapse ? "(from Synapse) " : ""}${g.text}`),
     ...(interrupted && asked ? ["", "What you were asked in the interrupted turn, for reference:", "", asked.length > ASKED_AGAIN_LIMIT ? `${asked.slice(0, ASKED_AGAIN_LIMIT)}…` : asked] : []),
   ].join("\n");
+}
+
+/** The strictest of several policy decisions: deny, then ask, then allow. */
+function strictest(list: PolicyDecision[]): PolicyDecision {
+  return list.find((d) => d.decision === "deny") ?? list.find((d) => d.decision === "ask") ?? list[0]!;
+}
+
+/** The first part of `p` that is a symbolic link to nothing, if any. Parts after a missing one are not looked at. */
+function danglingLink(p: string): string | undefined {
+  const parts = path.resolve(p).split(path.sep);
+  for (let i = 1; i <= parts.length; i++) {
+    const at = parts.slice(0, i).join(path.sep) || path.sep;
+    let st: fs.Stats;
+    try {
+      st = fs.lstatSync(at);
+    } catch {
+      return undefined;
+    }
+    if (!st.isSymbolicLink()) continue;
+    try {
+      fs.statSync(at);
+    } catch {
+      return at;
+    }
+  }
+  return undefined;
 }

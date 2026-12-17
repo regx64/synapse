@@ -131,7 +131,10 @@ the new base.
 
 The UI starts the core detached (`SynapseClient.connectOrStart`) and finds it
 through `<repo>/.synapse/core.json` (socket path and token, mode 0600). The
-socket is a Unix domain socket in the temp dir (mode 0600), or a named pipe on
-Windows. The core keeps running across window reloads so agents survive; it
+socket is a Unix domain socket in a private folder of the user's in the temp
+dir (`synapse-<uid>`, mode 0700; the socket 0600), or a named pipe on Windows.
+Clients trust a discovery file only when it is the user's own and private, and
+names a socket the user owns: a repository can commit a `.synapse/core.json`
+of its own. The core keeps running across window reloads so agents survive; it
 stops on `core.shutdown`. Inside the IDE, the extension runs the bundled core
 with the editor's own runtime (`ELECTRON_RUN_AS_NODE=1`).

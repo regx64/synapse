@@ -15,8 +15,18 @@ test("globs: **, *, ?, braces; **/ matches the root too", () => {
   assert.equal(matchesAny(DEFAULT_POLICY.protected, "src/app.ts"), undefined);
 });
 
+/** The default policy plus tests, as a project that trusts its test commands sets it. */
+const WITH_TESTS = { ...DEFAULT_POLICY, commands: { ...DEFAULT_POLICY.commands, allow: [...DEFAULT_POLICY.commands.allow, "npm test*", "go test*"] } };
+
+test("by default, commands that run code the agent can write (tests, builds) ask", () => {
+  for (const cmd of ["npm test", "npm run build", "npx tsc", "pytest", "go test ./...", "cargo build", "node --test"]) {
+    assert.equal(evaluateCommand(DEFAULT_POLICY, cmd).decision, "ask", cmd);
+  }
+  assert.equal(evaluateCommand(DEFAULT_POLICY, "git status").decision, "allow");
+});
+
 test("commands: every part must be allowed; any denied part denies", () => {
-  const p = DEFAULT_POLICY;
+  const p = WITH_TESTS;
   assert.deepEqual(commandParts("npm test && git status | head"), ["npm test", "git status", "head"]);
   assert.equal(evaluateCommand(p, "npm test").decision, "allow");
   assert.equal(evaluateCommand(p, "npm test && git diff").decision, "allow");
@@ -42,7 +52,7 @@ test("commands: every part must be allowed; any denied part denies", () => {
 });
 
 test("permission requests by tool kind", () => {
-  const p = DEFAULT_POLICY;
+  const p = WITH_TESTS;
   assert.equal(evaluatePermission(p, { toolKind: "edit", path: "src/a.ts" }).decision, "allow");
   assert.equal(evaluatePermission(p, { toolKind: "edit", path: ".env.local" }).decision, "deny");
   assert.equal(evaluatePermission(mergePolicy(p, { writable: ["src/**"] }), { toolKind: "edit", path: "package.json" }).rule, "outside writable");

@@ -42,8 +42,8 @@ after(async () => {
 
 test("permission model: policy decides, the person decides the rest, everything is audited", async () => {
   // Allowed by the default policy: no approval card.
-  let a = await turn("alpha", { run: { command: "npm test" } });
-  assert.match(a.lastMessage ?? "", /ran: npm test/);
+  let a = await turn("alpha", { run: { command: "git status" } });
+  assert.match(a.lastMessage ?? "", /ran: git status/);
   // Denied by policy.
   a = await turn("alpha", { run: { command: "git push origin main" } });
   assert.match(a.lastMessage ?? "", /not allowed to run: git push/);
@@ -61,7 +61,7 @@ test("permission model: policy decides, the person decides the rest, everything 
 
   const audit = await c.call("audit.list", { agentId: "alpha" });
   const outcome = (cmd: string) => audit.find((e) => e.command === cmd)?.outcome;
-  assert.equal(outcome("npm test"), "allowed");
+  assert.equal(outcome("git status"), "allowed");
   assert.equal(outcome("git push origin main"), "denied");
   assert.ok(audit.some((e) => e.command === "make deploy-staging" && e.outcome === "denied" && e.by === "human"));
   assert.ok(audit.some((e) => e.path === ".env" && e.outcome === "denied"));

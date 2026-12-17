@@ -194,7 +194,7 @@ export class TeamService {
 
   /** Deletes everything this person published. */
   async leave(): Promise<TeamState> {
-    const remote = this.settings().remote;
+    const remote = checkedRemote(this.settings().remote);
     const mine = await this.remoteRefs(remote, `${TEAM}/${this.person}/`);
     if (mine.length) await git(this.store.repoRoot, ["push", "--quiet", remote, ...mine.map((r) => `:${r}`)]);
     this.store.setTeam({ ...this.store.getTeam(), lastSync: nowIso() });
@@ -202,7 +202,7 @@ export class TeamService {
   }
 
   private async remoteRefs(remote: string, prefix: string): Promise<string[]> {
-    const out = await git(this.store.repoRoot, ["ls-remote", "--refs", remote, `${prefix}*`]);
+    const out = await git(this.store.repoRoot, ["ls-remote", "--refs", checkedRemote(remote), `${prefix}*`]);
     return out
       .split("\n")
       .map((l) => l.split("\t")[1])
@@ -236,13 +236,13 @@ export class TeamService {
     const keep = new Set(lane.agents.filter((a) => a.snapshot).map((a) => `${prefix}agents/${a.agentId}`));
     const existing = await this.remoteRefs(remote, `${prefix}agents/`);
     for (const r of existing) if (!keep.has(r)) specs.push(`:${r}`);
-    await git(repo, ["push", "--quiet", "--no-verify", remote, ...specs]);
+    await git(repo, ["push", "--quiet", "--no-verify", checkedRemote(remote), ...specs]);
   }
 
   /** Fetches teammates' lanes and snapshots and analyzes what their agents change. */
   private async fetchPeers(remote: string): Promise<{ peers: TeamPeer[]; claimsOnMe: TeamClaim[] }> {
     const repo = this.store.repoRoot;
-    await git(repo, ["fetch", "--quiet", "--prune", "--no-tags", remote, `+${TEAM}/*:${PEERS}/*`]);
+    await git(repo, ["fetch", "--quiet", "--prune", "--no-tags", checkedRemote(remote), `+${TEAM}/*:${PEERS}/*`]);
     const lanes = (await git(repo, ["for-each-ref", "--format=%(refname)", `${PEERS}/`]))
       .split("\n")
       .filter((r) => /\/lane$/.test(r));
@@ -265,7 +265,7 @@ export class TeamService {
         const key = `${a.baseCommit}..${a.snapshot}`;
         let analysis = this.analyses.get(key);
         if (!analysis) {
-          analysis = await analyzeSnapshot(repo, a.baseCommit, a.snapshot).catch(() => undefined);
+          analysis = await analyzeSnapshot(repo, a.baseCommit, a.snapshot, undefined, { peer: true }).catch(() => undefined);
           if (!analysis) continue;
           this.analyses.set(key, analysis);
           if (this.analyses.size > 200) this.analyses.delete(this.analyses.keys().next().value!);
@@ -294,10 +294,10 @@ export class TeamService {
         (a) => a && typeof a.agentId === "string" && /^[a-z0-9-]{1,40}$/.test(a.agentId) && typeof a.name === "string" && sha.test(a.baseCommit) && (a.snapshot === undefined || sha.test(a.snapshot)),
       );
       for (const a of lane.agents) {
-        a.name = a.name.slice(0, 60);
+        a.name = laneText(a.name, 60);
         a.color = /^#[0-9a-fA-F]{3,8}$/.test(a.color) ? a.color : "#888888";
-        a.task = typeof a.task === "string" ? a.task.slice(0, 200) : undefined;
-        a.files = Array.isArray(a.files) ? a.files.slice(0, 500) : [];
+        a.task = typeof a.task === "string" ? laneText(a.task, 200) || undefined : undefined;
+        a.files = (Array.isArray(a.files) ? a.files.slice(0, 500) : []).filter((f) => f && typeof f.path === "string").map((f) => ({ ...f, path: laneText(f.path, 500) }));
       }
       lane.claims = (Array.isArray(lane.claims) ? lane.claims : [])
         .filter((c) => c && typeof c.id === "string" && typeof c.by === "string" && typeof c.agent === "string" && /^@[a-z0-9-]+\/[a-z0-9-]+$/.test(c.agent) && typeof c.at === "string")
@@ -308,4 +308,21 @@ export class TeamService {
       return undefined;
     }
   }
+}
+
+/**
+ * The team remote comes from synapse.config.json, which a cloned repository
+ * supplies. Git reads an argument that starts with "-" as an option (such as
+ * --upload-pack=<command>), so only a remote name or URL is accepted.
+ */
+export function checkedRemote(remote: string): string {
+  if (typeof remote !== "string" || !remote || remote.startsWith("-") || /[\u0000-\u001f\u007f\s]/.test(remote)) {
+    throw new Error(`team.remote ${JSON.stringify(String(remote).slice(0, 80))} is not a git remote name or URL`);
+  }
+  return remote;
+}
+
+/** Text from a teammate's lane on one line, without control characters. */
+function laneText(s: string, max: number): string {
+  return s.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, " ").trim().slice(0, max);
 }

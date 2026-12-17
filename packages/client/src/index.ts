@@ -28,9 +28,32 @@ export function findRepoRoot(dir: string): string | undefined {
 
 export function readDiscovery(repoRoot: string): DiscoveryFile | undefined {
   try {
-    return JSON.parse(fs.readFileSync(path.join(repoRoot, DISCOVERY_DIR, DISCOVERY_FILE), "utf8")) as DiscoveryFile;
+    const file = path.join(repoRoot, DISCOVERY_DIR, DISCOVERY_FILE);
+    const disc = JSON.parse(fs.readFileSync(file, "utf8")) as DiscoveryFile;
+    return trustedDiscovery(file, disc) ? disc : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Whether a discovery file was written by a core of this user's. A
+ * repository can ship a `.synapse/core.json` of its own, naming any socket:
+ * the file must be private and this user's (git checks files out readable by
+ * all), and the socket it names must be a socket this user owns, or on
+ * Windows one of Synapse's named pipes.
+ */
+export function trustedDiscovery(file: string, disc: DiscoveryFile): boolean {
+  if (!disc || typeof disc.socket !== "string" || typeof disc.token !== "string") return false;
+  if (process.platform === "win32") return /^\\\\\.\\pipe\\synapse-[\w-]+$/.test(disc.socket);
+  const uid = process.getuid?.();
+  const f = fs.lstatSync(file);
+  if (!f.isFile() || (uid !== undefined && f.uid !== uid) || (f.mode & 0o077) !== 0) return false;
+  try {
+    const s = fs.lstatSync(disc.socket);
+    return s.isSocket() && (uid === undefined || s.uid === uid);
+  } catch {
+    return false;
   }
 }
 

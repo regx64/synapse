@@ -8,10 +8,13 @@ wire protocol directly.
 ## Transport
 
 - JSON-RPC 2.0, one JSON message per line.
-- A Unix domain socket (`$TMPDIR/synapse-<hash>.sock`, mode 0600), or a named
-  pipe on Windows (`\\.\pipe\synapse-<hash>`).
+- A Unix domain socket (`$TMPDIR/synapse-<uid>/synapse-<hash>.sock`, mode
+  0600, in a folder of mode 0700), or a named pipe on Windows
+  (`\\.\pipe\synapse-<hash>`).
 - Discovery: `<repo>/.synapse/core.json` (mode 0600) holds `pid`, `socket`,
-  `token`, `version`, `startedAt`.
+  `token`, `version`, `startedAt`. Clients ignore a discovery file that is not
+  the user's own and private, or that names anything but a socket the user
+  owns (on Windows, a `synapse-` named pipe).
 - The first call on a connection must be `session.hello` with that token.
   Anything else fails with code `-32001` (Unauthorized).
 

@@ -37,20 +37,9 @@ export const DEFAULT_POLICY: AgentPolicy = {
       "git show*",
       "ls*",
       "pwd",
-      "npm test*",
-      "npm run test*",
-      "npm run lint*",
-      "npm run build*",
-      "npx tsc*",
-      "node --test*",
-      "pytest*",
-      "python -m pytest*",
-      "go test*",
-      "go build*",
-      "go vet*",
-      "cargo test*",
-      "cargo check*",
-      "cargo build*",
+      // Not tests or builds: they run code the agent itself can write (a test
+      // file, a build script, package.json), so allowing them allows anything.
+      // A project that accepts that adds them in synapse.config.json.
     ],
     deny: [
       "rm -rf /*",
