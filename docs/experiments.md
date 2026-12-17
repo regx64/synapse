@@ -226,18 +226,46 @@ the agent stopped was always the same model, and the one with the smaller
 quota; transcripts were not kept; the no-tool arm kept no messages; and
 "merged" meant a queue merge in two arms and the hidden check in the third.
 The runner now alternates the models between the agents (`--alternate`),
-keeps transcripts (`--dump`), and records each run's models. The refuse arm
-is to be run again with the fixes once the key's daily quota allows; the 14
-runs above are with the old messages.
+keeps transcripts (`--dump`), and records each run's models. The 14 runs
+above are with the old messages.
+
+**The refuse arm again, with the fixes (10 runs).** Same tasks, agents,
+hidden checks and free key, with the refusal-flow fixes in place and the
+models alternated between Alpha and Beta (`--alternate`: in odd runs Alpha is
+`gemini-3.5-flash-lite`, in even runs Beta is). Raw results:
+`bench/live-claims/results-e2b-fixed.json`.
+
+| Arm | Runs | Both tasks on main | Task A | Task B | `node test.js` passes | Cut short by the quota |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| refuse, before the fixes | 5 | 0 | 0 | 5 | 5 | 3 |
+| refuse, with the fixes | 10 | 7 | 8 | 9 | 10 | 2 |
+
+- In every run one edit was stopped (two in run 7). In the 7 runs where both
+  tasks landed, the stopped agent's own task passed the hidden checks on
+  main and both agents' work merged through the queue; before the fixes,
+  the stopped agent's task never landed.
+- Runs 7 and 9 were cut short: Alpha (`gemini-3.5-flash-lite` both times)
+  ran out of the key's quota after its edit was stopped, so task A never
+  landed. Counting only the 8 runs the quota left alone, both tasks landed
+  in 7.
+- Run 5 is the one clean failure: both agents finished, but Beta's work did
+  not merge cleanly on top of Alpha's in four queue rounds, and the person
+  was asked 3 times. Beta's last message says it also added tests for the
+  new `cap` signature, Alpha's task, in the same test lines.
+- Time 48–435 s and 86k–617k tokens a run (as the agents report them); the
+  two runs where the person was asked were the slowest (313 and 435 s).
 
 **What this does and does not show.** Eight runs, five of them clean, are
 too few to rank the arms, and the quota hits fall unevenly (two of three
 refuse runs). Two failure modes showed up: without
 stopping, the second agent's work does not merge (`off`, 3 of 3); and with
 no tool, one task can go missing without any error (`none`, 1 of 2). The
-run that `refuse` got to finish shows the refusal message needs work. A fair
-comparison needs a paid key or one agent at a time, and at least 10 runs
-per arm.
+first refuse runs showed the refusal flow sent the stopped agent off its
+task; with that fixed, refuse got both tasks onto main in 7 of 10 runs (7 of
+the 8 the quota left alone), against 0 of 5 before. The other arms were not
+run again, so this shows the fix worked, not that refuse beats `off` or
+`none`: that needs those arms rerun the same way, a paid key or one agent at
+a time, and at least 10 runs each.
 
 ## E3: where start-up time goes
 
