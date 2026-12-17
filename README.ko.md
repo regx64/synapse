@@ -70,7 +70,8 @@ IDE로 옮깁니다. 협업 로직은 VS Code와 분리된 **synapse-core**(별�
   Problems 패널의 충돌, 상태 표시줄, 리뷰 패널, 온보딩 안내)과 `synapse` CLI.
   둘 다 같은 core API의 클라이언트입니다.
 
-아직 안 된 것은 [docs/status.md](docs/status.md)(영문)에 있습니다. 처음이라면
+아직 안 된 것은 [docs/status.md](docs/status.md)(영문)에, 버전별 변경은
+[CHANGELOG.ko.md](CHANGELOG.ko.md)에 있습니다. 처음이라면
 [시작하기](docs/getting-started.md)와 [사용자 가이드](docs/user-guide.md)부터
 보세요(영문).
 
