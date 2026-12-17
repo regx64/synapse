@@ -11,6 +11,7 @@ import { AGENT_COLORS, AGENT_ID_RE, debounce, isInside, nowIso, randomId, realpa
 import { git, revParse, snapshotWorktree } from "./git.js";
 import { commandFromRawInput, evaluatePermission, isRisky, matchesAny, mergePolicy, pathFromRawInput, urlFromRawInput, validatePolicy } from "./policy.js";
 import { addSecret, redact } from "./redact.js";
+import { AGENT_SETTINGS } from "./config.js";
 
 const MAX_TOOL_CALLS = 30;
 const MAX_GUIDANCE = 4000;
@@ -39,6 +40,8 @@ export interface AgentManagerDeps {
   checkEdit?: (agentId: string, worktree: string, filePath: string | undefined, content: AcpDiffContent[] | undefined, raw: unknown) => Promise<EditVerdict>;
   /** What to tell an agent that has just read a file (claims.ts readNotice), if anything. */
   readNotice?: (agentId: string, filePath: string) => Promise<string | undefined>;
+  /** The repository's agent CLI settings files the person trusted (path → blob id), if any (config.ts). */
+  trustedAgentSettings?: () => Record<string, string> | undefined;
 }
 
 /** Credentials agents read from their environment, most specific first: what each one bills. */
@@ -202,6 +205,24 @@ export class AgentManager {
     this.store.removeAgent(id);
   }
 
+  /**
+   * The agent CLI's settings files in a worktree that are not the versions the
+   * person trusted (a repository's own, or ones an agent wrote there itself).
+   */
+  private async untrustedAgentSettings(preset: string | undefined, worktree: string): Promise<string[]> {
+    const files = (preset && AGENT_SETTINGS[preset]) || [];
+    const present = files.filter((f) => fs.existsSync(path.join(worktree, f)));
+    if (!present.length) return [];
+    const trusted = this.deps.trustedAgentSettings?.() ?? {};
+    const out: string[] = [];
+    for (const f of present) {
+      // Blob ids, as git computes them (line endings normalized like the commit's).
+      const oid = await git(worktree, ["hash-object", "--", f]).catch(() => "");
+      if (!oid || trusted[f] !== oid) out.push(f);
+    }
+    return out;
+  }
+
   async start(id: string): Promise<AgentState> {
     const agent = this.require(id);
     if (this.procs.get(id)?.running) return this.store.listAgents().find((a) => a.id === id)!;
@@ -217,6 +238,23 @@ export class AgentManager {
       this.store.updateAgent(id, { status: "error", error: message });
       throw new RpcError(ErrorCodes.InvalidParams, message);
     }
+    // The agent CLI's own settings in the worktree (hooks, MCP servers, permission rules):
+    // only the versions the person trusted. Claude can run without them; Codex and Gemini cannot.
+    const untrusted = await this.untrustedAgentSettings(agent.preset, agent.worktree.path);
+    let sessionMeta: Record<string, unknown> | undefined;
+    if (untrusted.length) {
+      const what = untrusted.join(", ");
+      if (agent.preset === "claude") {
+        sessionMeta = { claudeCode: { options: { settingSources: ["user"] } } };
+        const message = `${agent.name} runs without this repository's ${what} (hooks, MCP servers, permission rules) and its CLAUDE.md, until you trust them ("Synapse: Trust This Repository's Commands", or \`synapse trust\`).`;
+        this.deps.log(`warning: ${message}`);
+        this.store.emitEvent("core.log", { level: "warning", message });
+      } else {
+        const message = `${agent.name} was not started: its worktree has ${what}, which ${agent.preset === "codex" ? "Codex" : "Gemini CLI"} would apply (MCP servers, hooks, approval settings) and Synapse cannot turn off. Trust them first ("Synapse: Trust This Repository's Commands", or \`synapse trust\`), or remove them from the repository.`;
+        this.store.updateAgent(id, { status: "error", error: message });
+        throw new RpcError(ErrorCodes.Conflict, message);
+      }
+    }
     this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
     const proc = new AcpAgentProcess(
       {
@@ -226,6 +264,7 @@ export class AgentManager {
         env,
         clientVersion: CORE_API_VERSION,
         label: agent.name,
+        sessionMeta,
       },
       {
         readTextFile: (p) => this.readTextFile(id, p),

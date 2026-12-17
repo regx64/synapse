@@ -352,6 +352,19 @@ covers those exact commands: if the repository changes any of them, Synapse
 asks again. A `decisionLogPath` outside the repository is not written; the log
 goes to `.synapse/decisions.md` instead.
 
+Agent CLIs read their own settings from their working folder:
+`.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`
+(Claude), `.codex/config.toml` (Codex), `.gemini/settings.json` (Gemini).
+Those can run commands (hooks, MCP servers) and let tools through without
+Synapse asking (permission rules), so a repository's copies count as its
+commands and are listed with them for trust. Until you trust them, a Claude
+agent runs without the repository's settings (and without its `CLAUDE.md`),
+and Codex and Gemini agents do not start, since Synapse cannot turn those
+files off for them. Synapse compares the files in each agent's worktree with
+the trusted versions at every start, so a version an agent wrote itself does
+not count; agents also cannot read or write them through Synapse (they are
+protected by default).
+
 ```json
 {
   "policy": {

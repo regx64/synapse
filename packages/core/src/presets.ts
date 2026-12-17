@@ -47,7 +47,7 @@ const BUILTIN: PresetInfo[] = [
     // and tool auto-approval. Whether to trust a repository is the person's call, in Gemini CLI.
     args: ["--acp"],
     color: "#d4d4d8",
-    notes: "Gemini CLI in ACP mode (needs `gemini` 0.73 or later on PATH). Uses GEMINI_API_KEY (free from Google AI Studio) or the Google sign-in you made with Gemini CLI. With Gemini CLI's folder trust on, trust the repository in Gemini CLI first: Synapse does not skip that check, because trusting a folder loads its .gemini/settings.json (MCP servers) and .env. Not part of the MVP: a third agent is out of scope until G2.",
+    notes: "Gemini CLI in ACP mode (needs `gemini` 0.73 or later on PATH). Uses GEMINI_API_KEY (free from Google AI Studio) or the Google sign-in you made with Gemini CLI. With Gemini CLI's folder trust on, trust the repository in Gemini CLI first: Synapse does not skip that check, because trusting a folder loads its .gemini/settings.json (MCP servers) and .env. A repository's own .gemini/settings.json also needs your trust in Synapse. Not part of the MVP: a third agent is out of scope until G2.",
   },
 ];
 

@@ -28,6 +28,13 @@ export const DEFAULT_POLICY: AgentPolicy = {
     "**/.pypirc",
     "**/secrets/**",
     "**/.aws/**",
+    // Agent CLIs' own settings (hooks, MCP servers, permission rules): an agent that
+    // wrote them would set its own rules. Synapse checks them at each start (agents.ts).
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".mcp.json",
+    ".codex/config.toml",
+    ".gemini/settings.json",
     "**/.ssh/**",
   ],
   edits: "allow",

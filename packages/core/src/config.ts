@@ -62,6 +62,12 @@ export interface SynapseConfig {
   trustedRepoCommands?: string;
   /** Set by loadConfig: the repository's commands that are not trusted yet, so not run. */
   untrustedCommands?: { fingerprint: string; commands: string[] };
+  /**
+   * Set by loadConfig once the person trusted the repository: the agent CLIs'
+   * own settings files it carries (AGENT_SETTINGS), as git blob ids. An agent
+   * whose worktree has other versions of them runs without them, or not at all.
+   */
+  trustedAgentSettings?: Record<string, string>;
   /** Where the decision log is written as Markdown. Default `.synapse/decisions.md`; set e.g. `docs/decisions.md` to commit it. */
   decisionLogPath?: string;
   /**
@@ -128,10 +134,13 @@ export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
       if (typeof trustedRepoCommands === "string") trusted = trustedRepoCommands;
     }
   }
+  const settings = await committedAgentSettings(repoRoot);
+  if (Object.keys(settings).length) repoCmds.agentSettings = settings;
   const listed = describeCommands(repoCmds);
   if (listed.length) {
     const fingerprint = commandsFingerprint(repoCmds);
     if (trusted === fingerprint) {
+      merged.trustedAgentSettings = repoCmds.agentSettings ?? {};
       // The person's own settings still win.
       for (const k of COMMAND_KEYS) if (merged[k] === undefined && repoCmds[k] !== undefined) merged[k] = repoCmds[k];
       for (const [id, o] of Object.entries(repoCmds.presets ?? {})) {
@@ -155,7 +164,37 @@ export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
 }
 
 const COMMAND_KEYS = ["testCommand", "setupCommand"] as const;
-type RepoCommands = { testCommand?: string; setupCommand?: string; presets?: Record<string, { command?: string; args?: string[] }> };
+type RepoCommands = {
+  testCommand?: string;
+  setupCommand?: string;
+  presets?: Record<string, { command?: string; args?: string[] }>;
+  /** Agent CLIs' settings files the repository carries, path → blob id at HEAD. */
+  agentSettings?: Record<string, string>;
+};
+
+/**
+ * Settings files each agent CLI reads from its working folder. They can run
+ * commands (hooks, MCP servers) and let tools through without Synapse asking
+ * (permission rules), so a repository's own copies count as its commands.
+ */
+export const AGENT_SETTINGS: Record<string, string[]> = {
+  claude: [".claude/settings.json", ".claude/settings.local.json", ".mcp.json"],
+  codex: [".codex/config.toml"],
+  gemini: [".gemini/settings.json"],
+};
+const ALL_AGENT_SETTINGS = [...new Set(Object.values(AGENT_SETTINGS).flat())];
+
+/** The agent settings files committed at HEAD, as blob ids. */
+async function committedAgentSettings(repoRoot: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const r = await runGit(repoRoot, ["ls-tree", "-r", "HEAD", "--", ...ALL_AGENT_SETTINGS]);
+  if (r.code !== 0) return out;
+  for (const line of r.stdout.split("\n")) {
+    const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
+    if (m) out[m[2]!] = m[1]!;
+  }
+  return out;
+}
 
 /** The repository's commands as the person is shown them. */
 function describeCommands(c: RepoCommands): string[] {
@@ -165,6 +204,7 @@ function describeCommands(c: RepoCommands): string[] {
     const o = c.presets![id]!;
     out.push(`presets.${id}: ${JSON.stringify([o.command, ...(o.args ?? [])].filter((x) => x !== undefined))}${o.command === undefined ? " (arguments)" : ""}`);
   }
+  for (const f of Object.keys(c.agentSettings ?? {}).sort()) out.push(`agent settings: ${f} (hooks, MCP servers and permission rules the agent CLI applies)`);
   return out;
 }
 
@@ -176,6 +216,8 @@ export function commandsFingerprint(c: RepoCommands): string {
     presets: Object.keys(c.presets ?? {})
       .sort()
       .map((id) => [id, c.presets![id]!.command ?? null, c.presets![id]!.args ?? null]),
+    // Only when there are any, so trust given before this was checked still holds without them.
+    ...(c.agentSettings && Object.keys(c.agentSettings).length ? { agentSettings: Object.keys(c.agentSettings).sort().map((f) => [f, c.agentSettings![f]]) } : {}),
   };
   return createHash("sha256").update(JSON.stringify(stable)).digest("hex").slice(0, 32);
 }

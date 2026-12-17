@@ -27,6 +27,7 @@ import { JsonRpcPeer } from "@synapse/protocol";
  *   {"usage": {"cost": 0.12, "tokens": 1500}}  reports the session's cumulative cost (usage_update) and this turn's tokens
  *   {"run": {"command": "npm test", "title": "Run tests"}}   asks permission like a real agent, then reports
  *   {"mcp": {"tool": "synapse_send_message", "args": {...}}}  calls a tool on the session's MCP server
+ *   {"meta": true}                        says the session's _meta (what the client sent with session/new)
  */
 
 type Step =
@@ -41,7 +42,8 @@ type Step =
   | { read: { path: string } }
   | { usage: { cost?: number; currency?: string; tokens?: number } }
   | { run: { command: string; title?: string; ask?: boolean } }
-  | { mcp: { server?: string; tool: string; args?: Record<string, unknown> } };
+  | { mcp: { server?: string; tool: string; args?: Record<string, unknown> } }
+  | { meta: true };
 
 interface McpServerSpec {
   name: string;
@@ -59,7 +61,7 @@ const script: Script | undefined = typeof values.script === "string" ? JSON.pars
 let turnIndex = 0;
 
 const peer = new JsonRpcPeer(process.stdin, process.stdout, { name: "mock-agent" });
-const sessions = new Map<string, { cwd: string; cancelled: boolean; mcpServers: McpServerSpec[] }>();
+const sessions = new Map<string, { cwd: string; cancelled: boolean; mcpServers: McpServerSpec[]; meta?: unknown }>();
 const mcpClients = new Map<string, Promise<JsonRpcPeer>>();
 let nextSession = 1;
 let nextTool = 1;
@@ -71,9 +73,9 @@ peer.onRequest("initialize", () => ({
   authMethods: [],
 }));
 
-peer.onRequest("session/new", (p: { cwd: string; mcpServers?: McpServerSpec[] }) => {
+peer.onRequest("session/new", (p: { cwd: string; mcpServers?: McpServerSpec[]; _meta?: unknown }) => {
   const sessionId = `mock-${nextSession++}`;
-  sessions.set(sessionId, { cwd: p.cwd, cancelled: false, mcpServers: p.mcpServers ?? [] });
+  sessions.set(sessionId, { cwd: p.cwd, cancelled: false, mcpServers: p.mcpServers ?? [], meta: p._meta });
   return { sessionId };
 });
 
@@ -142,6 +144,10 @@ function mcpClient(spec: McpServerSpec): Promise<JsonRpcPeer> {
 }
 
 async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpServerSpec[] = []): Promise<boolean> {
+  if ("meta" in step) {
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `meta: ${JSON.stringify(sessions.get(sessionId)?.meta ?? null)}` } });
+    return true;
+  }
   if ("mcp" in step) {
     const spec = mcpServers.find((s) => s.name === (step.mcp.server ?? "synapse"));
     const toolCallId = `t${nextTool++}`;

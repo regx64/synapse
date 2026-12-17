@@ -78,6 +78,8 @@ export interface AcpAgentOptions {
   clientVersion: string;
   /** Name used in errors and logs. */
   label: string;
+  /** `_meta` for session/new (agent-specific session options). */
+  sessionMeta?: Record<string, unknown>;
 }
 
 export interface InitializeResult {
@@ -155,7 +157,7 @@ export class AcpAgentProcess extends EventEmitter {
 
     let session: { sessionId: string };
     try {
-      session = await peer.request<{ sessionId: string }>("session/new", { cwd: this.opts.cwd, mcpServers }, { timeoutMs: 120_000 });
+      session = await peer.request<{ sessionId: string }>("session/new", { cwd: this.opts.cwd, mcpServers, ...(this.opts.sessionMeta ? { _meta: this.opts.sessionMeta } : {}) }, { timeoutMs: 120_000 });
     } catch (err) {
       if (err instanceof RpcError && err.code === ErrorCodes.AuthRequired) {
         const methods = (init.authMethods ?? []).map((m) => m.name).join(", ");
