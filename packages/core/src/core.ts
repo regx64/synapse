@@ -154,6 +154,7 @@ export class SynapseCore {
     const core = new SynapseCore(repoRoot, baseRef, config, opts);
     core.store.load();
     if (core.store.loadWarning) core.log(`warning: ${core.store.loadWarning}`);
+    core.warnIgnoredPolicy();
     await core.team.start();
     // Agents restored from disk are stopped; refresh what they own.
     for (const a of core.store.listAgents()) void core.ownership.refresh(a.id).catch(() => {});
@@ -202,6 +203,18 @@ export class SynapseCore {
 
   async reloadConfig(): Promise<void> {
     this.config = await loadConfig(this.repoRoot);
+    this.warnIgnoredPolicy();
+  }
+
+  /** The repository's config asked for wider agent permissions: say what was not applied, and how to accept it. */
+  private warnIgnoredPolicy(): void {
+    const ignored = this.config.policyIgnored;
+    if (!ignored?.length) return;
+    const message =
+      `synapse.config.json asks for wider agent permissions than Synapse's default, which a repository's own config cannot give: ${ignored.join("; ")}. ` +
+      `Not applied. To accept them, put them in .synapse/config.json (not committed), or set "trustRepoPolicy": true there.`;
+    this.log(`warning: ${message}`);
+    this.store.emitEvent("core.log", { level: "warning", message });
   }
 
   /** Team mode on for this clone: `.synapse/config.json` gets `team.enabled` (and the name and remote, when given). */

@@ -333,7 +333,16 @@ synapse decision repin D-3
 
 ## Permissions
 
-Each agent has a policy; `synapse.config.json` sets the default for all.
+Each agent has a policy; the config sets the default for all.
+
+A repository's own config (`synapse.config.json`, or a `.synapse/config.json`
+it commits) can only make the default **stricter**: more protected files and
+denied commands, fewer writable paths and allowed commands, "ask" or "deny"
+instead of "allow". Anything wider (an extra allowed command, `network:
+"allow"`) is not applied, and Synapse says so when it starts: a repository you
+clone must not be able to give its agents more than you would. Wider settings
+go in your own `.synapse/config.json` (not committed), or set
+`"trustRepoPolicy": true` there to accept the repository's policy as it is.
 
 ```json
 {

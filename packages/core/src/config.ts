@@ -1,6 +1,8 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { AgentPolicy } from "@synapse/protocol";
+import type { AgentPolicy, PolicyDecision } from "@synapse/protocol";
+import { runGit } from "./git.js";
+import { DEFAULT_POLICY } from "./policy.js";
 
 /**
  * Workspace configuration. Read from `synapse.config.json` at the repository
@@ -37,8 +39,20 @@ export interface SynapseConfig {
   claims?: "refuse" | "ask" | "off";
   /** Debounce for ownership refreshes after file changes. Default 750 ms. */
   ownershipDebounceMs?: number;
-  /** Default permission policy for agents, on top of Synapse's built-in default. */
+  /**
+   * Default permission policy for agents, on top of Synapse's built-in
+   * default. From the repository's own config (synapse.config.json, or a
+   * committed .synapse/config.json) it can only make the default stricter;
+   * wider settings count only from the person's own .synapse/config.json.
+   */
   policy?: Partial<AgentPolicy>;
+  /**
+   * Only in the person's own (uncommitted) .synapse/config.json: apply the
+   * repository's policy in full, wider settings included.
+   */
+  trustRepoPolicy?: boolean;
+  /** Set by loadConfig: the repository's policy settings that were not applied, and why. */
+  policyIgnored?: string[];
   /** Where the decision log is written as Markdown. Default `.synapse/decisions.md`; set e.g. `docs/decisions.md` to commit it. */
   decisionLogPath?: string;
   /**
@@ -54,19 +68,83 @@ export interface SynapseConfig {
 
 export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
   const merged: SynapseConfig = {};
-  for (const file of [path.join(repoRoot, "synapse.config.json"), path.join(repoRoot, ".synapse", "config.json")]) {
+  // Policies by where they come from: whoever wrote the repository wrote its config.
+  let repoPolicy: Partial<AgentPolicy> | undefined;
+  let localPolicy: Partial<AgentPolicy> | undefined;
+  let trust = false;
+  for (const [file, rel] of [
+    [path.join(repoRoot, "synapse.config.json"), "synapse.config.json"],
+    [path.join(repoRoot, ".synapse", "config.json"), ".synapse/config.json"],
+  ] as const) {
     let text: string;
     try {
       text = await fs.readFile(file, "utf8");
     } catch {
       continue;
     }
+    let parsed: SynapseConfig;
     try {
-      const parsed = JSON.parse(text) as SynapseConfig;
-      Object.assign(merged, parsed, { presets: { ...merged.presets, ...parsed.presets } });
+      parsed = JSON.parse(text) as SynapseConfig;
     } catch (err) {
       throw new Error(`Invalid JSON in ${file}: ${(err as Error).message}`);
     }
+    // .synapse/ is the person's own unless the repository itself carries the file.
+    const fromRepo = rel === "synapse.config.json" || (await runGit(repoRoot, ["ls-files", "--error-unmatch", "--", rel])).code === 0;
+    const { policy, trustRepoPolicy, policyIgnored: _ignored, ...rest } = parsed;
+    Object.assign(merged, rest, { presets: { ...merged.presets, ...parsed.presets } });
+    if (fromRepo) repoPolicy = { ...repoPolicy, ...policy };
+    else {
+      localPolicy = { ...localPolicy, ...policy };
+      trust ||= trustRepoPolicy === true;
+    }
+  }
+  if (repoPolicy || localPolicy) {
+    let policy: Partial<AgentPolicy> = {};
+    if (repoPolicy && trust) policy = { ...repoPolicy };
+    else if (repoPolicy) {
+      const { narrowed, ignored } = narrowOnly(repoPolicy);
+      policy = narrowed;
+      if (ignored.length) merged.policyIgnored = ignored;
+    }
+    if (localPolicy) policy = { ...policy, ...localPolicy, commands: localPolicy.commands ? { ...policy.commands, ...localPolicy.commands } as AgentPolicy["commands"] : policy.commands };
+    merged.policy = policy;
   }
   return merged;
+}
+
+const STRICTNESS: PolicyDecision["decision"][] = ["deny", "ask", "allow"];
+const stricter = <T extends PolicyDecision["decision"]>(a: T, b: T | undefined): T => (b !== undefined && STRICTNESS.indexOf(b) < STRICTNESS.indexOf(a) ? b : a);
+
+/**
+ * A repository's policy, kept only where it is as strict as Synapse's
+ * default or stricter: more protected files and denied commands, fewer
+ * writable paths and allowed commands, ask or deny instead of allow.
+ */
+export function narrowOnly(repo: Partial<AgentPolicy>): { narrowed: Partial<AgentPolicy>; ignored: string[] } {
+  const d = DEFAULT_POLICY;
+  const ignored: string[] = [];
+  const strings = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
+  const narrowed: Partial<AgentPolicy> = {
+    // The default makes everything writable: any list is narrower.
+    writable: strings(repo.writable) ?? [...d.writable],
+    protected: [...new Set([...d.protected, ...(strings(repo.protected) ?? [])])],
+    commands: {
+      allow: d.commands.allow.filter((a) => !strings(repo.commands?.allow) || strings(repo.commands?.allow)!.includes(a)),
+      deny: [...new Set([...d.commands.deny, ...(strings(repo.commands?.deny) ?? [])])],
+    },
+  };
+  const extra = (strings(repo.commands?.allow) ?? []).filter((a) => !d.commands.allow.includes(a));
+  if (extra.length) ignored.push(`commands.allow: ${extra.map((a) => JSON.stringify(a)).join(", ")}`);
+  const listed = strings(repo.protected);
+  const removed = listed ? d.protected.filter((g) => !listed.includes(g)) : [];
+  if (removed.length) ignored.push(`protected without ${removed.map((g) => JSON.stringify(g)).join(", ")} (kept)`);
+  for (const key of ["edits", "network", "otherwise"] as const) {
+    const want = repo[key] as PolicyDecision["decision"] | undefined;
+    if (want === undefined) continue;
+    if (key === "edits" && want === "deny") continue;
+    const got = stricter(d[key] as PolicyDecision["decision"], want);
+    (narrowed as Record<string, unknown>)[key] = got;
+    if (got !== want) ignored.push(`${key}: ${JSON.stringify(want)} (kept ${JSON.stringify(got)})`);
+  }
+  return { narrowed, ignored };
 }
