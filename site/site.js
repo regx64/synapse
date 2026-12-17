@@ -83,7 +83,7 @@
     }
   }
 
-  // --- A hairline under the top bar once the page scrolls (DESIGN.md: nav-bar) -
+  // --- A hairline under the top bar once the page scrolls ----------------------
   const nav = document.getElementById("nav");
   const onScroll = () => nav?.classList.toggle("scrolled", scrollY > 4);
   addEventListener("scroll", onScroll, { passive: true });

@@ -6,7 +6,7 @@ what happens next, not the calendar. Current state in detail:
 
 | Phase | What | State |
 | --- | --- | --- |
-| 0 | Decide and validate: interviews, ACP spike, vendor terms | Spike done; vendor terms read ([agent-terms](docs/agent-terms.md)); trademark search not needed (non-profit); interviews and G0 decision open |
+| 0 | Decide and validate: interviews, ACP spike, vendor terms | Spike done; vendor terms read ([agent-terms](docs/agent-terms.md)); trademark search, interviews and G0 decision open (the search is due before the public beta) |
 | 1 | Fork foundation: build repo, CI, extension and core skeletons, one upstream sync | Built; 3-OS IDE dev builds pass |
 | 2 | MVP: two agents in worktrees, symbol ownership, pre-merge conflicts, board, combined review | Built and tested with scripted agents |
 | 3 | Collaboration: task graph, structured handoffs, decision log, permission model | Built and tested with scripted agents |

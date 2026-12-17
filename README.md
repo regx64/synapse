@@ -14,9 +14,12 @@ collaboration logic lives in **synapse-core**, a separate process with its own
 API, so a later standalone IDE (or a fallback to a plain VS Code extension)
 replaces only the UI. See [the plan](docs/plan.md).
 
-> **Name.** Synapse is a non-profit project, so no trademark search was done
-> (risk L3). Every product identifier lives in [`product.json`](product.json)
-> and the package names, so a rename stays mechanical if a conflict comes up.
+> **Name.** "Synapse" may conflict with existing trademarks (Azure Synapse
+> Analytics, Razer Synapse and Matrix Synapse already exist; risk L3). Being
+> non-profit does not rule that out, and no trademark search has been done
+> yet: it is due before the public beta. Every product identifier lives in
+> [`product.json`](product.json) and the package names, so a rename stays
+> mechanical if a conflict comes up.
 
 ## What works today
 

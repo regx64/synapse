@@ -13,9 +13,11 @@ IDE로 옮깁니다. 협업 로직은 VS Code와 분리된 **synapse-core**(별�
 자체 API)에 있으므로, 독립 IDE로 가거나 일반 VS Code 확장으로 후퇴할 때 UI만
 바꾸면 됩니다. 자세한 내용은 [계획서](docs/plan.md)를 보세요.
 
-> **이름.** Synapse는 비영리 프로젝트라 상표 검색은 하지 않았습니다(리스크 L3).
-> 제품 식별자는 모두 [`product.json`](product.json)과 패키지 이름에 모여 있어,
-> 충돌이 생기면 이름을 쉽게 바꿀 수 있습니다.
+> **이름.** "Synapse"는 기존 상표와 겹칠 수 있습니다(Azure Synapse Analytics,
+> Razer Synapse, Matrix Synapse가 이미 있습니다. 리스크 L3). 비영리라고 해서
+> 문제가 없는 것은 아니며, 상표 검색은 아직 하지 않았습니다. 공개 베타 전에
+> 해야 합니다. 제품 식별자는 모두 [`product.json`](product.json)과 패키지
+> 이름에 모여 있어, 충돌이 생기면 이름을 쉽게 바꿀 수 있습니다.
 
 ## 지금 되는 것
 
