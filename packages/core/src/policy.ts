@@ -169,11 +169,17 @@ function wordPaths(word: string): (string | undefined)[] {
   // A redirection's file counts too (`cat <.env`); `2>&1` names none.
   const plain = word.replace(/['"]/g, "").replace(/^(\d*|&)[<>]+&?/, "");
   if (!plain || /^\d+$/.test(plain) || plain === "&") return [];
+  let value = plain;
   if (plain.startsWith("-")) {
     const eq = plain.indexOf("=");
-    return eq > 0 && eq < plain.length - 1 ? [plain.slice(eq + 1)] : [];
+    if (eq <= 0 || eq === plain.length - 1) return [];
+    value = plain.slice(eq + 1);
   }
-  return [plain];
+  // A URL names no local file; in "HEAD:src/a.ts" (a git object) the path is after the colon.
+  // Only a Windows drive path ("C:\x") keeps its colon.
+  if (/^[a-z][\w+.-]*:\/\//i.test(value)) return [];
+  if (value.includes(":") && !/^[A-Za-z]:[\\/]/.test(value)) value = value.slice(value.lastIndexOf(":") + 1);
+  return value ? [value] : [];
 }
 
 /**
