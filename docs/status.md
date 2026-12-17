@@ -116,7 +116,7 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
 | Item | State |
 | --- | --- |
 | Settle team size and weekly hours | Open: a decision for the team |
-| Trademark search on "Synapse", three alternative names (L3) | Not needed: decided 2026-11-23, since Synapse is a non-profit project. Identity stays centralized in `product.json` and package names, so a rename remains cheap if a conflict comes up |
+| Trademark search on "Synapse", three alternative names (L3) | Open, due before the public beta. Skipped on 2026-11-23 as "not needed for a non-profit project", which does not hold: trademark conflict does not depend on making money, and Azure Synapse Analytics, Razer Synapse and Matrix Synapse are software products. Search Korea (KIPRIS), the US (USPTO) and the EU (EUIPO) in classes 9 and 42. Identity stays centralized in `product.json` and package names, so a rename remains cheap |
 | Interview 10 developers (S4) | Open |
 | Use the VS Code 1.147 Agents window, write down gaps (S1) | Open |
 | Spike: Claude and Codex CLI over ACP | Done in code; `scripts/acp-compat.mjs` checks both adapters; running both at once is covered by the e2e test with scripted agents |
