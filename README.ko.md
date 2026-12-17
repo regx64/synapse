@@ -182,3 +182,8 @@ MIT. Synapse는 Code - OSS(MIT) 위에 만들어졌으며, 모든 빌드에 업�
 제3자 고지가 함께 들어갑니다. Synapse는 Microsoft와 관계가 없고 Visual Studio
 Code 이름이나 로고를 쓰지 않습니다. 확장은 Visual Studio Marketplace가 아니라
 [Open VSX](https://open-vsx.org)에서 받습니다.
+
+Synapse는 Anthropic, OpenAI, Google과도 관계가 없고, 이들의 후원이나 보증을
+받지 않습니다. Claude, Codex, ChatGPT, Gemini는 각 소유자의 상표이며, 프리셋이
+어떤 에이전트를 실행하는지 알리는 데만 씁니다. 각 에이전트는 여러분의 계정과
+해당 업체의 약관으로 동작합니다. 약관 정리: [docs/agent-terms.md](docs/agent-terms.md)(영문).

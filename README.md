@@ -186,3 +186,9 @@ notices ship with every build. Synapse is not affiliated with Microsoft, and
 does not use the Visual Studio Code name or logo. Extensions come from
 [Open VSX](https://open-vsx.org), not the Visual Studio Marketplace; see
 [docs/fork-maintenance.md](docs/fork-maintenance.md).
+
+Synapse is also not affiliated with, endorsed by or sponsored by Anthropic,
+OpenAI or Google. Claude, Codex, ChatGPT and Gemini are their owners'
+trademarks, named only to say which agent a preset runs; each agent runs under
+your own account and that vendor's terms. What those terms say:
+[docs/agent-terms.md](docs/agent-terms.md).
