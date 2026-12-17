@@ -235,3 +235,20 @@ test("a team remote that git would read as an option is refused", async () => {
     await A.close();
   }
 });
+
+test("teammates' lane fields that would reach a terminal are cleaned", async () => {
+  const { alice, bob } = team();
+  const A = await SynapseCore.open({ workspace: alice, ephemeral: true });
+  const B = await SynapseCore.open({ workspace: bob, ephemeral: true });
+  try {
+    await A.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    A.store.updateAgent("alpha", { status: "idle\u001b]0;pwned\u0007" as unknown as "idle" });
+    await A.handlers()["team.sync"]();
+    const b = await B.handlers()["team.sync"]();
+    const peer = b.peers.find((p) => p.person === "alice")!;
+    assert.equal(peer.agents[0]!.status, "stopped", "an unknown status is not passed on");
+  } finally {
+    await A.close();
+    await B.close();
+  }
+});

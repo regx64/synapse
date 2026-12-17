@@ -136,7 +136,8 @@ async function run(mode, i) {
   try {
     const env = { GEMINI_API_KEY: KEY };
     const policy = { edits: "allow", network: "deny", otherwise: "allow", commands: { allow: ["node *", "npm test", "npm run *", "ls *", "cat *"], deny: [] } };
-    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", env: { ...env, GEMINI_MODEL: models[id] }, policy, start: true });
+    // The bench made this repository itself, so it trusts it (the preset leaves that to the person).
+    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", args: ["--acp", "--skip-trust"], env: { ...env, GEMINI_MODEL: models[id] }, policy, start: true });
     await until(() => core.store.listAgents().every((a) => a.status === "idle"), 180_000, "agents to start");
     const h = core.handlers();
     const tasks = {};

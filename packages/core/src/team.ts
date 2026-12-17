@@ -251,7 +251,8 @@ export class TeamService {
     const claims: TeamClaim[] = [...this.saved.claims];
     for (const ref of lanes) {
       const person = ref.slice(PEERS.length + 1, -"/lane".length);
-      if (!person || person === this.person || person.includes("/")) continue;
+      // Names are slugs (see slug()): anything else in a ref name, such as a C1 control character git allows, is not a teammate.
+      if (!person || person === this.person || !/^[a-z0-9-]{1,40}$/.test(person)) continue;
       const lane = await this.readLane(ref);
       if (!lane) continue;
       for (const c of lane.claims ?? []) if (c.by === person) claims.push(c);
@@ -289,12 +290,15 @@ export class TeamService {
     try {
       const lane = JSON.parse(r.stdout) as Lane;
       const sha = /^[0-9a-f]{40,64}$/;
-      if (lane.version !== 1 || !Array.isArray(lane.agents) || typeof lane.updatedAt !== "string") return undefined;
+      if (lane.version !== 1 || !Array.isArray(lane.agents) || typeof lane.updatedAt !== "string" || Number.isNaN(Date.parse(lane.updatedAt))) return undefined;
+      lane.updatedAt = new Date(lane.updatedAt).toISOString();
+      lane.baseRef = typeof lane.baseRef === "string" ? laneText(lane.baseRef, 200) : "";
       lane.agents = lane.agents.filter(
         (a) => a && typeof a.agentId === "string" && /^[a-z0-9-]{1,40}$/.test(a.agentId) && typeof a.name === "string" && sha.test(a.baseCommit) && (a.snapshot === undefined || sha.test(a.snapshot)),
       );
       for (const a of lane.agents) {
         a.name = laneText(a.name, 60);
+        a.status = STATUSES.includes(a.status) ? a.status : "stopped";
         a.color = /^#[0-9a-fA-F]{3,8}$/.test(a.color) ? a.color : "#888888";
         a.task = typeof a.task === "string" ? laneText(a.task, 200) || undefined : undefined;
         a.files = (Array.isArray(a.files) ? a.files.slice(0, 500) : []).filter((f) => f && typeof f.path === "string").map((f) => ({ ...f, path: laneText(f.path, 500) }));
@@ -302,7 +306,14 @@ export class TeamService {
       lane.claims = (Array.isArray(lane.claims) ? lane.claims : [])
         .filter((c) => c && typeof c.id === "string" && typeof c.by === "string" && typeof c.agent === "string" && /^@[a-z0-9-]+\/[a-z0-9-]+$/.test(c.agent) && typeof c.at === "string")
         .slice(-200)
-        .map((c) => ({ id: c.id.slice(0, 60), by: c.by.slice(0, 40), byAgent: String(c.byAgent ?? "").slice(0, 40), agent: c.agent, task: typeof c.task === "string" ? c.task.slice(0, 200) : undefined, at: c.at }));
+        .map((c) => ({
+          id: laneText(c.id, 60),
+          by: laneText(c.by, 40),
+          byAgent: laneText(String(c.byAgent ?? ""), 40),
+          agent: c.agent,
+          task: typeof c.task === "string" ? laneText(c.task, 200) || undefined : undefined,
+          at: Number.isNaN(Date.parse(c.at)) ? new Date(0).toISOString() : new Date(c.at).toISOString(),
+        }));
       return lane;
     } catch {
       return undefined;
@@ -321,6 +332,8 @@ export function checkedRemote(remote: string): string {
   }
   return remote;
 }
+
+const STATUSES: AgentState["status"][] = ["stopped", "starting", "idle", "working", "awaiting-approval", "error"];
 
 /** Text from a teammate's lane on one line, without control characters. */
 function laneText(s: string, max: number): string {

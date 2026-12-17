@@ -42,11 +42,12 @@ const BUILTIN: PresetInfo[] = [
     id: "gemini",
     name: "Gemini",
     command: "gemini",
-    // --skip-trust: the agent works in its own Synapse worktree, under Synapse's policy;
-    // without it, Gemini CLI (0.73+) refuses to run in a folder it was not told to trust.
-    args: ["--acp", "--skip-trust"],
+    // No --skip-trust: it trusts the folder for the session, and a trusted folder loads the
+    // repository's own .gemini/settings.json (MCP servers, which are commands), its .env files,
+    // and tool auto-approval. Whether to trust a repository is the person's call, in Gemini CLI.
+    args: ["--acp"],
     color: "#d4d4d8",
-    notes: "Gemini CLI in ACP mode (needs `gemini` 0.73 or later on PATH). Uses GEMINI_API_KEY (free from Google AI Studio) or the Google sign-in you made with Gemini CLI. Not part of the MVP: a third agent is out of scope until G2.",
+    notes: "Gemini CLI in ACP mode (needs `gemini` 0.73 or later on PATH). Uses GEMINI_API_KEY (free from Google AI Studio) or the Google sign-in you made with Gemini CLI. With Gemini CLI's folder trust on, trust the repository in Gemini CLI first: Synapse does not skip that check, because trusting a folder loads its .gemini/settings.json (MCP servers) and .env. Not part of the MVP: a third agent is out of scope until G2.",
   },
 ];
 

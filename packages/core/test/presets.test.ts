@@ -26,3 +26,8 @@ test("the Codex preset uses the maintained adapter package", () => {
   const codex = listPresets({}).find((p) => p.id === "codex")!;
   assert.match(codex.args.join(" "), /@agentclientprotocol\/codex-acp@\d/);
 });
+
+test("the Gemini preset does not skip Gemini CLI's folder trust check", () => {
+  const gemini = listPresets({}).find((p) => p.id === "gemini")!;
+  assert.ok(!gemini.args.includes("--skip-trust"));
+});

@@ -113,3 +113,19 @@ test("the core's socket lives in a private folder of this user's", { skip: proce
   assert.equal(st.mode & 0o777, 0o700);
   assert.match(path.basename(dir), /^synapse-\d+$/);
 });
+
+test("a decision with wrongly typed fields is refused, and old stored ones no longer break the log", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha" });
+    const bad = { title: "t", decision: "d", tags: "x" } as unknown as Parameters<typeof core.collab.addDecision>[1];
+    await assert.rejects(core.collab.addDecision("alpha", bad), /tags must be a list of strings/);
+    await assert.rejects(core.collab.addDecision("alpha", { title: 1, decision: "d" } as unknown as Parameters<typeof core.collab.addDecision>[1]), /needs a title/);
+    // One stored before the check: the log and later decisions still work.
+    core.store.putDecision({ id: "D-9", title: "old", decision: "d", status: "accepted", author: "alpha", tags: "x" as unknown as string[], createdAt: new Date().toISOString() });
+    const d = await core.handlers()["decisions.add"]({ title: "Use cents", decision: "Prices are integers", tags: ["money", "x\u001b[31m"] });
+    assert.deepEqual(d.tags, ["money", "x [31m"]);
+  } finally {
+    await core.close();
+  }
+});

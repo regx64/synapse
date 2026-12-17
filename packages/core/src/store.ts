@@ -412,7 +412,8 @@ export class StateStore extends EventEmitter {
     this.conflicts = data.conflicts ?? [];
     for (const t of data.tasks ?? []) this.tasks.set(t.id, t.status === "in_progress" ? { ...t, status: "todo" } : t);
     for (const m of data.messages ?? []) this.messages.set(m.id, m);
-    for (const d of data.decisions ?? []) this.decisions.set(d.id, d);
+    // Tags were not checked before: a stored "x" would break every write of the decision log.
+    for (const d of data.decisions ?? []) this.decisions.set(d.id, { ...d, tags: Array.isArray(d.tags) ? d.tags.filter((t) => typeof t === "string") : [] });
     for (const c of data.comments ?? []) this.comments.set(c.id, c);
     for (const e of data.mergeQueue ?? []) this.queue.set(e.id, e.status === "merging" ? { ...e, status: "queued" } : e);
     for (const g of data.goals ?? []) this.goals.set(g.id, g.status === "splitting" ? { ...g, status: "failed", error: "Synapse restarted while the agent was splitting the goal" } : g);

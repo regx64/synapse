@@ -622,7 +622,15 @@ export class CollabService {
     author: string,
     p: { title: string; decision: string; rationale?: string; tags?: string[]; supersedes?: string; status?: Decision["status"]; taskId?: string; pins?: DecisionPin[] },
   ): Promise<Decision> {
-    if (!p?.title?.trim() || !p.decision?.trim()) throw new RpcError(ErrorCodes.InvalidParams, "A decision needs a title and the decision itself");
+    // Agents send these: wrong types are refused here, before anything is stored
+    // (a stored decision with tags "x" broke every later write of the log).
+    const str = (x: unknown) => x === undefined || x === null || typeof x === "string";
+    if (typeof p?.title !== "string" || typeof p.decision !== "string" || !p.title.trim() || !p.decision.trim()) throw new RpcError(ErrorCodes.InvalidParams, "A decision needs a title and the decision itself");
+    if (!str(p.rationale) || !str(p.supersedes) || !str(p.taskId)) throw new RpcError(ErrorCodes.InvalidParams, "rationale, supersedes and taskId must be text");
+    if (p.tags !== undefined && p.tags !== null && (!Array.isArray(p.tags) || !p.tags.every((t) => typeof t === "string"))) throw new RpcError(ErrorCodes.InvalidParams, "tags must be a list of strings");
+    if (p.pins !== undefined && p.pins !== null && !Array.isArray(p.pins)) throw new RpcError(ErrorCodes.InvalidParams, "pins must be a list");
+    if (p.status !== undefined && !["proposed", "accepted", "rejected", "superseded"].includes(p.status)) throw new RpcError(ErrorCodes.InvalidParams, `Invalid status "${String(p.status)}"`);
+    if (p.taskId && !this.store.getTask(p.taskId)) throw new RpcError(ErrorCodes.NotFound, `No task "${p.taskId}"`);
     if (p.supersedes && !this.store.getDecision(p.supersedes)) throw new RpcError(ErrorCodes.NotFound, `No decision "${p.supersedes}"`);
     if ((p.pins?.length ?? 0) > 20) throw new RpcError(ErrorCodes.InvalidParams, "A decision can be pinned to at most 20 places");
     const base = p.pins?.length ? await this.baseCommit() : "";
@@ -638,7 +646,7 @@ export class CollabService {
       status,
       author,
       taskId: p.taskId,
-      tags: p.tags ?? [],
+      tags: (p.tags ?? []).map((t) => cleanName(t, 50)).filter(Boolean).slice(0, 20),
       supersedes: p.supersedes,
       createdAt: nowIso(),
       decidedAt: status === "accepted" ? nowIso() : undefined,
@@ -770,7 +778,7 @@ export class CollabService {
       d.anchors?.length ? ["", "Applies to:", "", ...d.anchors.map((a) => `- \`${a.path}\`${a.symbol ? ` › \`${a.symbol}\`` : ""}${note[a.state]}`)] : [];
     const section = (title: string, list: Decision[]) =>
       list.length
-        ? [`## ${title}`, "", ...list.flatMap((d) => [`### ${d.id}: ${d.title}`, "", d.decision, ...(d.rationale ? ["", `Why: ${d.rationale}`] : []), ...pins(d), "", `_${who(d.author)}, ${d.createdAt.slice(0, 10)}${d.supersedes ? `, supersedes ${d.supersedes}` : ""}${d.tags.length ? `, tags: ${d.tags.join(", ")}` : ""}_`, ""])]
+        ? [`## ${title}`, "", ...list.flatMap((d) => [`### ${d.id}: ${d.title}`, "", d.decision, ...(d.rationale ? ["", `Why: ${d.rationale}`] : []), ...pins(d), "", `_${who(d.author)}, ${d.createdAt.slice(0, 10)}${d.supersedes ? `, supersedes ${d.supersedes}` : ""}${Array.isArray(d.tags) && d.tags.length ? `, tags: ${d.tags.join(", ")}` : ""}_`, ""])]
         : [];
     const md = [
       "# Decision log",
