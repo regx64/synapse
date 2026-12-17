@@ -17,7 +17,7 @@ import { detectDecisionConflicts } from "./anchors.js";
 import { CommentService } from "./comments.js";
 import { TeamService } from "./team.js";
 import { computeTextConflicts, detectConflictsChecked } from "./conflicts.js";
-import { currentBranch, ensureLocalExclude, repoRootOf, revParse } from "./git.js";
+import { currentBranch, ensureLocalExclude, repoRootOf, revParse, runGit } from "./git.js";
 import { OwnershipService } from "./ownership.js";
 import { listPresets } from "./presets.js";
 import { ReviewService } from "./review.js";
@@ -206,8 +206,16 @@ export class SynapseCore {
     this.warnIgnoredPolicy();
   }
 
-  /** The repository's config asked for wider agent permissions: say what was not applied, and how to accept it. */
+  /** The repository's config asked for wider agent permissions, or names commands to run: say what was not applied, and how to accept it. */
   private warnIgnoredPolicy(): void {
+    const untrusted = this.config.untrustedCommands;
+    if (untrusted) {
+      const message =
+        `This repository's config names commands Synapse would run (${untrusted.commands.join("; ")}). ` +
+        `They are not run until you trust them: "Synapse: Trust This Repository's Commands" in the editor, or \`synapse trust\`.`;
+      this.log(`warning: ${message}`);
+      this.store.emitEvent("core.log", { level: "warning", message });
+    }
     const ignored = this.config.policyIgnored;
     if (!ignored?.length) return;
     const message =
@@ -217,8 +225,25 @@ export class SynapseCore {
     this.store.emitEvent("core.log", { level: "warning", message });
   }
 
-  /** Team mode on for this clone: `.synapse/config.json` gets `team.enabled` (and the name and remote, when given). */
-  private async enableTeam(name?: string, remote?: string): Promise<ReturnType<TeamService["status"]>> {
+  /**
+   * Trusts the repository's commands as they are now (the fingerprint the
+   * person was shown): written to their own .synapse/config.json.
+   */
+  private async trustRepoCommands(fingerprint: string): Promise<{ commands: string[] }> {
+    this.config = await loadConfig(this.repoRoot);
+    const untrusted = this.config.untrustedCommands;
+    if (!untrusted) throw new RpcError(ErrorCodes.Conflict, "This repository's config names no commands that need trust");
+    if (fingerprint !== untrusted.fingerprint) throw new RpcError(ErrorCodes.Conflict, "The repository's commands changed since they were shown: look at them again");
+    const tracked = (await runGit(this.repoRoot, ["ls-files", "--error-unmatch", "--", ".synapse/config.json"])).code === 0;
+    if (tracked) throw new RpcError(ErrorCodes.Conflict, "This repository commits its own .synapse/config.json, so trust cannot be recorded there. Remove it from the repository first.");
+    this.writeLocalConfig({ trustedRepoCommands: fingerprint });
+    await this.reloadConfig();
+    this.log(`trusted the repository's commands: ${untrusted.commands.join("; ")}`);
+    return { commands: untrusted.commands };
+  }
+
+  /** Merges keys into the person's own .synapse/config.json. */
+  private writeLocalConfig(patch: Record<string, unknown>): void {
     const file = path.join(this.repoRoot, ".synapse", "config.json");
     let local: Record<string, unknown> = {};
     try {
@@ -226,11 +251,22 @@ export class SynapseCore {
     } catch {
       /* no local config yet */
     }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ ...local, ...patch }, null, 2) + "\n");
+  }
+
+  /** Team mode on for this clone: `.synapse/config.json` gets `team.enabled` (and the name and remote, when given). */
+  private async enableTeam(name?: string, remote?: string): Promise<ReturnType<TeamService["status"]>> {
+    let local: Record<string, unknown> = {};
+    try {
+      local = JSON.parse(fs.readFileSync(path.join(this.repoRoot, ".synapse", "config.json"), "utf8")) as Record<string, unknown>;
+    } catch {
+      /* no local config yet */
+    }
     const team: Record<string, unknown> = { ...((local.team as Record<string, unknown> | undefined) ?? {}), enabled: true };
     if (name?.trim()) team.name = name.trim();
     if (remote?.trim()) team.remote = remote.trim();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ ...local, team }, null, 2) + "\n");
+    this.writeLocalConfig({ team });
     await this.reloadConfig();
     this.team.stop();
     await this.team.start();
@@ -400,6 +436,12 @@ export class SynapseCore {
       "team.status": () => this.team.status(),
       "team.sync": () => this.team.sync(),
       "team.enable": (p) => this.enableTeam(p?.name, p?.remote),
+      // Read again: the person may have just edited the config.
+      "config.untrustedCommands": async () => {
+        this.config = await loadConfig(this.repoRoot);
+        return this.config.untrustedCommands ?? null;
+      },
+      "config.trustRepoCommands": (p) => this.trustRepoCommands(String(p?.fingerprint ?? "")),
       "team.leave": () => this.team.leave(),
       "team.adopt": async (p) => {
         if (this.team.role() !== "editor") throw new RpcError(ErrorCodes.Unauthorized, "Viewers in team mode cannot continue teammates' work");

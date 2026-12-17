@@ -170,6 +170,11 @@
         "category": "Synapse"
       },
       {
+        "command": "synapse.trustRepoCommands",
+        "title": "%cmd.trustRepoCommands%",
+        "category": "Synapse"
+      },
+      {
         "command": "synapse.pinDecision",
         "title": "%cmd.pinDecision%",
         "category": "Synapse"

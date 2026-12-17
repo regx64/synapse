@@ -11,7 +11,7 @@ import { matchesAny } from "./policy.js";
 import { parseSource } from "./symbols.js";
 import { redact } from "./redact.js";
 import type { StateStore } from "./store.js";
-import { nowIso, randomId } from "./util.js";
+import { isInside, nowIso, randomId, realpathLoose, toPosix as toPosixPath } from "./util.js";
 
 /**
  * Phase 3 collaboration features:
@@ -756,8 +756,13 @@ export class CollabService {
 
   /** Writes the decision log as Markdown, so people can read and commit it. */
   writeDecisionLog(): void {
-    const rel = this.deps.config().decisionLogPath ?? ".synapse/decisions.md";
-    const file = path.resolve(this.store.repoRoot, rel);
+    // The path comes from the repository's config: only a file inside the repository, outside .git.
+    const wanted = this.deps.config().decisionLogPath ?? ".synapse/decisions.md";
+    const root = realpathLoose(this.store.repoRoot);
+    const real = realpathLoose(path.resolve(this.store.repoRoot, wanted));
+    const ok = isInside(root, real) && real !== root && toPosixPath(path.relative(root, real)).split("/")[0] !== ".git";
+    if (!ok) this.deps.log(`decisionLogPath ${JSON.stringify(wanted)} is outside the repository; writing .synapse/decisions.md instead`);
+    const file = ok ? real : path.join(this.store.repoRoot, ".synapse", "decisions.md");
     const by = (s: Decision["status"]) => this.store.listDecisions().filter((d) => d.status === s);
     const who = (a: string) => (a === "human" ? "person" : (this.store.getAgent(a)?.name ?? a));
     const note = { current: "", changed: " (code changed since pinned: check this decision still holds)", missing: " (no longer on the base branch)" };
@@ -781,7 +786,7 @@ export class CollabService {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, md.trimEnd() + "\n");
     } catch (err) {
-      this.deps.log(`could not write decision log ${rel}: ${(err as Error).message}`);
+      this.deps.log(`could not write decision log ${file}: ${(err as Error).message}`);
     }
   }
 

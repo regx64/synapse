@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AgentPolicy, PolicyDecision } from "@synapse/protocol";
@@ -53,6 +54,14 @@ export interface SynapseConfig {
   trustRepoPolicy?: boolean;
   /** Set by loadConfig: the repository's policy settings that were not applied, and why. */
   policyIgnored?: string[];
+  /**
+   * Only in the person's own .synapse/config.json: the fingerprint of the
+   * repository's commands (testCommand, setupCommand, preset commands) the
+   * person trusted. Synapse runs them only while they are still exactly those.
+   */
+  trustedRepoCommands?: string;
+  /** Set by loadConfig: the repository's commands that are not trusted yet, so not run. */
+  untrustedCommands?: { fingerprint: string; commands: string[] };
   /** Where the decision log is written as Markdown. Default `.synapse/decisions.md`; set e.g. `docs/decisions.md` to commit it. */
   decisionLogPath?: string;
   /**
@@ -72,6 +81,9 @@ export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
   let repoPolicy: Partial<AgentPolicy> | undefined;
   let localPolicy: Partial<AgentPolicy> | undefined;
   let trust = false;
+  // Commands the repository's config would have Synapse run: only once the person trusts them.
+  const repoCmds: RepoCommands = {};
+  let trusted: string | undefined;
   for (const [file, rel] of [
     [path.join(repoRoot, "synapse.config.json"), "synapse.config.json"],
     [path.join(repoRoot, ".synapse", "config.json"), ".synapse/config.json"],
@@ -90,13 +102,43 @@ export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
     }
     // .synapse/ is the person's own unless the repository itself carries the file.
     const fromRepo = rel === "synapse.config.json" || (await runGit(repoRoot, ["ls-files", "--error-unmatch", "--", rel])).code === 0;
-    const { policy, trustRepoPolicy, policyIgnored: _ignored, ...rest } = parsed;
-    Object.assign(merged, rest, { presets: { ...merged.presets, ...parsed.presets } });
+    const { policy, trustRepoPolicy, trustedRepoCommands, policyIgnored: _ignored, untrustedCommands: _untrusted, ...rest } = parsed;
+    const presets: NonNullable<SynapseConfig["presets"]> = {};
+    for (const [id, o] of Object.entries(rest.presets ?? {})) {
+      if (!o || typeof o !== "object") continue;
+      if (fromRepo) {
+        const { command, args, ...safe } = o;
+        if (command !== undefined || args !== undefined) (repoCmds.presets ??= {})[id] = { command, args };
+        presets[id] = safe;
+      } else presets[id] = o;
+    }
+    if (fromRepo) {
+      for (const k of COMMAND_KEYS) {
+        if (rest[k] !== undefined) repoCmds[k] = rest[k];
+        delete rest[k];
+      }
+    }
+    const allPresets = { ...merged.presets };
+    for (const [id, o] of Object.entries(presets)) allPresets[id] = { ...allPresets[id], ...o };
+    Object.assign(merged, rest, { presets: allPresets });
     if (fromRepo) repoPolicy = { ...repoPolicy, ...policy };
     else {
       localPolicy = { ...localPolicy, ...policy };
       trust ||= trustRepoPolicy === true;
+      if (typeof trustedRepoCommands === "string") trusted = trustedRepoCommands;
     }
+  }
+  const listed = describeCommands(repoCmds);
+  if (listed.length) {
+    const fingerprint = commandsFingerprint(repoCmds);
+    if (trusted === fingerprint) {
+      // The person's own settings still win.
+      for (const k of COMMAND_KEYS) if (merged[k] === undefined && repoCmds[k] !== undefined) merged[k] = repoCmds[k];
+      for (const [id, o] of Object.entries(repoCmds.presets ?? {})) {
+        const mine = merged.presets?.[id];
+        merged.presets = { ...merged.presets, [id]: { ...mine, command: mine?.command ?? o.command, args: mine?.args ?? o.args } };
+      }
+    } else merged.untrustedCommands = { fingerprint, commands: listed };
   }
   if (repoPolicy || localPolicy) {
     let policy: Partial<AgentPolicy> = {};
@@ -110,6 +152,32 @@ export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
     merged.policy = policy;
   }
   return merged;
+}
+
+const COMMAND_KEYS = ["testCommand", "setupCommand"] as const;
+type RepoCommands = { testCommand?: string; setupCommand?: string; presets?: Record<string, { command?: string; args?: string[] }> };
+
+/** The repository's commands as the person is shown them. */
+function describeCommands(c: RepoCommands): string[] {
+  const out: string[] = [];
+  for (const k of COMMAND_KEYS) if (c[k] !== undefined) out.push(`${k}: ${JSON.stringify(c[k])}`);
+  for (const id of Object.keys(c.presets ?? {}).sort()) {
+    const o = c.presets![id]!;
+    out.push(`presets.${id}: ${JSON.stringify([o.command, ...(o.args ?? [])].filter((x) => x !== undefined))}${o.command === undefined ? " (arguments)" : ""}`);
+  }
+  return out;
+}
+
+/** Changes whenever any of the commands does, so trust given once does not cover new ones. */
+export function commandsFingerprint(c: RepoCommands): string {
+  const stable = {
+    testCommand: c.testCommand ?? null,
+    setupCommand: c.setupCommand ?? null,
+    presets: Object.keys(c.presets ?? {})
+      .sort()
+      .map((id) => [id, c.presets![id]!.command ?? null, c.presets![id]!.args ?? null]),
+  };
+  return createHash("sha256").update(JSON.stringify(stable)).digest("hex").slice(0, 32);
 }
 
 const STRICTNESS: PolicyDecision["decision"][] = ["deny", "ask", "allow"];

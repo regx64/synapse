@@ -344,6 +344,14 @@ clone must not be able to give its agents more than you would. Wider settings
 go in your own `.synapse/config.json` (not committed), or set
 `"trustRepoPolicy": true` there to accept the repository's policy as it is.
 
+The same goes for the commands a repository's config names: `testCommand`,
+`setupCommand` and preset `command`/`args`. Synapse would run them on your
+computer, so it runs them only once you trust them (**Synapse: Trust This
+Repository's Commands**, or `synapse trust`, which shows them first). Trust
+covers those exact commands: if the repository changes any of them, Synapse
+asks again. A `decisionLogPath` outside the repository is not written; the log
+goes to `.synapse/decisions.md` instead.
+
 ```json
 {
   "policy": {

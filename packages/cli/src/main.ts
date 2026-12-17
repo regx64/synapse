@@ -48,6 +48,8 @@ Coordination
   team adopt <@person/agent> <your-agent> [--note TEXT]
                                      continue a teammate's agent's work with one of yours
   team dismiss <claim-id>            dismiss a teammate's claim on one of your agents
+  trust [fingerprint]                the commands this repository's config would have Synapse run
+                                     (tests, setup, agent commands); run only once you trust them
   owners [--agent ID]                files and symbols each agent owns
   conflicts [--check]                conflicts between agents
   approvals                          pending approvals
@@ -448,6 +450,28 @@ async function run(c: SynapseClient, cmd: string, sub: string | undefined, rest:
         }
         return lines.join("\n");
       });
+      return 0;
+    }
+    case "trust": {
+      // Shown first; trusted only with the fingerprint of what was shown.
+      const u = await c.call("config.untrustedCommands");
+      if (!u) {
+        out({ commands: [] }, () => "this repository's config names no commands that need your trust");
+        return 0;
+      }
+      if (!sub) {
+        out(u, () =>
+          [
+            "This repository's config names commands Synapse would run on your machine:",
+            ...u.commands.map((x) => `  ${x}`),
+            "Synapse does not run them until you trust them. If you do, run:",
+            `  synapse trust ${u.fingerprint}`,
+          ].join("\n"),
+        );
+        return 0;
+      }
+      const r = await c.call("config.trustRepoCommands", { fingerprint: sub });
+      out(r, () => `trusted: ${r.commands.join("; ")}`);
       return 0;
     }
     case "alerts": {

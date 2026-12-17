@@ -23,6 +23,12 @@ test("two agents, a pre-merge conflict, approval, combined review and merge — 
   const client = await SynapseClient.connect({ workspace: repo, clientName: "e2e" });
   const events: CoreEvent[] = [];
   client.on("event", (e: CoreEvent) => events.push(e));
+  // The repository's testCommand is not run until the person trusts it.
+  const untrusted = (await client.call("config.untrustedCommands"))!;
+  assert.deepEqual(untrusted.commands, ['testCommand: "node check.mjs"']);
+  await assert.rejects(client.call("config.trustRepoCommands", { fingerprint: "0".repeat(32) }), /changed since they were shown/);
+  await client.call("config.trustRepoCommands", { fingerprint: untrusted.fingerprint });
+  assert.equal(await client.call("config.untrustedCommands"), null);
 
   try {
     // Unauthenticated connections are refused.

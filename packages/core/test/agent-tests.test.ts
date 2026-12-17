@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SynapseCore } from "../src/index.js";
-import { SHOP, makeRepo, waitFor } from "../src/testing.js";
+import { SHOP, makeRepo, trustRepo, waitFor } from "../src/testing.js";
 
 const FILES = {
   ...SHOP,
@@ -11,7 +11,9 @@ const FILES = {
 };
 
 test("tests run in the agent's own worktree after a turn; failures show and go back to the agent", async () => {
-  const core = await SynapseCore.open({ workspace: makeRepo(FILES), ephemeral: true });
+  const repo = makeRepo(FILES);
+  await trustRepo(repo);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   try {
     await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", start: true });
     const h = core.handlers();

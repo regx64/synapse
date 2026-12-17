@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { SynapseCore } from "../src/index.js";
-import { SHOP, gitOut, makeRepo, waitFor, write } from "../src/testing.js";
+import { SHOP, gitOut, makeRepo, trustRepo, waitFor, write } from "../src/testing.js";
 
 const FILES = {
   ...SHOP,
@@ -13,6 +13,7 @@ const FILES = {
 
 test("the merge queue merges agents' work one at a time, only when the tests pass", async () => {
   const repo = makeRepo(FILES);
+  await trustRepo(repo);
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   try {
     const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
@@ -58,6 +59,7 @@ test("the merge queue merges agents' work one at a time, only when the tests pas
 
 test("two agents in conflict do not hold each other back: the first merges, the second meets it", async () => {
   const repo = makeRepo(FILES);
+  await trustRepo(repo);
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   try {
     const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });

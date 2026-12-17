@@ -69,3 +69,21 @@ export class Cart {
 `,
   "package.json": `{ "name": "shop", "private": true }\n`,
 };
+
+/**
+ * Trusts the commands in a test repository's synapse.config.json, as the
+ * person would (`synapse trust`): written to its own .synapse/config.json.
+ */
+export async function trustRepo(repo: string): Promise<void> {
+  const { loadConfig } = await import("./config.js");
+  const u = (await loadConfig(repo)).untrustedCommands;
+  if (!u) return;
+  const file = path.join(repo, ".synapse", "config.json");
+  let local: Record<string, unknown> = {};
+  try {
+    local = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+  } catch {
+    /* none yet */
+  }
+  write(repo, ".synapse/config.json", JSON.stringify({ ...local, trustedRepoCommands: u.fingerprint }));
+}

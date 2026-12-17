@@ -954,6 +954,10 @@ export interface CoreMethods {
   /** Publishes this person's agents to the remote and fetches teammates'. Needs team mode enabled. */
   /** Turns team mode on for this clone (written to `.synapse/config.json`, which is not committed) and syncs. */
   "team.enable": { params: { name?: string; remote?: string }; result: TeamState };
+  /** Commands the repository's own config names (testCommand, setupCommand, preset commands) that are not run until the person trusts them. */
+  "config.untrustedCommands": { params: void; result: { fingerprint: string; commands: string[] } | null };
+  /** Trusts those commands as they are now; `fingerprint` is the one shown with them. Recorded in the person's own `.synapse/config.json`. */
+  "config.trustRepoCommands": { params: { fingerprint: string }; result: { commands: string[] } };
   "team.sync": { params: void; result: TeamState };
   /** Removes everything this person published from the remote. */
   "team.leave": { params: void; result: TeamState };
