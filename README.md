@@ -70,7 +70,8 @@ replaces only the UI. See [the plan](docs/plan.md).
   color, conflicts in the Problems panel, status bar, review panel) and a
   `synapse` CLI. Both are clients of the same core API.
 
-What is not built yet is listed in [docs/status.md](docs/status.md). New
+What is not built yet is listed in [docs/status.md](docs/status.md); what
+changed in each version, in [CHANGELOG.md](CHANGELOG.md). New
 here? Start with [getting started](docs/getting-started.md), then the
 [user guide](docs/user-guide.md).
 

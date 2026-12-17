@@ -1,6 +1,8 @@
 // Shared helpers for the fork build scripts. Node only, so they run on Linux, macOS and Windows CI.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,4 +64,15 @@ export function capture(cmd, args, opts = {}) {
 export function fail(msg) {
   console.error(`error: ${msg}`);
   process.exit(1);
+}
+
+/** Where the core serving `repo` writes its discovery file (as `discoveryPath` in @synapse/protocol). */
+export function discoveryFileFor(repo) {
+  let root = path.resolve(repo);
+  try {
+    root = fs.realpathSync.native(root);
+  } catch {
+    /* as given */
+  }
+  return path.join(os.homedir(), ".synapse", "run", `${createHash("sha1").update(root).digest("hex").slice(0, 16)}.json`);
 }

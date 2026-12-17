@@ -5,7 +5,7 @@
 //
 // Each run launches the app on a small git repository and records (ms from
 // launch): the window, the workbench (the editor's own didStartWorkbench mark),
-// synapse-core serving the repository (.synapse/core.json), and the home tab
+// synapse-core serving the repository (its discovery file), and the home tab
 // drawn. The first run uses a fresh profile (first start); the others reuse it
 // (warm start). Medians are printed. On Linux without a display: xvfb-run -a.
 //
@@ -18,7 +18,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { _electron as electron } from "playwright-core";
-import { findAppRoot } from "./lib.mjs";
+import { discoveryFileFor, findAppRoot } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name, def) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : def);
@@ -87,7 +87,7 @@ for (let i = 0; i < runs; i++) {
     await page.waitForSelector(".monaco-workbench", { timeout: 60_000 });
     r.workbench = Date.now() - t0;
     say(`run ${i + 1}: workbench`);
-    const core = path.join(repo, ".synapse", "core.json");
+    const core = discoveryFileFor(repo);
     const coreStart = fs.existsSync(core) ? fs.statSync(core).mtimeMs : 0;
     for (let k = 0; k < 3000 && r.core === undefined; k++) {
       if (fs.existsSync(core) && fs.statSync(core).mtimeMs > coreStart && fs.statSync(core).mtimeMs >= t0) r.core = Date.now() - t0;
@@ -111,7 +111,7 @@ for (let i = 0; i < runs; i++) {
   }
   // Stop the core, so every run starts it (as after a reboot).
   try {
-    const { pid } = JSON.parse(fs.readFileSync(path.join(repo, ".synapse", "core.json"), "utf8"));
+    const { pid } = JSON.parse(fs.readFileSync(discoveryFileFor(repo), "utf8"));
     if (pid) process.kill(pid);
   } catch {
     // not running

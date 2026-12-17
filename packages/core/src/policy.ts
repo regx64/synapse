@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import type { AgentPolicy, PermissionQuery, PolicyDecision } from "@synapse/protocol";
+import { synapseRunDir, type AgentPolicy, type PermissionQuery, type PolicyDecision } from "@synapse/protocol";
 import { realpathLoose } from "./util.js";
 
 /**
@@ -215,6 +215,8 @@ export function evaluateCommand(policy: AgentPolicy, command: string, cwd?: stri
     const value = plain.startsWith("-") ? (plain.includes("=") ? plain.slice(plain.indexOf("=") + 1) : "") : plain;
     const lexical = [value, value.includes(":") ? value.slice(value.lastIndexOf(":") + 1) : ""].filter(Boolean).map((v) => matchesAny(policy.protected, v)).find(Boolean);
     if (lexical) return { decision: "deny", rule: `protected: ${lexical}` };
+    // Synapse's own run folder holds the core's full-access token: never from an agent's shell.
+    if (/(^|[\\/=:~])\.synapse[\\/]run([\\/]|$)/.test(plain)) return { decision: "deny", rule: "Synapse's own files" };
     for (const p of wordPaths(word)) {
       if (p === undefined) {
         unknown ??= "a path the shell expands (wildcard, variable, ~)";
@@ -226,7 +228,9 @@ export function evaluateCommand(policy: AgentPolicy, command: string, cwd?: stri
       if (root) {
         // Resolved as the shell would, links included (a link in the worktree to ~/.ssh/id_rsa).
         // Words that are not paths (status, origin/main) resolve inside and change nothing.
-        const inside = path.relative(root, realpathLoose(path.resolve(root, p)));
+        const real = realpathLoose(path.resolve(root, p));
+        if (isUnder(realpathLoose(synapseRunDir()), real)) return { decision: "deny", rule: "Synapse's own files" };
+        const inside = path.relative(root, real);
         if (inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
           unknown ??= "a path outside the worktree";
           continue;
@@ -317,4 +321,9 @@ export function urlFromRawInput(raw: unknown): string | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const u = (raw as Record<string, unknown>).url;
   return typeof u === "string" ? u : undefined;
+}
+
+function isUnder(dir: string, p: string): boolean {
+  const rel = path.relative(dir, p);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
