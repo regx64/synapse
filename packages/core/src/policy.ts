@@ -199,6 +199,8 @@ export function evaluateCommand(policy: AgentPolicy, command: string, cwd?: stri
   // A word the shell expands later, or a path outside the worktree, cannot be
   // checked here: such a command asks instead of being allowed.
   let unknown: string | undefined;
+  // Both sides resolved the same way (Windows short names like RUNNER~1, macOS /var → /private/var).
+  const root = cwd ? realpathLoose(cwd) : undefined;
   for (const word of whole.split(" ")) {
     // As written first (cat ~/.ssh/id_rsa is denied, not just asked about).
     const plain = word.replace(/['"]/g, "").replace(/^(\d*|&)[<>]+&?/, "");
@@ -214,10 +216,10 @@ export function evaluateCommand(policy: AgentPolicy, command: string, cwd?: stri
       if (p === "/dev/null") continue;
       let rel = p;
       const escapes = path.isAbsolute(p) || p === ".." || p.startsWith("../") || p.startsWith("..\\") || /[\\/]\.\.([\\/]|$)/.test(p);
-      if (cwd) {
+      if (root) {
         // Resolved as the shell would, links included (a link in the worktree to ~/.ssh/id_rsa).
-        // Words that are not paths (status, origin/main, a URL) resolve inside and change nothing.
-        const inside = path.relative(cwd, realpathLoose(path.resolve(cwd, p)));
+        // Words that are not paths (status, origin/main) resolve inside and change nothing.
+        const inside = path.relative(root, realpathLoose(path.resolve(root, p)));
         if (inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
           unknown ??= "a path outside the worktree";
           continue;

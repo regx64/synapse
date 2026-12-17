@@ -121,7 +121,9 @@ test("protected files are found past quoting, options, links and paths outside t
   // Outside the worktree.
   assert.equal(evaluateCommand(p, "ls /etc", wt).decision, "ask");
   assert.equal(evaluateCommand(p, "ls ../../", wt).decision, "ask");
-  assert.equal(evaluateCommand(p, `ls ${path.join(wt, "src")}`, wt).decision, "allow", "an absolute path inside is fine");
+  // Forward slashes: in a shell, a backslash is an escape (Windows paths are written C:/… there).
+  const fwd = wt.split(path.sep).join("/");
+  assert.equal(evaluateCommand(p, `ls ${fwd}/src`, wt).decision, "allow", "an absolute path inside is fine");
   assert.equal(evaluateCommand(p, `ls ${path.join(wt, ".env")}`, wt).decision, "deny");
   assert.equal(evaluateCommand(p, "git log origin/main", wt).decision, "allow");
   assert.equal(evaluateCommand(p, "ls src > /dev/null", wt).decision, "allow");
