@@ -34,6 +34,8 @@ Agents
   agent prompt <id> <text...> [--wait]
   agent steer <id> <text...> [--now] guidance while it works: after this turn, or interrupt now
   agent cancel <id>
+  agent terminal <id>                Claude CLI agents: run the CLI here, in this terminal, with your own
+                                     CLI sign-in (the same conversation as the chat panel)
   diff <agent> [path]                what the agent changed, live (against its base)
   comment add <agent> <path>:<line>[-<end>] <text...> [--tell | --make-task]
                                      comment on its lines; --tell gives it to the agent, --make-task makes a task
@@ -253,6 +255,20 @@ async function run(c: SynapseClient, cmd: string, sub: string | undefined, rest:
         await c.call("agents.remove", { id, keepWorktree: !!v["keep-worktree"] });
         out({ removed: id }, () => `removed ${id}`);
         return 0;
+      }
+      if (action === "terminal") {
+        // Terminal mode: the CLI runs here; Synapse follows it through hooks until it exits.
+        const launch = await c.call("agents.openTerminal", { id });
+        const code = await new Promise<number>((resolve) => {
+          const child = spawn(launch.command, launch.args, { cwd: launch.cwd, env: { ...process.env, ...launch.env }, stdio: "inherit", shell: process.platform === "win32" });
+          child.on("error", (err) => {
+            process.stderr.write(`could not start ${launch.command}: ${err.message}\n`);
+            resolve(1);
+          });
+          child.on("exit", (code) => resolve(code ?? 0));
+        });
+        await c.call("agents.closeTerminal", { id }).catch(() => {});
+        return code;
       }
       if (action === "cancel") {
         await c.call("agents.cancel", { id });

@@ -48,8 +48,13 @@ export type AgentHandlers = { [M in Exclude<keyof AgentMethods, "agent.hello">]:
 
 /** Path of the Synapse MCP server script that agents start (bundled .mjs or compiled .js). */
 function mcpServerScript(): string | undefined {
+  return bundledScript("mcp-server");
+}
+
+/** A script that ships next to the core: `<name>.mjs` in the bundle, `<name>.js` in a build. */
+function bundledScript(name: string): string | undefined {
   const dir = path.dirname(fileURLToPath(import.meta.url));
-  for (const f of ["mcp-server.mjs", "mcp-server.js"]) if (fs.existsSync(path.join(dir, f))) return path.join(dir, f);
+  for (const f of [`${name}.mjs`, `${name}.js`]) if (fs.existsSync(path.join(dir, f))) return path.join(dir, f);
   return undefined;
 }
 
@@ -116,6 +121,7 @@ export class SynapseCore {
       mcpServerFor: (id) => this.mcpServerFor(id),
       checkEdit: (id, worktree, filePath, content, raw) => this.checkEdit(id, worktree, filePath, content, raw),
       trustedAgentSettings: () => this.config.trustedAgentSettings,
+      hookConnection: (id) => this.hookConnection(id),
       readNotice: (id, filePath) => this.claims.readNotice(id, filePath),
     });
     this.claims = new ClaimService(this.store, this.ownership, this.repoRoot, () => this.config.claims ?? "refuse");
@@ -188,6 +194,13 @@ export class SynapseCore {
   agentForToken(token: string): string | undefined {
     for (const [agentId, t] of this.agentTokens) if (t === token && this.store.getAgent(agentId)) return agentId;
     return undefined;
+  }
+
+  /** How the Claude CLI's hook script reaches this core as the agent (claude-hook.ts). */
+  private hookConnection(agentId: string): { socket: string; agentToken: string; hookScript: string; nodePath: string } | undefined {
+    const script = bundledScript("claude-hook");
+    if (!script || !this.socket) return undefined;
+    return { socket: this.socket, agentToken: this.agentToken(agentId), hookScript: script, nodePath: process.execPath };
   }
 
   private mcpServerFor(agentId: string): AcpMcpServerStdio | undefined {
@@ -420,6 +433,8 @@ export class SynapseCore {
       "agents.start": (p) => this.agents.start(req(p, "id")),
       "agents.stop": (p) => this.agents.stop(req(p, "id")),
       "agents.restart": (p) => this.agents.restart(req(p, "id")),
+      "agents.openTerminal": (p) => this.agents.openTerminal(req(p, "id"), !!p.typesPrompts),
+      "agents.closeTerminal": (p) => this.agents.closeTerminal(req(p, "id")),
       "agents.steer": (p) => this.agents.steer(req(p, "id"), req(p, "text"), p.mode ?? "next"),
       "agents.diff": (p) => this.comments.diff(req(p, "id"), p.path),
       "agents.test": (p) => this.agentTests.runNow(req(p, "id")),
@@ -561,6 +576,7 @@ export class SynapseCore {
       "agent.decisions": () => this.collab.listDecisions().filter((d) => d.status === "accepted"),
       "agent.proposeDecision": (p) => this.collab.addDecision(agentId, p),
       "agent.completeTask": (p) => this.collab.agentCompleteTask(agentId, req(p, "taskId"), p.summary ?? ""),
+      "agent.hook": (p) => this.agents.onHook(agentId, p),
     };
   }
 

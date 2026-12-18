@@ -83,6 +83,16 @@
         "category": "Synapse"
       },
       {
+        "command": "synapse.openAgentTerminal",
+        "title": "%cmd.openAgentTerminal%",
+        "category": "Synapse"
+      },
+      {
+        "command": "synapse.closeAgentTerminal",
+        "title": "%cmd.closeAgentTerminal%",
+        "category": "Synapse"
+      },
+      {
         "command": "synapse.removeAgent",
         "title": "%cmd.removeAgent%",
         "category": "Synapse"

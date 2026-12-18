@@ -27,6 +27,11 @@ IDE로 옮깁니다. 협업 로직은 VS Code와 분리된 **synapse-core**(별�
 - **ACP로 에이전트 연결.** Claude(Claude Agent SDK 기반 ACP 어댑터), Codex
   프리셋과 임의의 ACP 명령을 지원합니다. 모델 비용은 사용자 본인의 API 키나
   계정으로 냅니다([에이전트 약관](docs/agent-terms.md), 영문).
+- **내 Claude CLI 그대로.** Claude CLI 프리셋은 사용자가 설치한 `claude`를
+  내 설정, 스킬, 플러그인과 함께 실행합니다. Synapse가 붙인 hooks로 모든 도구
+  사용이 에이전트의 권한 정책과 승인을 거칩니다. 채팅 패널(API 키)에서 돌리거나
+  에디터 터미널에서 돌릴 수 있고, 터미널에서는 CLI 자체 로그인을 씁니다. 같은
+  대화를 이어 가며 둘 사이를 오갈 수 있습니다.
 - **심볼 단위 소유권.** tree-sitter(TypeScript, JavaScript, Python, Go, Rust,
   Java)로 각 에이전트가 바꾸는 함수, 메서드, 클래스를 추적합니다. 커밋하지 않은
   파일과 새 파일도 포함합니다.

@@ -31,6 +31,22 @@ const BUILTIN: PresetInfo[] = [
     },
   },
   {
+    id: "claude-cli",
+    name: "Claude (CLI)",
+    command: "claude",
+    args: [],
+    color: "#e4e4e7",
+    transport: "claude-cli",
+    notes:
+      "Your own Claude CLI (`claude` on PATH), followed through its hooks: each tool use goes through this agent's policy and approvals. In the chat panel it needs your own API key (ANTHROPIC_API_KEY, or Bedrock / Vertex AI credentials). \"Open in terminal\" runs the same conversation in an editor terminal, where you talk to the CLI directly, signed in however the CLI is; Synapse passes it no credentials there (see docs/agent-terms.md).",
+    // The chat panel runs the CLI under Synapse, as the Agent SDK does: API keys only, as for the Claude preset.
+    requiresEnv: {
+      anyOf: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"],
+      reason:
+        "In the chat panel Synapse runs the Claude CLI itself, so Anthropic's terms for third-party tools apply: API-key authentication, not a Claude subscription login. Set ANTHROPIC_API_KEY (from the Claude Console), or CLAUDE_CODE_USE_BEDROCK / CLAUDE_CODE_USE_VERTEX with that provider's credentials. To use your own CLI sign-in, open the agent in a terminal instead.",
+    },
+  },
+  {
     id: "codex",
     name: "Codex",
     command: "npx",

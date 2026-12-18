@@ -30,6 +30,11 @@ replaces only the UI. See [the plan](docs/plan.md).
   client. Presets for Claude (its ACP adapter, on the Claude Agent SDK) and
   Codex, plus any ACP command. You use your own API keys or accounts; see
   [agent terms](docs/agent-terms.md).
+- **Your own Claude CLI.** The Claude CLI preset runs the `claude` you
+  installed, with your settings, skills and plugins; Synapse's hooks put each
+  tool use through the agent's policy and approvals. It runs in the chat panel
+  (API key) or in an editor terminal, where it uses the CLI's own sign-in, and
+  switches between them in the same conversation.
 - **Ownership down to the symbol.** tree-sitter (TypeScript, JavaScript,
   Python, Go, Rust, Java) records which functions, methods and classes each
   agent is changing, including uncommitted and untracked files.

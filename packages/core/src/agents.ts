@@ -5,6 +5,8 @@ import * as path from "node:path";
 import type { AddAgentParams, AgentIcon, AgentPayer, AgentPolicy, AgentState, TurnUsage, UsageCost, Approval, AuditEntry, Guidance, PermissionQuery, PolicyDecision, PresetInfo, ToolCallSummary, TurnPurpose, WorktreeInfo } from "@synapse/protocol";
 import { AGENT_ICONS, CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import { AcpAgentProcess, type AcpMcpServerStdio, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpPlanUpdate, type AcpSessionUpdate, type AcpToolCallUpdate } from "./acp.js";
+import { ClaudeCliProcess, claudeCliArgs, lastAssistantText, newCliSessionId, rawInputOf, toolClass, toolKindOf, toolLocations, toolPath, toolTitle, writeClaudeCliFiles, type ClaudeCliFiles } from "./claude-cli.js";
+import type { HookCall, TerminalLaunch } from "@synapse/protocol";
 import type { StateStore } from "./store.js";
 import type { WorktreeManager } from "./worktrees.js";
 import { AGENT_COLORS, AGENT_ID_RE, debounce, isInside, nowIso, randomId, realpathLoose, shortHash, toPosix, truncateTail } from "./util.js";
@@ -42,7 +44,12 @@ export interface AgentManagerDeps {
   readNotice?: (agentId: string, filePath: string) => Promise<string | undefined>;
   /** The repository's agent CLI settings files the person trusted (path → blob id), if any (config.ts). */
   trustedAgentSettings?: () => Record<string, string> | undefined;
+  /** How the Claude CLI's hook script reaches the core as this agent, if it can. */
+  hookConnection?: (agentId: string) => { socket: string; agentToken: string; hookScript: string; nodePath: string } | undefined;
 }
+
+/** An agent's running process: an ACP agent, or the Claude CLI in stream-json mode. */
+type AgentProc = AcpAgentProcess | ClaudeCliProcess;
 
 /** Credentials agents read from their environment, most specific first: what each one bills. */
 const CREDENTIALS: { variable: string; kind: AgentPayer["kind"]; label: string }[] = [
@@ -58,6 +65,7 @@ const CREDENTIALS: { variable: string; kind: AgentPayer["kind"]; label: string }
 /** Which credentials each preset's agent reads (others it ignores). */
 const PRESET_CREDENTIALS: Record<string, string[]> = {
   claude: ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_API_KEY"],
+  "claude-cli": ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_API_KEY"],
   codex: ["CODEX_API_KEY", "OPENAI_API_KEY"],
   gemini: ["GOOGLE_GENAI_USE_VERTEXAI", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
 };
@@ -113,7 +121,11 @@ const EDIT_KINDS = new Set(["edit", "delete", "move"]);
  * routed to the person as approvals, and session updates mapped to state.
  */
 export class AgentManager {
-  private readonly procs = new Map<string, AcpAgentProcess>();
+  private readonly procs = new Map<string, AgentProc>();
+  /** Terminal-mode turns Synapse typed in itself (the prompt hook that follows is not a new turn). */
+  private readonly typedPrompts = new Set<string>();
+  /** Terminal-mode agents whose terminal is an editor's, which types Synapse's prompts in. */
+  private readonly terminalTypes = new Set<string>();
   /** Agents whose turn end is handled by a takeover, not by the task graph. */
   private readonly takingOver = new Set<string>();
   private readonly turnWaiters = new Map<string, (() => void)[]>();
@@ -228,6 +240,7 @@ export class AgentManager {
   async start(id: string): Promise<AgentState> {
     const agent = this.require(id);
     if (this.procs.get(id)?.running) return this.store.listAgents().find((a) => a.id === id)!;
+    if (agent.mode === "terminal") throw new RpcError(ErrorCodes.Conflict, `${agent.name} runs in a terminal. Close the terminal to bring it back to the chat panel.`);
     if (!fs.existsSync(agent.worktree.path)) {
       // The worktree was removed outside Synapse; recreate it.
       const wt = await this.deps.worktrees.create(id, agent.worktree.baseRef);
@@ -246,8 +259,8 @@ export class AgentManager {
     let sessionMeta: Record<string, unknown> | undefined;
     if (untrusted.length) {
       const what = untrusted.join(", ");
-      if (agent.preset === "claude") {
-        sessionMeta = { claudeCode: { options: { settingSources: ["user"] } } };
+      if (agent.preset === "claude" || this.isClaudeCli(agent)) {
+        if (agent.preset === "claude") sessionMeta = { claudeCode: { options: { settingSources: ["user"] } } };
         const message = `${agent.name} runs without this repository's ${what} (hooks, MCP servers, permission rules) and its CLAUDE.md, until you trust them ("Synapse: Trust This Repository's Commands", or \`synapse trust\`).`;
         this.deps.log(`warning: ${message}`);
         this.store.emitEvent("core.log", { level: "warning", message });
@@ -258,24 +271,42 @@ export class AgentManager {
       }
     }
     Object.assign(env, presetRuntimeEnv(agent.preset, this.store.repoRoot, id));
-    this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
-    const proc = new AcpAgentProcess(
-      {
-        command: agent.command,
-        args: agent.args,
-        cwd: agent.worktree.path,
-        env,
-        clientVersion: CORE_API_VERSION,
-        label: agent.name,
-        sessionMeta,
-      },
-      {
-        readTextFile: (p) => this.readTextFile(id, p),
-        writeTextFile: (p) => this.writeTextFile(id, p),
-        requestPermission: (p) => this.requestPermission(id, p),
-        sessionUpdate: (p) => this.onSessionUpdate(id, p.update),
-      },
-    );
+    let proc: AgentProc;
+    if (this.isClaudeCli(agent)) {
+      const files = this.claudeCliFiles(id);
+      // A conversation the CLI has confirmed is continued; otherwise a new one.
+      const sessionId = agent.cliSessionId ?? newCliSessionId();
+      const args = claudeCliArgs({ files, session: agent.cliSessionId ? { resume: sessionId } : { create: sessionId }, userSettingsOnly: untrusted.length > 0, mode: "chat" });
+      this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
+      const cost = agent.usage?.cost;
+      const cli = new ClaudeCliProcess(
+        { command: agent.command, args: [...agent.args, ...args], cwd: agent.worktree.path, env, label: agent.name, sessionId, costBefore: cost?.currency === "USD" ? cost.amount : undefined },
+        { sessionUpdate: (p) => this.onSessionUpdate(id, p.update) },
+      );
+      cli.on("session", (sid: string) => {
+        if (this.store.getAgent(id) && this.store.getAgent(id)!.cliSessionId !== sid) this.store.updateAgent(id, { cliSessionId: sid });
+      });
+      proc = cli;
+    } else {
+      this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
+      proc = new AcpAgentProcess(
+        {
+          command: agent.command,
+          args: agent.args,
+          cwd: agent.worktree.path,
+          env,
+          clientVersion: CORE_API_VERSION,
+          label: agent.name,
+          sessionMeta,
+        },
+        {
+          readTextFile: (p) => this.readTextFile(id, p),
+          writeTextFile: (p) => this.writeTextFile(id, p),
+          requestPermission: (p) => this.requestPermission(id, p),
+          sessionUpdate: (p) => this.onSessionUpdate(id, p.update),
+        },
+      );
+    }
     this.procs.set(id, proc);
     proc.on("stderr", (text: string) => {
       this.store.emitEvent("agent.output", { agentId: id, kind: "stderr", text: redact(text) });
@@ -313,7 +344,12 @@ export class AgentManager {
   }
 
   async stop(id: string): Promise<AgentState> {
-    this.require(id);
+    const agent = this.require(id);
+    if (agent.mode === "terminal") {
+      // The editor owns the terminal: it is asked to close it.
+      this.store.emitEvent("agent.terminalInput", { agentId: id, text: "", close: true });
+      return this.closeTerminal(id);
+    }
     const proc = this.procs.get(id);
     const inTurn = this.inTurn(id);
     this.procs.delete(id);
@@ -357,6 +393,7 @@ export class AgentManager {
   /** @param purpose why Synapse sends this prompt (absent: the person's own) */
   prompt(id: string, text: string, purpose?: TurnPurpose, by?: Guidance["by"]): void {
     const agent = this.require(id);
+    if (agent.mode === "terminal") return this.promptTerminal(id, text, purpose, by);
     const proc = this.procs.get(id);
     if (!proc?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
     if (agent.status === "working" || agent.status === "awaiting-approval") {
@@ -377,7 +414,7 @@ export class AgentManager {
   private readonly startingTurns = new Set<string>();
   private readonly cancelledBeforeStart = new Set<string>();
 
-  private runTurn(id: string, proc: AcpAgentProcess, text: string): void {
+  private runTurn(id: string, proc: AgentProc, text: string): void {
     // A checkpoint first, so the person can rewind the agent to before this turn.
     this.startingTurns.add(id);
     this.checkpoint(id)
@@ -431,7 +468,7 @@ export class AgentManager {
     if (!t) throw new RpcError(ErrorCodes.InvalidParams, "Guidance needs some text");
     if (t.length > MAX_GUIDANCE) throw new RpcError(ErrorCodes.InvalidParams, `Guidance is limited to ${MAX_GUIDANCE} characters`);
     if (mode !== "now" && mode !== "next") throw new RpcError(ErrorCodes.InvalidParams, `Unknown mode "${mode}"`);
-    if (!this.procs.get(id)?.running) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
+    if (!this.isRunning(id)) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is not running. Start it first.`);
     if (this.takingOver.has(id)) throw new RpcError(ErrorCodes.Conflict, `${agent.name}'s work is being handed over`);
     if (agent.status !== "working" && agent.status !== "awaiting-approval") {
       this.prompt(id, t, undefined, by);
@@ -484,7 +521,7 @@ export class AgentManager {
     return this.store.getAgent(id)!;
   }
 
-  private endTurn(id: string, proc: AcpAgentProcess, stopReason: string, error?: string): void {
+  private endTurn(id: string, proc: AgentProc, stopReason: string, error?: string): void {
     const agent = this.store.getAgent(id);
     if (!agent || this.procs.get(id) !== proc) return;
     // Out of usage: the person can hand the work to another agent (alerts.ts).
@@ -538,6 +575,8 @@ export class AgentManager {
     if (!keepGuidance && agent.guidance?.length) this.store.updateAgent(id, { guidance: undefined });
     // A turn still taking its checkpoint has not reached the agent: stop it there.
     if (this.startingTurns.has(id)) this.cancelledBeforeStart.add(id);
+    // In a terminal, Escape interrupts the CLI's turn.
+    if (agent.mode === "terminal" && this.inTurn(id)) this.store.emitEvent("agent.terminalInput", { agentId: id, text: "\u001b", raw: true });
     this.procs.get(id)?.cancel();
     this.cancelPermissions(id);
   }
@@ -680,11 +719,236 @@ export class AgentManager {
   }
 
   async shutdown(): Promise<void> {
+    for (const a of this.store.listAgents()) if (a.mode === "terminal") this.closeTerminal(a.id);
     await Promise.all([...this.procs.keys()].map((id) => this.stop(id).catch(() => {})));
   }
 
   isRunning(id: string): boolean {
-    return !!this.procs.get(id)?.running;
+    if (this.procs.get(id)?.running) return true;
+    const a = this.store.getAgent(id);
+    return a?.mode === "terminal" && a.status !== "stopped" && a.status !== "error";
+  }
+
+  // -------------------------------------------------------------------------
+  // The Claude CLI (claude-cli.ts): chat mode under Synapse, or terminal mode
+
+  private isClaudeCli(agent: Pick<AgentState, "preset">): boolean {
+    return this.deps.presets().find((p) => p.id === agent.preset)?.transport === "claude-cli";
+  }
+
+  /** Writes the CLI's hook settings and MCP config into the agent's own home. */
+  private claudeCliFiles(id: string): ClaudeCliFiles {
+    const conn = this.deps.hookConnection?.(id);
+    if (!conn) throw new RpcError(ErrorCodes.InternalError, "Synapse's Claude CLI hook script is not available in this build");
+    return writeClaudeCliFiles(path.join(agentHome(this.store.repoRoot, id), "claude"), { ...conn, mcp: this.deps.mcpServerFor?.(id) });
+  }
+
+  /**
+   * Moves a Claude CLI agent to an editor terminal: its chat-mode CLI stops,
+   * and the editor starts the CLI with this, resuming the same conversation.
+   * The CLI uses its own sign-in there; the agent's stored credentials are
+   * not passed (agent-terms.md).
+   */
+  async openTerminal(id: string, typesPrompts = false): Promise<TerminalLaunch> {
+    const agent = this.require(id);
+    if (!this.isClaudeCli(agent)) throw new RpcError(ErrorCodes.InvalidParams, `${agent.name} is not a Claude CLI agent; only those can run in a terminal`);
+    if (this.inTurn(id)) throw new RpcError(ErrorCodes.Conflict, `${agent.name} is in a turn; wait for it to end or stop it first`);
+    if (this.procs.get(id)) await this.stop(id);
+    if (!fs.existsSync(agent.worktree.path)) {
+      const wt = await this.deps.worktrees.create(id, agent.worktree.baseRef);
+      this.store.updateAgent(id, { worktree: wt });
+    }
+    const a = this.require(id);
+    const untrusted = await this.untrustedAgentSettings(a.preset, a.worktree.path);
+    const files = this.claudeCliFiles(id);
+    const sessionId = a.cliSessionId ?? newCliSessionId();
+    const args = claudeCliArgs({ files, session: a.cliSessionId ? { resume: sessionId } : { create: sessionId }, userSettingsOnly: untrusted.length > 0, mode: "terminal" });
+    this.store.updateAgent(id, {
+      mode: "terminal",
+      status: "idle",
+      error: undefined,
+      sessionId: undefined,
+      payer: { kind: "sign-in", label: "the Claude CLI's own sign-in" },
+    });
+    this.watch(id, a.worktree.path);
+    if (typesPrompts) this.terminalTypes.add(id);
+    else this.terminalTypes.delete(id);
+    if (untrusted.length) {
+      const message = `${a.name} runs without this repository's ${untrusted.join(", ")} and its CLAUDE.md, until you trust them ("Synapse: Trust This Repository's Commands", or \`synapse trust\`).`;
+      this.store.emitEvent("core.log", { level: "warning", message });
+    }
+    return { name: `Synapse: ${a.name}`, command: a.command, args: [...a.args, ...args], cwd: a.worktree.path, env: { SYNAPSE_AGENT_ID: id } };
+  }
+
+  /** The terminal closed, or the person moves the agent back: chat mode, stopped. */
+  closeTerminal(id: string): AgentState {
+    const agent = this.require(id);
+    if (agent.mode !== "terminal") return agent;
+    const inTurn = this.inTurn(id);
+    this.cancelPermissions(id);
+    this.unwatch(id);
+    this.typedPrompts.delete(id);
+    this.terminalTypes.delete(id);
+    const next = this.store.updateAgent(id, { mode: undefined, status: "stopped", payer: undefined })!;
+    this.abandonTurn(id, inTurn, "cancelled");
+    return this.store.getAgent(id) ?? next;
+  }
+
+  /** A prompt for an agent in a terminal: the editor types it there. Busy: it waits as guidance. */
+  private promptTerminal(id: string, text: string, purpose?: TurnPurpose, by?: Guidance["by"]): void {
+    const agent = this.require(id);
+    if (agent.status === "stopped" || agent.status === "error") throw new RpcError(ErrorCodes.Conflict, `${agent.name}'s terminal is not open`);
+    if (this.inTurn(id)) throw new RpcError(ErrorCodes.Conflict, `Agent "${id}" is busy with another turn`);
+    if (!this.terminalTypes.has(id)) {
+      // Nobody can type it in (a terminal of its own, from `synapse agent terminal`): it waits for the next turn.
+      this.store.updateAgent(id, { guidance: [...(agent.guidance ?? []), { text, mode: "next", at: nowIso(), ...(by ? { by } : {}) }] });
+      this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "guidance", mode: "next", guidance: text, ...(by ? { by } : {}), text: `waiting for the next turn in the terminal: ${text}` });
+      return;
+    }
+    const pending = agent.guidance ?? [];
+    const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
+    this.beginTerminalTurn(id, full, purpose, by, true);
+    this.typedPrompts.add(id);
+    this.store.emitEvent("agent.terminalInput", { agentId: id, text: full });
+  }
+
+  /** @param guidanceGiven the prompt already carries the waiting guidance (else it waits for the turn's end) */
+  private beginTerminalTurn(id: string, prompt: string, purpose?: TurnPurpose, by?: Guidance["by"], guidanceGiven = false): void {
+    const agent = this.require(id);
+    this.afterTool.delete(id);
+    this.costAtTurnStart.set(id, agent.usage?.cost);
+    this.store.updateAgent(id, { status: "working", turn: { prompt, startedAt: nowIso(), purpose }, ...(guidanceGiven ? { guidance: undefined } : {}), lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${prompt}`, ...(by ? { by } : {}) });
+    void this.checkpoint(id).catch((err: Error) => this.deps.log(`checkpoint for ${id} failed: ${err.message}`));
+  }
+
+  /** Guidance waiting for this agent, given now: it is cleared and the turn counts as steered. */
+  private takeGuidance(id: string, interrupted: boolean): string | undefined {
+    const agent = this.store.getAgent(id);
+    const guidance = agent?.guidance ?? [];
+    if (!agent || !guidance.length) return undefined;
+    const text = guidanceBlock(guidance, interrupted);
+    const turn = agent.turn;
+    this.store.updateAgent(id, { guidance: undefined, ...(turn ? { turn: { ...turn, steered: (turn.steered ?? 0) + 1 } } : {}) });
+    const bySynapse = guidance.every((g) => g.by === "synapse");
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "followup", text: `> ${text}`, ...(bySynapse ? { by: "synapse" as const } : {}) });
+    return text;
+  }
+
+  /**
+   * One Claude CLI hook (claude-hook.ts → agent.hook). Returns the hook's
+   * output: for PreToolUse, allow or deny (never left to the CLI); for Stop
+   * in a terminal, "block" when guidance is waiting, so the CLI continues
+   * with it.
+   */
+  async onHook(id: string, call: HookCall): Promise<Record<string, unknown>> {
+    const agent = this.store.getAgent(id);
+    if (!agent || !this.isClaudeCli(agent)) return {};
+    const payload = (call?.payload ?? {}) as Record<string, any>;
+    const terminal = agent.mode === "terminal";
+    switch (call?.event) {
+      case "SessionStart": {
+        if (typeof payload.session_id === "string" && payload.session_id !== agent.cliSessionId) this.store.updateAgent(id, { cliSessionId: payload.session_id });
+        return {};
+      }
+      case "UserPromptSubmit": {
+        if (!terminal) return {};
+        if (this.typedPrompts.delete(id) && this.inTurn(id)) return {};
+        if (!this.inTurn(id)) this.beginTerminalTurn(id, String(payload.prompt ?? ""));
+        return {};
+      }
+      case "PreToolUse":
+        return this.preToolUse(id, payload, terminal);
+      case "PostToolUse": {
+        const name = String(payload.tool_name ?? "");
+        const toolCallId = String(payload.tool_use_id ?? "");
+        if (terminal && toolCallId) {
+          const failed = !!(payload.tool_response && typeof payload.tool_response === "object" && (payload.tool_response.is_error || payload.tool_response.error));
+          this.onSessionUpdate(id, { sessionUpdate: "tool_call_update", toolCallId, status: failed ? "failed" : "completed" });
+        }
+        if (["edit", "execute"].includes(toolKindOf(name))) this.deps.onFilesChanged(id);
+        return {};
+      }
+      case "Stop": {
+        if (!terminal) return {};
+        const guidance = this.takeGuidance(id, false);
+        if (guidance) return { decision: "block", reason: guidance };
+        // What the CLI said, for the board and the usage-limit check: only from its own transcript folder.
+        const tp = typeof payload.transcript_path === "string" ? payload.transcript_path : "";
+        if (tp && isInside(path.join(os.homedir(), ".claude"), realpathLoose(tp))) {
+          const said = lastAssistantText(tp);
+          if (said) {
+            this.store.updateAgent(id, { lastMessage: truncateTail(said, MAX_MESSAGE_TAIL) });
+            this.store.emitEvent("agent.output", { agentId: id, kind: "message", text: said });
+          }
+        }
+        if (this.inTurn(id)) this.endTerminalTurn(id);
+        return {};
+      }
+      default:
+        return {};
+    }
+  }
+
+  private async preToolUse(id: string, payload: Record<string, any>, terminal: boolean): Promise<Record<string, unknown>> {
+    const name = String(payload.tool_name ?? "");
+    const input = (payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : {}) as Record<string, unknown>;
+    const toolCallId = String(payload.tool_use_id ?? randomId("tu"));
+    const decide = (allow: boolean, reason?: string) => ({
+      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: allow ? "allow" : "deny", ...(reason ? { permissionDecisionReason: reason } : {}) },
+    });
+    if (terminal) {
+      this.onSessionUpdate(id, { sessionUpdate: "tool_call", toolCallId, title: toolTitle(name, input), kind: toolKindOf(name), status: "in_progress", rawInput: rawInputOf(name, input), locations: toolLocations(input) });
+      // Guidance "now": the CLI cannot be interrupted from here, so the next tool use carries it.
+      if (this.store.getAgent(id)?.guidance?.some((g) => g.mode === "now")) {
+        const text = this.takeGuidance(id, true);
+        if (text) return decide(false, text);
+      }
+    }
+    const cls = toolClass(name);
+    if (cls === "inert") return decide(true);
+    if (cls === "read") {
+      const p = toolPath(input);
+      if (!p) return decide(true);
+      try {
+        const abs = this.resolveAgentPath(id, p, "read");
+        if (name === "Read") this.noticeRead(id, abs);
+      } catch (err) {
+        return decide(false, (err as Error).message);
+      }
+      return decide(true);
+    }
+    const req: AcpPermissionRequest = {
+      sessionId: this.store.getAgent(id)?.cliSessionId ?? "",
+      toolCall: { toolCallId, title: toolTitle(name, input), kind: toolKindOf(name), rawInput: rawInputOf(name, input), locations: toolLocations(input) },
+      options: [
+        { optionId: "allow", name: "Allow", kind: "allow_once" },
+        { optionId: "reject", name: "Reject", kind: "reject_once" },
+      ],
+    };
+    const { outcome, reason } = await this.requestPermission(id, req);
+    if (outcome.outcome === "selected" && outcome.optionId === "allow") return decide(true);
+    return decide(false, reason ?? (outcome.outcome === "cancelled" ? "Synapse stopped this tool use." : "The person said no to this tool use."));
+  }
+
+  /** A terminal turn ended (Stop hook): the same bookkeeping as a chat turn's end. */
+  private endTerminalTurn(id: string): void {
+    const agent = this.require(id);
+    const turnUsage: TurnUsage | undefined = (() => {
+      const cost = costDelta(this.costAtTurnStart.get(id), agent.usage?.cost);
+      return cost ? { cost } : undefined;
+    })();
+    const limit = usageLimitIn((this.store.getAgent(id)?.lastMessage ?? "").slice(-600));
+    this.store.updateAgent(id, {
+      status: "idle",
+      turn: agent.turn ? { ...agent.turn, endedAt: nowIso(), stopReason: "end_turn", usage: turnUsage } : undefined,
+      usageLimit: limit ? { at: nowIso(), detail: limit, savedAt: this.store.getOwnership(id)?.updatedAt } : undefined,
+    });
+    this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "end", stopReason: "end_turn", text: "turn ended: end_turn" });
+    this.deps.onFilesChanged(id);
+    this.releaseWaiters(id);
+    if (this.takingOver.has(id)) return;
+    this.deps.onTurnEnd?.(id, "end_turn");
   }
 
   // -------------------------------------------------------------------------
@@ -783,7 +1047,7 @@ export class AgentManager {
     return null;
   }
 
-  private async requestPermission(agentId: string, req: AcpPermissionRequest): Promise<{ outcome: AcpPermissionOutcome }> {
+  private async requestPermission(agentId: string, req: AcpPermissionRequest): Promise<{ outcome: AcpPermissionOutcome; reason?: string }> {
     const id = randomId("ap");
     const tc = req.toolCall ?? { toolCallId: "?" };
     this.askedToolCalls.add(`${agentId}:${tc.toolCallId}`);
@@ -831,7 +1095,7 @@ export class AgentManager {
             this.deps.log(`could not tell ${agentId} why its edit was stopped: ${(err as Error).message}`);
           }
         }, 0);
-        return { outcome: reject ? { outcome: "selected", optionId: reject.optionId } : { outcome: "cancelled" } };
+        return { outcome: reject ? { outcome: "selected", optionId: reject.optionId } : { outcome: "cancelled" }, reason: edit.message };
       }
       if (edit.action === "ask") {
         verdict = { decision: "ask", rule: "claim" };
@@ -845,7 +1109,7 @@ export class AgentManager {
       const option = options.find((o) => o.kind === `${want}_once`) ?? options.find((o) => o.kind.startsWith(want));
       if (option || verdict.decision === "deny") {
         this.audit(agentId, { ...auditBase, outcome: verdict.decision === "allow" ? "allowed" : "denied", by: "policy", rule: verdict.rule });
-        return Promise.resolve({ outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } });
+        return Promise.resolve({ outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" }, reason: verdict.decision === "deny" ? `Denied by this agent's policy (${verdict.rule})` : undefined });
       }
     }
     this.audit(agentId, { ...auditBase, outcome: "asked", by: "policy", rule: verdict.rule });
