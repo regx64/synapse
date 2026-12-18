@@ -1,6 +1,6 @@
 ---
-// A quiet field of nodes: grey neurons, three agent-coloured ones, and
-// signals that travel along the links between them.
+// The Synapse mark (a hub and three agents) drawn as an ordered-dither dot
+// matrix, with a slow drifting texture and signals running along the links.
 ---
 
 <canvas class="field" data-field aria-hidden="true"></canvas>
@@ -10,11 +10,32 @@
   if (canvas) {
     const ctx = canvas.getContext("2d")!;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    type Node = { x: number; y: number; vx: number; vy: number; r: number; c: string | null; phase: number };
-    type Pulse = { a: number; b: number; t: number; speed: number; c: string };
-    let nodes: Node[] = [];
-    let pulses: Pulse[] = [];
-    let w = 0, h = 0, dpr = 1, raf = 0, visible = true;
+    const CELL = 5;
+    const DOT = 2;
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+
+    // The mark in its 1024 box (resources/icons/mark.svg).
+    const HUB = { x: 512, y: 488, r: 88 };
+    const NODES = [
+      { x: 318, y: 296, r: 72 },
+      { x: 706, y: 296, r: 72 },
+      { x: 512, y: 736, r: 72 },
+    ];
+    const LINKS = [
+      [HUB, { x: 424, y: 362 }, { x: 322, y: 300 }],
+      [HUB, { x: 616, y: 370 }, { x: 702, y: 300 }],
+      [HUB, { x: 522, y: 620 }, { x: 512, y: 730 }],
+    ] as const;
+    const quad = (l: (typeof LINKS)[number], t: number) => ({
+      x: (1 - t) ** 2 * l[0].x + 2 * (1 - t) * t * l[1].x + t * t * l[2].x,
+      y: (1 - t) ** 2 * l[0].y + 2 * (1 - t) * t * l[1].y + t * t * l[2].y,
+    });
+    const linkPts = LINKS.map((l) => Array.from({ length: 24 }, (_, i) => quad(l, i / 23)));
+
+    let cols = 0, rows = 0, w = 0, h = 0, dpr = 1, raf = 0, visible = true;
+    let base = new Float32Array(0);
+    let owner = new Int8Array(0); // -1 grey, 0..2 agent
+    let scale = 1, ox = 0, oy = 0;
     const colors = { fg: "#fff", a: ["#ff7a59", "#34d399", "#60a5fa"] };
 
     const readColors = () => {
@@ -23,84 +44,96 @@
       colors.a = ["--a1", "--a2", "--a3"].map((v) => cs.getPropertyValue(v).trim());
     };
 
-    const resize = () => {
-      dpr = Math.min(devicePixelRatio || 1, 2);
-      const rect = canvas.getBoundingClientRect();
-      w = rect.width; h = rect.height;
-      canvas.width = w * dpr; canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(90, (w * h) / 16000));
-      nodes = Array.from({ length: count }, (_, i) => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.18,
-        vy: (Math.random() - 0.5) * 0.18,
-        r: Math.random() * 1.2 + 0.8,
-        c: i < 3 ? colors.a[i] : null,
-        phase: Math.random() * Math.PI * 2,
-      }));
-      nodes.slice(0, 3).forEach((n) => (n.r = 3));
-      pulses = [];
+    const smooth = (e0: number, e1: number, x: number) => {
+      const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
     };
 
-    const LINK = 150;
-    const draw = (time: number) => {
-      ctx.clearRect(0, 0, w, h);
-      for (const n of nodes) {
-        if (!reduce) {
-          n.x += n.vx; n.y += n.vy;
-          if (n.x < -20) n.x = w + 20; if (n.x > w + 20) n.x = -20;
-          if (n.y < -20) n.y = h + 20; if (n.y > h + 20) n.y = -20;
-        }
-      }
-      ctx.lineWidth = 1;
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const a = nodes[i], b = nodes[j];
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < LINK) {
-            ctx.globalAlpha = (1 - d / LINK) * 0.16;
-            ctx.strokeStyle = colors.fg;
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-            if (!reduce && pulses.length < 14 && Math.random() < 0.0009 && (a.c || b.c)) {
-              const from = a.c ? i : j, to = a.c ? j : i;
-              pulses.push({ a: from, b: to, t: 0, speed: 0.008 + Math.random() * 0.01, c: nodes[from].c! });
-            }
+    const build = () => {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      const r = canvas.getBoundingClientRect();
+      w = r.width; h = r.height;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil(w / CELL); rows = Math.ceil(h / CELL);
+      base = new Float32Array(cols * rows);
+      owner = new Int8Array(cols * rows).fill(-1);
+      // Large enough that the agents sit near the frame's corners and the
+      // hub sits behind the headline.
+      scale = Math.max(0.45, Math.min((w * 0.36) / 194, (h * 0.42) / 192));
+      ox = w / 2 - 512 * scale;
+      oy = h * 0.5 - 488 * scale;
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const mx = (i * CELL - ox) / scale, my = (j * CELL - oy) / scale;
+          let v = 0, who = -1;
+          const dh = Math.hypot(mx - HUB.x, my - HUB.y);
+          v = Math.max(v, 0.62 * (1 - smooth(HUB.r * 0.6, HUB.r * 1.15, dh)));
+          NODES.forEach((n, k) => {
+            const d = Math.hypot(mx - n.x, my - n.y);
+            const s = 1 - smooth(n.r * 0.55, n.r * 1.2, d);
+            if (s > 0.05 && s * 0.9 > v) { v = s * 0.9; who = k; }
+          });
+          for (const pts of linkPts) {
+            let m = Infinity;
+            for (const p of pts) m = Math.min(m, Math.hypot(mx - p.x, my - p.y));
+            v = Math.max(v, 0.38 * (1 - smooth(10, 30, m)));
           }
+          // Keep the text block calm: an elliptical hollow in the middle.
+          const narrow = w < 640;
+          const tx = (i * CELL - w / 2) / (w * (narrow ? 0.55 : 0.27)), ty = (j * CELL - h * 0.5) / (h * (narrow ? 0.42 : 0.3));
+          v *= 1 - (narrow ? 0.95 : 0.85) * Math.exp(-(tx * tx + ty * ty) * 1.4);
+          base[j * cols + i] = v;
+          owner[j * cols + i] = who;
         }
       }
-      pulses = pulses.filter((p) => {
-        p.t += p.speed;
-        const a = nodes[p.a], b = nodes[p.b];
-        if (p.t >= 1 || Math.hypot(a.x - b.x, a.y - b.y) > LINK) return false;
-        const x = a.x + (b.x - a.x) * p.t, y = a.y + (b.y - a.y) * p.t;
-        ctx.globalAlpha = Math.sin(p.t * Math.PI) * 0.9;
-        ctx.fillStyle = p.c;
-        ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
-        return true;
+    };
+
+    const draw = (time: number) => {
+      const t = time / 1000;
+      ctx.clearRect(0, 0, w, h);
+      // Signals: one blob per link, travelling from each agent to the hub.
+      const sig = LINKS.map((l, k) => {
+        const u = 1 - (((t * 0.22 + k / 3) % 1));
+        const p = quad(l, u);
+        return { x: p.x * scale + ox, y: p.y * scale + oy };
       });
-      for (const n of nodes) {
-        ctx.globalAlpha = n.c ? 0.85 + Math.sin(time / 900 + n.phase) * 0.15 : 0.35;
-        ctx.fillStyle = n.c ?? colors.fg;
-        ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2); ctx.fill();
-        if (n.c) {
-          ctx.globalAlpha = 0.12;
-          ctx.beginPath(); ctx.arc(n.x, n.y, n.r * 4, 0, Math.PI * 2); ctx.fill();
+      const groups: Path2D[] = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const idx = j * cols + i;
+          const x = i * CELL, y = j * CELL;
+          let v = base[idx];
+          // Drifting texture.
+          v += base[idx] > 0.02 ? 0.1 * Math.sin(x * 0.012 + t * 0.6) * Math.sin(y * 0.017 - t * 0.45) : 0;
+          if (!reduce) for (const s of sig) {
+            const d = Math.hypot(x - s.x, y - s.y);
+            if (d < 60) v += 0.4 * (1 - d / 60) * (base[idx] > 0.02 ? 1 : 0.4);
+          }
+          // Fade towards the frame's edges.
+          const ex = Math.min(x, w - x) / (w * 0.18), ey = Math.min(y, h - y) / (h * 0.2);
+          v *= Math.min(1, ex, ey);
+          if (v > BAYER[(j & 3) * 4 + (i & 3)]) groups[owner[idx] + 1].rect(x, y, DOT, DOT);
         }
       }
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = colors.fg;
+      ctx.fill(groups[0]);
+      ctx.globalAlpha = 0.75;
+      colors.a.forEach((c, k) => { ctx.fillStyle = c; ctx.fill(groups[k + 1]); });
       ctx.globalAlpha = 1;
       if (!reduce && visible) raf = requestAnimationFrame(draw);
     };
 
     readColors();
-    resize();
+    build();
     draw(0);
-    addEventListener("resize", () => { resize(); if (reduce) draw(0); });
-    matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
-      readColors();
-      nodes.slice(0, 3).forEach((n, i) => (n.c = colors.a[i]));
-      if (reduce) draw(0);
+    let rt = 0;
+    addEventListener("resize", () => {
+      clearTimeout(rt);
+      rt = window.setTimeout(() => { build(); if (reduce) draw(0); }, 120);
     });
+    matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { readColors(); if (reduce) draw(0); });
     new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       cancelAnimationFrame(raf);
@@ -110,13 +143,5 @@
 </script>
 
 <style>
-  .field {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 80%);
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 80%);
-    pointer-events: none;
-  }
+  .field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 </style>
