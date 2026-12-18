@@ -159,7 +159,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const presets = await conn.call("agents.presets");
     const pick = await vscode.window.showQuickPick(
       [...presets.map((p) => ({ label: p.name, description: `${p.command} ${p.args.join(" ")}`, detail: p.notes, preset: p.id })), { label: "Custom command…", preset: "" }],
-      { placeHolder: l("Which agent? Each one gets its own git worktree.") },
+      // Titled "Agents": Anthropic allows the bare name "Claude" only in a menu labeled so (docs/agent-terms.md).
+      { title: l("Agents"), placeHolder: l("Which agent? Each one gets its own git worktree.") },
     );
     if (!pick) return;
     let command: string | undefined;

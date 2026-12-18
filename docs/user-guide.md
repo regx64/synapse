@@ -60,7 +60,18 @@ comments and waiting guidance. `synapse alerts` prints the same list.
 
 An agent is any program that speaks the [Agent Client Protocol](https://agentclientprotocol.com)
 on stdio. Presets: `claude`, `codex`, `gemini` (outside the MVP), `mock`.
-A custom agent:
+
+- **Claude** needs `ANTHROPIC_API_KEY` (or Bedrock / Vertex AI credentials).
+- **Codex** needs `CODEX_API_KEY` or `OPENAI_API_KEY`, and runs with a Codex
+  home of its own under `~/.synapse/agents`.
+- **Gemini** runs your own Gemini CLI (`gemini --acp`). Google is replacing
+  Gemini CLI with Antigravity CLI: since 2026-06-18 it no longer serves free
+  and Google AI Pro / Ultra sign-ins, and it stays available with a paid
+  Gemini API key or Gemini Enterprise. Users in the EEA, Switzerland and the
+  UK need a paid key in any case, and Google may use free-tier prompts to
+  improve its products, with people reviewing them.
+
+Why: [agent-terms.md](agent-terms.md). A custom agent:
 
 ```bash
 synapse agent add --command my-agent --arg --acp --id mine --start
@@ -488,8 +499,10 @@ your own language:
 The built-in translator runs on your computer (a 1.8 GB model, downloaded
 once when you first need it; no key, works offline). For better
 translations, set `synapse.translation.engine` to `gemini` and run
-**Synapse: Set Gemini API Key for Translation** (a free key from Google AI
-Studio works); the text is then sent to Google. Turn either direction off
+**Synapse: Set Gemini API Key for Translation**; the text is then sent to
+Google. A free key from Google AI Studio works, but Google may use free-tier
+text to improve its products, with people reviewing it, and users in the EEA,
+Switzerland and the UK need a paid key. Turn either direction off
 with `synapse.translation.agentsInEnglish` and
 `synapse.translation.showTranslated`.
 
