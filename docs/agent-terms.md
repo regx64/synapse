@@ -21,10 +21,10 @@ the names only to say which agent a preset runs.
 | | Claude (Anthropic) | Codex (OpenAI) | Gemini (Google) |
 | --- | --- | --- | --- |
 | What Synapse runs | `@agentclientprotocol/claude-agent-acp` via `npx` | `@agentclientprotocol/codex-acp` via `npx` (drives the Codex CLI) | The user's own `gemini` (Gemini CLI) with `--acp` |
-| Sign-in Synapse allows | API key, or Bedrock / Vertex credentials only | API key, or the user's own sign-in made in Codex | API key, or the user's own sign-in made in Gemini CLI |
+| Sign-in Synapse allows | API key, or Bedrock / Vertex credentials only | API key only | API key, or the user's own sign-in made in Gemini CLI |
 | Subscription sign-in | Forbidden for third-party products without approval | Not addressed for this case; the documented route is "Sign in with ChatGPT" | Using Gemini CLI's OAuth from third-party software is forbidden; running Gemini CLI itself is not addressed |
 | Name in a list | "Claude" only in a menu already labeled "Agents"; otherwise "Claude Agent" | Factual references only; no implied endorsement | Follow Google's brand guidelines; no implied endorsement |
-| Open question | Does fetching the adapter with `npx` count as "preinstalling"? | Is running Codex with the user's own ChatGPT sign-in fine? | Gemini CLI is being replaced by Antigravity CLI |
+| Open question | Does fetching the adapter with `npx` count as "preinstalling"? | A ChatGPT sign-in would need "Sign in with ChatGPT" | Gemini CLI is being replaced by Antigravity CLI |
 
 ## Claude (Anthropic)
 
@@ -130,11 +130,18 @@ date), Codex [LICENSE](https://github.com/openai/codex/blob/main/LICENSE) and
   for accuracy and appropriateness ... including using human review as
   appropriate".
 
-**What Synapse does:** the Codex preset uses the maintained adapter with an
-API key or the user's own Codex sign-in; Synapse never reads, stores or passes
-on that sign-in, and does not bundle Codex. Because the sign-in case is not
-addressed, the safe options are to keep it and ask OpenAI, or to make the
-preset API-key-only (`requiresEnv`, as for Claude) until SIWC is implemented.
+**What Synapse does:** the Codex preset is **API-key-only**, since the
+sign-in case is not addressed. It needs `CODEX_API_KEY` or `OPENAI_API_KEY`
+and refuses to start without one (`requiresEnv`, as for Claude). The adapter
+gets `NO_BROWSER=1`, which leaves the API key as its only sign-in method, and
+`DEFAULT_AUTH_REQUEST` selecting it, so it signs in with that key. Codex
+writes that login to `auth.json` in its home, so each agent gets a Codex home
+of its own (`CODEX_HOME=~/.synapse/agents/<id>/codex`, folder mode 0700,
+removed with the agent): the person's `~/.codex`, and a ChatGPT sign-in in
+it, are neither used nor overwritten. Codex's own config from `~/.codex` does
+not apply to these agents either. Synapse does not bundle Codex. A ChatGPT
+plan could come back through "Sign in with ChatGPT" (its own registration,
+scope and terms).
 
 ## Gemini (Google)
 
@@ -205,9 +212,9 @@ working for them.
 - **Claude:** written approval would be needed to let users use a Claude
   subscription through Synapse. Make sure every list that shows the "Claude"
   preset is labeled "Agents", or name it "Claude Agent".
-- **Codex:** ask OpenAI whether running Codex with the user's own ChatGPT
-  sign-in through the ACP adapter is fine; otherwise make the preset
-  API-key-only, or implement "Sign in with ChatGPT".
+- **Codex:** the preset is API-key-only. Letting users use a ChatGPT plan
+  needs "Sign in with ChatGPT" (or OpenAI's word that running Codex with the
+  user's own sign-in is fine).
 - **Gemini:** decide on Antigravity CLI (an ACP preset for it, if it speaks
   ACP) before Gemini CLI's transition window ends; say in the user guide that
   EEA, Swiss and UK users need a paid key and that free-tier prompts may be

@@ -130,7 +130,8 @@ npx synapse review
 전체 명령은 `synapse --help`로 볼 수 있습니다. Claude는 `ANTHROPIC_API_KEY`
 (또는 Bedrock / Vertex AI 자격 증명)가 필요합니다. Anthropic 약관상 Agent SDK로
 만든 도구는 Claude 구독 로그인을 제공할 수 없기 때문입니다. Codex는
-`OPENAI_API_KEY` 또는 Codex에서 직접 한 로그인을 씁니다.
+`OPENAI_API_KEY`(또는 `CODEX_API_KEY`)가 필요합니다. OpenAI 약관은 다른 앱이
+Codex를 통해 ChatGPT 로그인을 써도 되는지 말하지 않아서, Synapse는 쓰지 않습니다.
 
 ### 에디터에서
 

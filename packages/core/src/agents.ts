@@ -7,7 +7,7 @@ import { AGENT_ICONS, CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/pr
 import { AcpAgentProcess, type AcpMcpServerStdio, type AcpPermissionOutcome, type AcpPermissionRequest, type AcpPlanUpdate, type AcpSessionUpdate, type AcpToolCallUpdate } from "./acp.js";
 import type { StateStore } from "./store.js";
 import type { WorktreeManager } from "./worktrees.js";
-import { AGENT_COLORS, AGENT_ID_RE, debounce, isInside, nowIso, randomId, realpathLoose, toPosix, truncateTail } from "./util.js";
+import { AGENT_COLORS, AGENT_ID_RE, debounce, isInside, nowIso, randomId, realpathLoose, shortHash, toPosix, truncateTail } from "./util.js";
 import { git, revParse, snapshotWorktree } from "./git.js";
 import { commandFromRawInput, evaluatePermission, isRisky, matchesAny, mergePolicy, pathFromRawInput, urlFromRawInput, validatePolicy } from "./policy.js";
 import { addSecret, redact } from "./redact.js";
@@ -202,6 +202,8 @@ export class AgentManager {
     // Its checkpoints go too.
     const refs = (await git(this.store.repoRoot, ["for-each-ref", "--format=%(refname)", `refs/synapse/checkpoints/${id}/`]).catch(() => "")).split("\n").filter(Boolean);
     for (const ref of refs) await git(this.store.repoRoot, ["update-ref", "-d", ref]).catch(() => {});
+    // The agent CLI's own home (Codex keeps the API key login and its state there).
+    fs.rmSync(agentHome(this.store.repoRoot, id), { recursive: true, force: true });
     this.store.removeAgent(id);
   }
 
@@ -255,6 +257,7 @@ export class AgentManager {
         throw new RpcError(ErrorCodes.Conflict, message);
       }
     }
+    Object.assign(env, presetRuntimeEnv(agent.preset, this.store.repoRoot, id));
     this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
     const proc = new AcpAgentProcess(
       {
@@ -1046,4 +1049,27 @@ function danglingLink(p: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/** A private folder for one agent's CLI state, outside the repository: `~/.synapse/agents/<repo+agent hash>`. */
+export function agentHome(repoRoot: string, agentId: string): string {
+  return path.join(os.homedir(), ".synapse", "agents", shortHash(`${repoRoot}\0${agentId}`, 16));
+}
+
+/**
+ * Environment a preset's agent always gets, over the agent's own.
+ *
+ * Codex: an API key only. NO_BROWSER leaves the API key as the adapter's one
+ * sign-in method and DEFAULT_AUTH_REQUEST selects it, so the adapter signs in
+ * with CODEX_API_KEY / OPENAI_API_KEY. Codex writes that login to auth.json in
+ * its home, so the home is a folder of the agent's own (CODEX_HOME): the
+ * person's ~/.codex, and a ChatGPT sign-in in it, are neither used nor
+ * overwritten.
+ */
+export function presetRuntimeEnv(preset: string | undefined, repoRoot: string, agentId: string): Record<string, string> {
+  if (preset !== "codex") return {};
+  const home = path.join(agentHome(repoRoot, agentId), "codex");
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") fs.chmodSync(path.dirname(home), 0o700);
+  return { CODEX_HOME: home, NO_BROWSER: "1", DEFAULT_AUTH_REQUEST: JSON.stringify({ methodId: "api-key" }) };
 }
