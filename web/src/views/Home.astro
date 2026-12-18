@@ -4,42 +4,49 @@ import Field from "../components/Field.astro";
 import IdeDemo from "../components/IdeDemo.astro";
 import Stack from "../components/Stack.astro";
 import Cmd from "../components/Cmd.astro";
+import Pixel from "../components/Pixel.astro";
 import { REPO, href, t, type Lang } from "../lib/i18n";
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const s = t(lang);
 const agentCls = ["c1", "c2", "c3", ""];
+const art = ["graph", "handoff", "steer", "decision", "policy", "diff"] as const;
 ---
 
 <Base lang={lang}>
-  <!-- Hero -->
+  <!-- Hero: a framed panel with the mark drawn in dither -->
   <section class="hero">
-    <Field />
-    <div class="wrap hero-inner">
-      <p class="pill" data-reveal><span class="agent-dot c2"></span>{s.badge}</p>
-      <h1 class="display hero-title">
-        {s.hero.title.map((line, i) => <span class="line" data-reveal style={`--d:${i + 1}`}>{line}</span>)}
-      </h1>
-      <p class="lede hero-lede" data-reveal style="--d:4">{s.hero.lede}</p>
-      <div class="hero-cta" data-reveal style="--d:5">
-        <a class="btn btn-primary" href={href(lang, "/install")}>{s.hero.primary}</a>
-        <a class="btn" href={REPO} target="_blank" rel="noopener">{s.hero.secondary} <span aria-hidden="true">↗</span></a>
+    <div class="wrap">
+      <div class="hero-frame">
+        <Field />
+        <div class="hero-inner">
+          <h1 class="display hero-title">
+            {s.hero.title.map((line, i) => <span class="line" data-reveal style={`--d:${i + 1}`}>{line}</span>)}
+          </h1>
+          <p class="lede hero-lede" data-reveal style="--d:4">{s.hero.lede}</p>
+          <div class="hero-cta" data-reveal style="--d:5">
+            <a class="btn btn-primary" href={href(lang, "/install")}>{s.hero.primary} <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href={REPO} target="_blank" rel="noopener">{s.hero.secondary} <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="hero-meta" data-reveal style="--d:6">{s.hero.meta}</p>
+        </div>
       </div>
     </div>
     <div class="wrap hero-demo" data-tilt>
+      <p class="fig" data-reveal><span>Fig. 01</span><span aria-hidden="true">›</span><b>{s.hero.fig}</b></p>
       <div class="tilt">
-        <div data-reveal style="--d:6"><IdeDemo lang={lang} /></div>
+        <div data-reveal style="--d:1"><IdeDemo lang={lang} /></div>
       </div>
     </div>
   </section>
 
   <!-- Problem -->
-  <section class="section problem">
+  <section class="ruled problem">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow" data-reveal>{s.problem.eyebrow}</p>
-        <h2 class="h2" data-reveal style="--d:1">{s.problem.title}</h2>
+        <h2 class="h2" data-reveal style="--d:1">{s.problem.title[0]} <span class="dim">{s.problem.title[1]}</span></h2>
         <p class="lede" data-reveal style="--d:2">{s.problem.body}</p>
       </div>
       <p class="eyebrow kinds-cap" data-reveal>{s.problem.caption}</p>
@@ -48,7 +55,7 @@ const agentCls = ["c1", "c2", "c3", ""];
           <li data-reveal style={`--d:${i}`}>
             <span class="kind-n">0{i + 1}</span>
             <h3 class="h3">{k}</h3>
-            <p class="muted">{v}</p>
+            <p class="mono-body">{v}</p>
           </li>
         ))}
       </ol>
@@ -56,21 +63,22 @@ const agentCls = ["c1", "c2", "c3", ""];
   </section>
 
   <!-- Scroll scene -->
-  <Stack lang={lang} />
+  <div class="ruled">
+    <Stack lang={lang} />
+  </div>
 
   <!-- Features -->
-  <section class="section">
+  <section class="ruled">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow" data-reveal>{s.features.eyebrow}</p>
-        <h2 class="h2" data-reveal style="--d:1">{s.features.title}</h2>
+        <h2 class="h2" data-reveal style="--d:1">{s.features.title[0]} <span class="dim">{s.features.title[1]}</span></h2>
       </div>
       <div class="feat">
         {s.features.items.map(([k, v], i) => (
           <article class="feat-card" data-reveal style={`--d:${i % 3}`}>
-            <span class="kind-n">{String(i + 1).padStart(2, "0")}</span>
-            <h3 class="h3">{k}</h3>
-            <p class="muted">{v}</p>
+            <div class="feat-art"><Pixel name={art[i]} /></div>
+            <p class="feat-text"><strong>{k}.</strong> {v}</p>
           </article>
         ))}
       </div>
@@ -79,44 +87,44 @@ const agentCls = ["c1", "c2", "c3", ""];
   </section>
 
   <!-- Agents -->
-  <section class="section agents">
-    <div class="wrap agents-grid">
-      <div class="section-head agents-head">
-        <p class="eyebrow" data-reveal>{s.agents.eyebrow}</p>
-        <h2 class="h2" data-reveal style="--d:1">{s.agents.title}</h2>
-        <p class="lede" data-reveal style="--d:2">{s.agents.body}</p>
-      </div>
-      <div class="cards">
-        {s.agents.cards.map(([name, how, key], i) => (
-          <div class={`agent-card ${agentCls[i]}`} data-reveal style={`--d:${i}; --k:${i}`}>
-            <div class="agent-card-top">
-              <span class="agent-dot"></span>
-              <span class="faint mono">0{i + 1}</span>
-            </div>
-            <p class="agent-name">{name}</p>
-            <p class="muted small">{how}</p>
-            <code class="agent-key">{key}</code>
-          </div>
-        ))}
-      </div>
-    </div>
+  <section class="ruled agents">
     <div class="wrap">
+      <div class="agents-grid">
+        <div class="section-head agents-head">
+          <p class="eyebrow" data-reveal>{s.agents.eyebrow}</p>
+          <h2 class="h2" data-reveal style="--d:1">{s.agents.title[0]} <span class="dim">{s.agents.title[1]}</span></h2>
+          <p class="lede" data-reveal style="--d:2">{s.agents.body}</p>
+        </div>
+        <div class="cards">
+          {s.agents.cards.map(([name, how, key], i) => (
+            <div class={`agent-card ${agentCls[i]}`} data-reveal style={`--d:${i}; --k:${i}`}>
+              <div class="agent-card-top">
+                <span class="agent-dot"></span>
+                <span class="faint mono">0{i + 1}</span>
+              </div>
+              <p class="agent-name">{name}</p>
+              <p class="muted small">{how}</p>
+              <code class="agent-key">{key}</code>
+            </div>
+          ))}
+        </div>
+      </div>
       <p class="fine faint" data-reveal>{s.agents.note}</p>
     </div>
   </section>
 
   <!-- Trust -->
-  <section class="section trust">
+  <section class="ruled trust">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow" data-reveal>{s.trust.eyebrow}</p>
-        <h2 class="h2" data-reveal style="--d:1">{s.trust.title}</h2>
+        <h2 class="h2" data-reveal style="--d:1">{s.trust.title[0]} <span class="dim">{s.trust.title[1]}</span></h2>
       </div>
       <div class="trust-grid">
         {s.trust.items.map(([k, v], i) => (
           <div data-reveal style={`--d:${i}`}>
             <h3 class="h3">{k}</h3>
-            <p class="muted">{v}</p>
+            <p class="mono-body">{v}</p>
           </div>
         ))}
       </div>
@@ -124,15 +132,20 @@ const agentCls = ["c1", "c2", "c3", ""];
   </section>
 
   <!-- Install CTA -->
-  <section class="section cta">
-    <div class="wrap cta-inner">
-      <h2 class="h2" data-reveal>{s.cta.title}</h2>
-      <p class="lede" data-reveal style="--d:1">{s.cta.body}</p>
-      <div class="cta-cmd" data-reveal style="--d:2">
-        <Cmd lang={lang} lines={["git clone https://github.com/regx64/synapse && cd synapse", "npm ci && npm run build", "npm run demo"]} />
+  <section class="ruled cta">
+    <div class="wrap">
+      <div class="cta-inner">
+        <h2 class="h2" data-reveal>{s.cta.title[0]}<br /><span class="dim">{s.cta.title[1]}</span></h2>
+        <p class="lede" data-reveal style="--d:1">{s.cta.body}</p>
+        <div class="cta-cmd" data-reveal style="--d:2">
+          <Cmd lang={lang} lines={["git clone https://github.com/regx64/synapse && cd synapse", "npm ci && npm run build", "npm run demo"]} />
+        </div>
+        <div class="hero-cta" data-reveal style="--d:3">
+          <a class="btn btn-primary" href={href(lang, "/install")}>{s.cta.more} <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href={REPO} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="hero-meta" data-reveal style="--d:3">{s.cta.req}</p>
       </div>
-      <p class="faint small" data-reveal style="--d:3">{s.cta.req}</p>
-      <a class="more" href={href(lang, "/install")} data-reveal style="--d:3">{s.cta.more} <span aria-hidden="true">→</span></a>
     </div>
   </section>
 </Base>
@@ -146,7 +159,7 @@ const agentCls = ["c1", "c2", "c3", ""];
       ticking = false;
       const r = wrap.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.9)));
-      wrap.style.setProperty("--tilt", ((1 - p) * 22).toFixed(2) + "deg");
+      wrap.style.setProperty("--tilt", ((1 - p) * 18).toFixed(2) + "deg");
       wrap.style.setProperty("--lift", ((1 - p) * 40).toFixed(1) + "px");
     };
     update();
@@ -155,40 +168,53 @@ const agentCls = ["c1", "c2", "c3", ""];
 </script>
 
 <style>
-  .hero { position: relative; padding: 140px 0 40px; overflow: hidden; }
-  .hero-inner { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 28px; }
-  .hero-title { display: flex; flex-direction: column; }
+  .hero { position: relative; padding: 76px 0 clamp(64px, 8vw, 96px); }
+  .hero-frame {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    overflow: hidden;
+    background: radial-gradient(ellipse 80% 70% at 50% 45%, var(--bg-2), var(--bg));
+    min-height: min(86vh, 760px);
+    display: grid;
+    place-items: center;
+  }
+  .hero-inner { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 26px; padding: 96px 24px; }
+  .hero-title { display: flex; flex-direction: column; text-shadow: 0 0 40px var(--bg), 0 0 18px var(--bg); }
   .hero-title .line:nth-child(2) { color: var(--fg-2); }
   .hero-title .line:nth-child(3) { color: var(--fg-3); }
-  .hero-lede { max-width: 640px; }
-  .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-  .hero-demo { position: relative; margin-top: 72px; max-width: 1160px; perspective: 1600px; }
+  .hero-lede { max-width: 600px; color: var(--fg-2); text-shadow: 0 0 16px var(--bg), 0 0 6px var(--bg); }
+  .hero-cta { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .btn-ghost { background: color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter: blur(8px); }
+  .hero-meta { margin: -6px 0 0; font-family: var(--mono); font-size: 12px; color: var(--fg-3); letter-spacing: 0; }
+  .hero-demo { position: relative; margin-top: clamp(56px, 8vw, 96px); max-width: 1160px; perspective: 1600px; }
+  .hero-demo .fig { margin: 0 0 14px; }
   .tilt { transform: rotateX(var(--tilt, 0deg)) translateY(var(--lift, 0)); transform-origin: 50% 0; will-change: transform; }
-  .hero-demo::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -40px; height: 120px; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--a3) 14%, transparent), transparent 70%); filter: blur(30px); z-index: -1; }
 
-  .problem { padding-bottom: 40px; }
+  .problem .section-head { margin-bottom: 56px; }
   .kinds-cap { margin: 0 0 20px; }
-  .kinds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
-  .kinds li { padding: 28px 28px 0 0; display: grid; gap: 10px; align-content: start; }
-  .kinds li + li { padding-left: 28px; border-left: 1px solid var(--line); }
-  .kinds p, .feat-card p, .trust-grid p { margin: 0; font-size: 15.5px; }
+  .kinds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .kinds li { padding: 26px 24px 30px; display: grid; gap: 10px; align-content: start; }
+  .kinds li + li { border-left: 1px solid var(--line); }
+  .kinds p, .trust-grid p { margin: 0; }
   .kind-n { font-family: var(--mono); font-size: 12px; color: var(--fg-3); }
 
-  .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-  .feat-card { background: var(--bg); padding: 32px; display: grid; gap: 12px; align-content: start; min-height: 240px; transition: background 0.3s; }
+  .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .feat-card { background: var(--bg); display: grid; grid-template-rows: auto 1fr; transition: background 0.3s; }
   .feat-card:hover { background: var(--bg-2); }
-  .feat-card .kind-n { margin-bottom: 28px; }
-  .more { display: inline-flex; gap: 8px; margin-top: 32px; font-size: 15px; color: var(--fg-2); transition: color 0.2s, gap 0.2s var(--ease); }
+  .feat-art { height: 168px; display: grid; place-items: center; padding: 28px; border-bottom: 1px solid var(--line); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 12px 12px; }
+  .feat-text { margin: 0; padding: 22px 24px 28px; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
+  .feat-text strong { color: var(--fg); font-weight: 600; }
+  .more { display: inline-flex; gap: 8px; margin-top: 28px; font-size: 15px; color: var(--fg-2); transition: color 0.2s, gap 0.2s var(--ease); }
   .more:hover { color: var(--fg); gap: 12px; }
 
-  .agents { background: var(--bg-2); border-block: 1px solid var(--line); }
   .agents-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
   .agents-head { margin-bottom: 0; }
-  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .agent-card {
     position: relative;
     padding: 22px;
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--surface);
     border: 1px solid var(--line);
     display: grid;
@@ -196,7 +222,7 @@ const agentCls = ["c1", "c2", "c3", ""];
     box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
   }
   .agent-card,
-  :global(.js) .agent-card.in[data-reveal] { transform: rotate(calc((var(--k) - 1.5) * 1.6deg)) translateY(calc(var(--k) * 6px - 9px)); }
+  :global(.js) .agent-card.in[data-reveal] { transform: rotate(calc((var(--k) - 1.5) * 1.4deg)) translateY(calc(var(--k) * 6px - 9px)); }
   :global(.js) .agent-card[data-reveal]:not(.in) { transform: translateY(40px) rotate(calc((var(--k) - 1.5) * 6deg)); }
   .agent-card:hover,
   :global(.js) .agent-card.in[data-reveal]:hover { transform: rotate(0) translateY(-4px); border-color: var(--line-2); }
@@ -208,34 +234,36 @@ const agentCls = ["c1", "c2", "c3", ""];
   .agent-key { margin-top: 14px; font-size: 11.5px; color: var(--fg-3); }
   .small { font-size: 14px; }
   .mono { font-family: var(--mono); font-size: 12px; }
-  .fine { font-size: 12.5px; max-width: 760px; margin: 56px 0 0; }
+  .fine { font-size: 12.5px; max-width: 760px; margin: 64px 0 0; }
 
-  .trust-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
-  .trust-grid > div { display: grid; gap: 10px; align-content: start; padding-top: 20px; border-top: 1px solid var(--line-2); }
+  .trust-grid { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .trust-grid > div { display: grid; gap: 10px; align-content: start; padding: 26px 24px 30px; }
+  .trust-grid > div + div { border-left: 1px solid var(--line); }
 
-  .cta { text-align: center; border-top: 1px solid var(--line); }
-  .cta-inner { display: flex; flex-direction: column; align-items: center; gap: 24px; max-width: 880px; }
-  .cta-inner .lede { max-width: 600px; }
-  .cta-cmd { width: 100%; max-width: 680px; margin-top: 12px; }
-  .cta-inner .more { margin-top: 0; }
-  .cta-inner .small { margin: 0; }
+  .cta-inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; max-width: 760px; margin: 0 auto; }
+  .cta-inner .lede { max-width: 560px; }
+  .cta-cmd { width: 100%; max-width: 680px; margin-top: 8px; }
+  .cta-inner .hero-meta { margin: 0; }
 
   @media (max-width: 1000px) {
     .kinds { grid-template-columns: 1fr 1fr; }
-    .kinds li:nth-child(3) { padding-left: 0; border-left: 0; }
+    .kinds li:nth-child(3) { border-left: 0; }
+    .kinds li:nth-child(n + 3) { border-top: 1px solid var(--line); }
     .feat { grid-template-columns: 1fr 1fr; }
     .agents-grid { grid-template-columns: 1fr; gap: 48px; }
     .trust-grid { grid-template-columns: 1fr 1fr; }
+    .trust-grid > div:nth-child(3) { border-left: 0; }
+    .trust-grid > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   }
   @media (max-width: 640px) {
-    .hero { padding-top: 112px; }
-    .hero-demo { margin-top: 48px; }
+    .hero { padding-top: 72px; }
+    .hero-frame { border-radius: 18px; min-height: 0; }
+    .hero-inner { padding: 72px 18px 64px; }
     .kinds { grid-template-columns: 1fr; }
-    .kinds li, .kinds li + li { padding: 24px 0; border-left: 0; border-bottom: 1px solid var(--line); }
+    .kinds li + li { border-left: 0; border-top: 1px solid var(--line); }
     .feat { grid-template-columns: 1fr; }
-    .feat-card { min-height: 0; padding: 26px; }
-    .feat-card .kind-n { margin-bottom: 8px; }
-    .trust-grid { grid-template-columns: 1fr; gap: 28px; }
+    .trust-grid { grid-template-columns: 1fr; }
+    .trust-grid > div + div { border-left: 0; border-top: 1px solid var(--line); }
     .cards { grid-template-columns: 1fr; }
     .agent-card,
     :global(.js) .agent-card.in[data-reveal] { transform: none; }

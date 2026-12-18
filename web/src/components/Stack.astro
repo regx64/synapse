@@ -31,6 +31,7 @@ const HIT = 2; // the row both agents touch
       </div>
 
       <div class="stage" aria-hidden="true">
+        <p class="fig stage-fig"><span>Fig. 02</span><span>›</span><b>{s.fig}</b></p>
         <div class="scene">
           {sheets.map((sh, i) => (
             <div class={`sheet ${sh.cls}`} style={`--i:${i - 1}`}>
@@ -102,7 +103,8 @@ const HIT = 2; // the row both agents touch
 <style>
   .stack { --sep: 0; --hit: 0; --merge: 0; --spin: 0; height: 380vh; position: relative; }
   .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; overflow: hidden; }
-  .grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 40px; align-items: center; }
+  .grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 40px; align-items: center; height: 100%; border-inline: 1px solid var(--line); padding-inline: clamp(20px, 4vw, 48px); }
+  .stage-fig { position: absolute; top: 4%; left: 0; margin: 0; }
 
   .copy { position: relative; display: flex; gap: 32px; }
   .steps { display: grid; flex: 1; }
@@ -175,6 +177,7 @@ const HIT = 2; // the row both agents touch
   @media (max-width: 900px) {
     .stack { height: 340vh; }
     .grid { grid-template-columns: 1fr; gap: 8px; align-content: center; height: 100%; padding-top: 72px; }
+    .stage-fig { display: none; }
     .copy { gap: 20px; }
     .step { gap: 12px; }
     .step .h2 { font-size: clamp(28px, 7.4vw, 40px); }

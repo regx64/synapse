@@ -27,6 +27,8 @@ const en = {
       "Synapse is an IDE for running Claude, Codex and other coding agents on one repository at the same time. Each agent works in its own worktree. Synapse knows which function each one is changing, and tells you about conflicts before anything merges.",
     primary: "Build from source",
     secondary: "View on GitHub",
+    meta: "Pre-beta · Build from source on macOS, Linux, Windows · MIT",
+    fig: "Two agents, two worktrees, one broken call",
   },
   demo: {
     file1: "pricing.ts",
@@ -44,7 +46,7 @@ const en = {
   },
   problem: {
     eyebrow: "The problem",
-    title: "Git says it merges. Your code says otherwise.",
+    title: ["Git says it merges.", "Your code says otherwise."],
     body:
       "Two agents, two branches, no textual conflict. One changed a function's signature; the other wrote new code that calls it the old way. Git merges it without a word. You find out at runtime, or in production.",
     kinds: [
@@ -79,10 +81,11 @@ const en = {
     sheetMerged: "integration",
     testsPass: "npm test · passed",
     conflict: "applyDiscount() changed by claude, called by codex",
+    fig: "Worktrees, from isolation to merge",
   },
   features: {
-    eyebrow: "Directing, not babysitting",
-    title: "Everything you need to run a team of agents.",
+    eyebrow: "Features",
+    title: ["Directing, not babysitting.", "Everything you need to run a team of agents."],
     items: [
       ["Task graph", "Split a goal into tasks, assign them, set dependencies. Dependent tasks can start on their own when the work before them is done."],
       ["Handoffs from git, not from chat", "When a task finishes, the next agent gets the files and symbols that actually changed, taken from git rather than from what the agent says it did."],
@@ -94,8 +97,8 @@ const en = {
     more: "All features",
   },
   agents: {
-    eyebrow: "Bring your own agents",
-    title: "Claude, Codex, Gemini, or any ACP agent.",
+    eyebrow: "Agents",
+    title: ["Bring your own agents.", "Claude, Codex, Gemini, or any ACP agent."],
     body:
       "Synapse speaks the Agent Client Protocol. Presets start the agents you already use, with your own API keys and your own accounts. Anything else that speaks ACP runs as a custom command.",
     cards: [
@@ -108,8 +111,8 @@ const en = {
       "Synapse is not affiliated with, sponsored or endorsed by Anthropic, OpenAI or Google. Claude, Codex, ChatGPT and Gemini are trademarks of their owners and are named only to say which agent a preset runs.",
   },
   trust: {
-    eyebrow: "Yours",
-    title: "Synapse sends nothing about you.",
+    eyebrow: "Privacy",
+    title: ["Synapse sends nothing about you.", "Your code, your keys, your accounts."],
     items: [
       ["No telemetry", "Synapse collects and sends no information about you. Not opt-out. Not there."],
       ["Crash reports stay local", "Redacted of secrets and kept on your machine."],
@@ -118,7 +121,7 @@ const en = {
     ],
   },
   cta: {
-    title: "Try it with two agents, no API key needed.",
+    title: ["Try it with two agents.", "No API key needed."],
     body: "The demo runs two scripted agents against a small repository so you can watch Synapse catch a conflict.",
     req: "Requires Node.js 22+ and git 2.38+.",
     more: "Full install guide",
@@ -234,6 +237,8 @@ const ko: typeof en = {
       "Synapse는 Claude, Codex 같은 코딩 에이전트 여러 개를 한 저장소에서 동시에 돌리는 IDE입니다. 에이전트마다 자기 워크트리에서 일하고, Synapse는 누가 어떤 함수를 바꾸는지 알고 있다가 머지 전에 충돌을 알려 줍니다.",
     primary: "소스로 빌드하기",
     secondary: "GitHub에서 보기",
+    meta: "공개 베타 전 · macOS, Linux, Windows에서 소스로 빌드 · MIT",
+    fig: "에이전트 둘, 워크트리 둘, 깨진 호출 하나",
   },
   demo: {
     file1: "pricing.ts",
@@ -251,7 +256,7 @@ const ko: typeof en = {
   },
   problem: {
     eyebrow: "문제",
-    title: "git은 머지된다고 합니다. 코드는 아니라고 하고요.",
+    title: ["git은 머지된다고 합니다.", "코드는 아니라고 하고요."],
     body:
       "에이전트 둘, 브랜치 둘, 텍스트 충돌은 없음. 한쪽은 함수 시그니처를 바꿨고, 다른 쪽은 그 함수를 옛 방식으로 부르는 새 코드를 썼습니다. git은 아무 말 없이 머지합니다. 문제는 실행할 때, 아니면 프로덕션에서 드러나죠.",
     kinds: [
@@ -286,10 +291,11 @@ const ko: typeof en = {
     sheetMerged: "통합",
     testsPass: "npm test · 통과",
     conflict: "claude가 바꾼 applyDiscount()를 codex가 호출",
+    fig: "워크트리, 분리에서 머지까지",
   },
   features: {
-    eyebrow: "지켜보지 말고, 지휘하세요",
-    title: "에이전트 팀을 굴리는 데 필요한 것.",
+    eyebrow: "기능",
+    title: ["지켜보지 말고, 지휘하세요.", "에이전트 팀을 굴리는 데 필요한 것."],
     items: [
       ["태스크 그래프", "목표를 태스크로 나누고, 배정하고, 의존 관계를 정합니다. 앞 작업이 끝나면 뒤 태스크가 알아서 시작할 수 있습니다."],
       ["말이 아니라 git으로 인계", "태스크가 끝나면 다음 에이전트는 실제로 바뀐 파일과 심볼을 받습니다. 에이전트의 보고가 아니라 git에서 뽑은 사실입니다."],
@@ -301,8 +307,8 @@ const ko: typeof en = {
     more: "전체 기능",
   },
   agents: {
-    eyebrow: "쓰던 에이전트 그대로",
-    title: "Claude, Codex, Gemini, 그리고 모든 ACP 에이전트.",
+    eyebrow: "에이전트",
+    title: ["쓰던 에이전트 그대로.", "Claude, Codex, Gemini, 그리고 모든 ACP 에이전트."],
     body:
       "Synapse는 Agent Client Protocol로 에이전트와 연결됩니다. 프리셋으로 이미 쓰는 에이전트를 내 API 키와 내 계정으로 실행하고, ACP를 지원하는 다른 에이전트는 명령어로 붙입니다.",
     cards: [
@@ -315,8 +321,8 @@ const ko: typeof en = {
       "Synapse는 Anthropic, OpenAI, Google과 관계가 없고 이들의 후원이나 보증을 받지 않습니다. Claude, Codex, ChatGPT, Gemini는 각 소유자의 상표이며, 프리셋이 어떤 에이전트를 실행하는지 알리는 데만 씁니다.",
   },
   trust: {
-    eyebrow: "내 것",
-    title: "Synapse는 나에 대해 아무것도 보내지 않습니다.",
+    eyebrow: "개인정보",
+    title: ["Synapse는 나에 대해 아무것도 보내지 않습니다.", "내 코드, 내 키, 내 계정."],
     items: [
       ["텔레메트리 없음", "사용자에 대한 어떤 정보도 수집하거나 보내지 않습니다. 끌 수 있는 게 아니라, 아예 없습니다."],
       ["크래시 보고서는 내 컴퓨터에", "비밀을 지운 채 로컬에만 남습니다."],
@@ -325,7 +331,7 @@ const ko: typeof en = {
     ],
   },
   cta: {
-    title: "에이전트 둘로 바로 써 보세요. API 키는 필요 없습니다.",
+    title: ["에이전트 둘로 바로 써 보세요.", "API 키는 필요 없습니다."],
     body: "데모는 스크립트 에이전트 두 개를 작은 저장소에서 돌려서, Synapse가 충돌을 잡아내는 과정을 보여 줍니다.",
     req: "Node.js 22 이상, git 2.38 이상이 필요합니다.",
     more: "설치 안내 전체 보기",
