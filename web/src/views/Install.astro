@@ -58,6 +58,13 @@ const config = `{
       </section>
 
       <section data-reveal>
+        <h2 class="h3">{p.s3b}</h2>
+        <p class="muted">{p.s3bnote}</p>
+        <Cmd lang={lang} label={lang === "ko" ? "채팅 패널 (API 키)" : "Chat panel (API key)"} lines={["npx synapse agent add claude-cli --start"]} />
+        <Cmd lang={lang} label={lang === "ko" ? "이 터미널에서 (CLI 자체 로그인)" : "In this terminal (the CLI's own sign-in)"} lines={["npx synapse agent add claude-cli", "npx synapse agent terminal claude-cli"]} />
+      </section>
+
+      <section data-reveal>
         <h2 class="h3">{p.s4}</h2>
         <p class="muted">{p.s4note}</p>
         <Cmd lang={lang} lines={["node build/build.mjs"]} />
