@@ -130,7 +130,8 @@ npx synapse review
 전체 명령은 `synapse --help`로 볼 수 있습니다. Claude는 `ANTHROPIC_API_KEY`
 (또는 Bedrock / Vertex AI 자격 증명)가 필요합니다. Anthropic 약관상 Agent SDK로
 만든 도구는 Claude 구독 로그인을 제공할 수 없기 때문입니다. Codex는
-`OPENAI_API_KEY` 또는 Codex에서 직접 한 로그인을 씁니다.
+`OPENAI_API_KEY`(또는 `CODEX_API_KEY`)가 필요합니다. OpenAI 약관은 다른 앱이
+Codex를 통해 ChatGPT 로그인을 써도 되는지 말하지 않아서, Synapse는 쓰지 않습니다.
 
 ### 에디터에서
 
@@ -182,3 +183,8 @@ MIT. Synapse는 Code - OSS(MIT) 위에 만들어졌으며, 모든 빌드에 업�
 제3자 고지가 함께 들어갑니다. Synapse는 Microsoft와 관계가 없고 Visual Studio
 Code 이름이나 로고를 쓰지 않습니다. 확장은 Visual Studio Marketplace가 아니라
 [Open VSX](https://open-vsx.org)에서 받습니다.
+
+Synapse는 Anthropic, OpenAI, Google과도 관계가 없고, 이들의 후원이나 보증을
+받지 않습니다. Claude, Codex, ChatGPT, Gemini는 각 소유자의 상표이며, 프리셋이
+어떤 에이전트를 실행하는지 알리는 데만 씁니다. 각 에이전트는 여러분의 계정과
+해당 업체의 약관으로 동작합니다. 약관 정리: [docs/agent-terms.md](docs/agent-terms.md)(영문).

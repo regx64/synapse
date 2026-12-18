@@ -122,7 +122,7 @@ test("an agent CLI's settings in the repository apply only once trusted: Claude 
     await waitFor(() => (core.store.getAgent("claude")!.status === "idle" && core.store.getAgent("claude")!.lastMessage ? true : undefined), "turn");
     assert.match(core.store.getAgent("claude")!.lastMessage!, /"settingSources":\["user"\]/);
     // Codex cannot run without them: it is not started.
-    await core.agents.add({ preset: "codex", id: "codex", command: mock.command, args: mock.args });
+    await core.agents.add({ preset: "codex", id: "codex", command: mock.command, args: mock.args, env: { OPENAI_API_KEY: "test" } });
     await assert.rejects(core.agents.start("codex"), /was not started: its worktree has \.codex\/config\.toml/);
 
     // Trusted: Claude gets its usual settings, Codex starts.

@@ -62,8 +62,11 @@ Each agent gets its own git worktree (`.synapse/worktrees/<id>`) and branch
   Bedrock / Google Vertex AI credentials. Anthropic's terms do not allow
   tools built on the Claude Agent SDK to use a Claude subscription login, so
   Synapse does not offer one.
-- **Codex** uses `OPENAI_API_KEY`, or the sign-in you made by running `codex`
-  once.
+- **Codex** needs `OPENAI_API_KEY` (or `CODEX_API_KEY`). OpenAI's terms do
+  not say a third-party app may use a ChatGPT sign-in through Codex, so
+  Synapse uses the API key only. Codex runs with a home of its own under
+  `~/.synapse/agents`, so your own `~/.codex`, and a ChatGPT sign-in in it,
+  are not used or changed.
 
 See [agent terms](agent-terms.md) for why.
 

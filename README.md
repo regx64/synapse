@@ -132,8 +132,10 @@ npx synapse review
 
 `synapse --help` lists every command. Claude needs `ANTHROPIC_API_KEY` (or
 Bedrock / Vertex AI credentials): Anthropic's terms do not let tools built on
-its Agent SDK offer a Claude subscription login. Codex uses `OPENAI_API_KEY`
-or your own Codex sign-in. See [agent terms](docs/agent-terms.md).
+its Agent SDK offer a Claude subscription login. Codex needs `OPENAI_API_KEY`
+(or `CODEX_API_KEY`): OpenAI's terms do not say a third-party app may use a
+ChatGPT sign-in through Codex, so Synapse does not. See
+[agent terms](docs/agent-terms.md).
 
 ### In the editor
 
@@ -186,3 +188,9 @@ notices ship with every build. Synapse is not affiliated with Microsoft, and
 does not use the Visual Studio Code name or logo. Extensions come from
 [Open VSX](https://open-vsx.org), not the Visual Studio Marketplace; see
 [docs/fork-maintenance.md](docs/fork-maintenance.md).
+
+Synapse is also not affiliated with, endorsed by or sponsored by Anthropic,
+OpenAI or Google. Claude, Codex, ChatGPT and Gemini are their owners'
+trademarks, named only to say which agent a preset runs; each agent runs under
+your own account and that vendor's terms. What those terms say:
+[docs/agent-terms.md](docs/agent-terms.md).

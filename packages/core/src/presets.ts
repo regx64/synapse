@@ -36,7 +36,12 @@ const BUILTIN: PresetInfo[] = [
     command: "npx",
     args: ["-y", "@agentclientprotocol/codex-acp@2.9.0"],
     color: "#a1a1aa",
-    notes: "Codex through its ACP adapter. Uses OPENAI_API_KEY (or CODEX_API_KEY), or the sign-in you made with Codex's own CLI; Synapse never handles it.",
+    notes: "Codex through its ACP adapter, with your own OpenAI API key (CODEX_API_KEY or OPENAI_API_KEY). Not with a ChatGPT sign-in: OpenAI's terms do not cover a third-party app using it (see docs/agent-terms.md). Codex runs with a Codex home of its own under ~/.synapse/agents, so your own ~/.codex and its sign-in are left alone.",
+    requiresEnv: {
+      anyOf: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+      reason:
+        "Synapse runs Codex with an OpenAI API key only: OpenAI's terms do not say a third-party app may use your ChatGPT sign-in through Codex. Set CODEX_API_KEY or OPENAI_API_KEY (from platform.openai.com).",
+    },
   },
   {
     id: "gemini",
