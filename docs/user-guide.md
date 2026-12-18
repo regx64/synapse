@@ -74,8 +74,8 @@ on stdio, or your own Claude CLI. Presets: `claude`, `claude-cli`, `codex`,
     API key, as for the Claude preset.
   - **A terminal**: *Open in terminal* in the agent's menu (or
     `synapse agent terminal <id>`) runs the CLI in an editor terminal, where
-    you talk to it directly. It uses whatever sign-in the CLI has, your
-    subscription included; Synapse gives it no credentials there. Prompts
+    you talk to it directly. It uses whatever sign-in the CLI has; Synapse
+    gives it no credentials there. Prompts
     Synapse sends (a task, a handoff) are typed into the terminal; guidance
     reaches it when its turn ends, or at its next tool use for "now".
     Closing the terminal brings the agent back to the chat panel, stopped.

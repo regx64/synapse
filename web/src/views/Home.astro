@@ -82,6 +82,30 @@ const art = ["graph", "handoff", "steer", "decision", "policy", "diff"] as const
           </article>
         ))}
       </div>
+      <article class="cli" data-reveal>
+        <div class="cli-copy">
+          <span class="pill"><span class="agent-dot c1"></span>{s.features.cli.badge}</span>
+          <h3 class="cli-title">{s.features.cli.title}</h3>
+          <p class="cli-body">{s.features.cli.body}</p>
+          <ul class="cli-hooks">
+            {s.features.cli.hooks.map(([e, v]) => <li><code>{e}</code><span aria-hidden="true">→</span><span>{v}</span></li>)}
+          </ul>
+        </div>
+        <div class="cli-modes">
+          <div class="mode">
+            <p class="fig"><b>{s.features.cli.chat[0]}</b></p>
+            <div class="mode-ui chat-ui" aria-hidden="true"><i style="--w:70%"></i><i class="me" style="--w:45%"></i><i style="--w:85%"></i></div>
+            <p class="mode-note">{s.features.cli.chat[1]}</p>
+          </div>
+          <div class="mode-switch" aria-hidden="true"><span>⇄</span><code>--resume</code></div>
+          <div class="mode">
+            <p class="fig"><b>{s.features.cli.term[0]}</b></p>
+            <div class="mode-ui term-ui" aria-hidden="true"><code>$ claude --resume …</code><code>&gt; <span class="caret-blink"></span></code></div>
+            <p class="mode-note">{s.features.cli.term[1]}</p>
+          </div>
+          <p class="fig cli-same">{s.features.cli.same}</p>
+        </div>
+      </article>
       <a class="more" href={href(lang, "/features")} data-reveal>{s.features.more} <span aria-hidden="true">→</span></a>
     </div>
   </section>
@@ -205,6 +229,29 @@ const art = ["graph", "handoff", "steer", "decision", "policy", "diff"] as const
   .feat-art { height: 168px; display: grid; place-items: center; padding: 28px; border-bottom: 1px solid var(--line); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 12px 12px; }
   .feat-text { margin: 0; padding: 20px 22px 26px; font-size: 14px; line-height: 1.5; color: var(--fg-2); }
   .feat-text strong { color: var(--fg); font-weight: 600; }
+  .cli { margin-top: 16px; display: grid; grid-template-columns: 1fr 1.05fr; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg-2); }
+  .cli-copy { padding: 30px 30px 32px; display: grid; gap: 14px; align-content: start; }
+  .cli-copy .pill { width: fit-content; }
+  .cli-title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.25; }
+  .cli-body { margin: 0; font-size: 14.5px; color: var(--fg-2); }
+  .cli-hooks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; font-family: var(--mono); font-size: 12.5px; color: var(--fg-2); }
+  .cli-hooks li { display: flex; gap: 8px; align-items: baseline; }
+  .cli-hooks code { color: var(--fg); font-size: 12px; min-width: 104px; }
+  .cli-modes { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: start; padding: 30px; border-left: 1px solid var(--line); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 12px 12px; }
+  .mode { display: grid; gap: 10px; }
+  .mode .fig { margin: 0; }
+  .mode-note { margin: 0; font-size: 13px; color: var(--fg-2); line-height: 1.45; }
+  .mode-ui { height: 96px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .chat-ui i { display: block; height: 14px; width: var(--w); border-radius: 7px; background: var(--line-2); }
+  .chat-ui i.me { align-self: flex-end; background: color-mix(in srgb, var(--a1) 45%, transparent); }
+  .term-ui { justify-content: flex-end; font-family: var(--mono); font-size: 11.5px; color: var(--fg-2); }
+  .term-ui code { font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+  .caret-blink { display: inline-block; width: 7px; height: 12px; vertical-align: -2px; background: var(--a1); animation: blinkc 1s steps(1) infinite; }
+  @keyframes blinkc { 50% { opacity: 0; } }
+  .mode-switch { display: grid; justify-items: center; gap: 6px; padding-top: 52px; color: var(--fg-3); }
+  .mode-switch span { font-size: 18px; color: var(--fg-2); }
+  .mode-switch code { font-size: 11px; }
+  .cli-same { grid-column: 1 / -1; margin: 6px 0 0; justify-content: center; }
   .more { display: inline-flex; gap: 8px; margin-top: 28px; font-size: 14px; color: var(--fg-2); transition: color 0.2s, gap 0.2s var(--ease); }
   .more:hover { color: var(--fg); gap: 12px; }
 
@@ -246,6 +293,8 @@ const art = ["graph", "handoff", "steer", "decision", "policy", "diff"] as const
   .cta-inner .hero-meta { margin: 0; }
 
   @media (max-width: 1000px) {
+    .cli { grid-template-columns: 1fr; }
+    .cli-modes { border-left: 0; border-top: 1px solid var(--line); }
     .kinds { grid-template-columns: 1fr 1fr; }
     .kinds li:nth-child(3) { border-left: 0; }
     .kinds li:nth-child(n + 3) { border-top: 1px solid var(--line); }
@@ -256,6 +305,9 @@ const art = ["graph", "handoff", "steer", "decision", "policy", "diff"] as const
     .trust-grid > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   }
   @media (max-width: 640px) {
+    .cli-modes { grid-template-columns: 1fr; padding: 22px; }
+    .mode-switch { padding-top: 0; grid-auto-flow: column; justify-content: center; }
+    .cli-copy { padding: 24px 22px 26px; }
     .hero { padding-top: 72px; }
     .hero-frame { border-radius: 18px; min-height: 0; }
     .hero-inner { padding: 72px 18px 64px; }

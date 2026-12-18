@@ -95,6 +95,15 @@ const en = {
       ["Live diff and comments", "Watch changes as they happen. Comment on a line and send it to the agent, or turn it into a task."],
     ],
     more: "All features",
+    cli: {
+      badge: "New",
+      title: "Your own Claude CLI, followed through hooks.",
+      body: "The Claude CLI preset runs the claude you installed, with your settings, skills and plugins. Synapse adds hooks to it: every tool use goes through the agent's policy and approvals, edits outside its worktree are refused, and ownership updates as it works.",
+      chat: ["Chat panel", "Synapse runs the CLI and shows each turn. Needs an API key."],
+      term: ["Terminal", "You talk to the CLI directly, with its own sign-in. Synapse passes it no credentials."],
+      same: "Same conversation, either way",
+      hooks: [["PreToolUse", "policy, approvals"], ["PostToolUse", "ownership"], ["Stop", "guidance, turn end"]],
+    },
   },
   agents: {
     eyebrow: "Agents",
@@ -102,7 +111,7 @@ const en = {
     body:
       "Synapse speaks the Agent Client Protocol. Presets start the agents you already use, with your own API keys and your own accounts. Anything else that speaks ACP runs as a custom command.",
     cards: [
-      ["Claude", "ACP adapter on the Claude Agent SDK", "ANTHROPIC_API_KEY"],
+      ["Claude", "ACP adapter, or your own Claude CLI", "API key or CLI sign-in"],
       ["Codex", "Codex preset", "OPENAI_API_KEY"],
       ["Gemini", "Gemini CLI in ACP mode", "GEMINI_API_KEY"],
       ["Any ACP agent", "Custom command", "your call"],
@@ -148,6 +157,7 @@ const en = {
         items: [
           ["One worktree per agent", "Each agent gets .synapse/worktrees/<id> on branch synapse/<id>, created and cleaned up automatically. Agents can only read and write inside their own worktree; your checkout is yours."],
           ["Agents over ACP", "Synapse is an Agent Client Protocol client. Presets for Claude (its ACP adapter, on the Claude Agent SDK), Codex and Gemini, plus any ACP command. You use your own API keys or accounts."],
+          ["Your own Claude CLI", "The Claude CLI preset runs the claude you installed, with your settings, skills and plugins, and follows it through hooks: each tool use goes through the agent's policy and approvals. In the chat panel it needs an API key; in an editor terminal you talk to it directly, with the CLI's own sign-in. Switching keeps the conversation."],
           ["Permission policies", "Per-agent rules for files, commands and network. Everything else comes to you; everything is audited."],
           ["Approvals", "Agents' permission requests show up as cards on the home tab and in the agent's conversation."],
         ],
@@ -202,6 +212,8 @@ const en = {
     s3note: "Inside a git repository with a branch checked out:",
     keys:
       "Claude needs ANTHROPIC_API_KEY (or Bedrock / Vertex AI credentials): Anthropic's terms do not allow tools built on the Agent SDK to offer a Claude subscription login. Codex needs OPENAI_API_KEY (or CODEX_API_KEY).",
+    s3b: "Or: your own Claude CLI",
+    s3bnote: "With claude on your PATH. In the chat panel it needs an API key; in a terminal it uses the CLI's own sign-in.",
     s4: "4. Use it in the editor",
     s4note:
       "During development, run extensions/synapse-collab as an extension in VS Code or a Code - OSS build; it starts synapse-core for the open repository. To build the Synapse IDE itself:",
@@ -305,6 +317,15 @@ const ko: typeof en = {
       ["실시간 diff와 댓글", "바뀌는 코드를 실시간으로 봅니다. 줄에 댓글을 달아 에이전트에게 보내거나 태스크로 만듭니다."],
     ],
     more: "전체 기능",
+    cli: {
+      badge: "새 기능",
+      title: "내 Claude CLI 그대로, hooks로 따라갑니다.",
+      body: "Claude CLI 프리셋은 내가 설치한 claude를 내 설정, 스킬, 플러그인과 함께 실행합니다. Synapse가 붙인 hooks로 모든 도구 사용이 에이전트의 권한 정책과 승인을 거치고, 워크트리 밖 수정은 거부되며, 일하는 동안 소유권이 바로 갱신됩니다.",
+      chat: ["채팅 패널", "Synapse가 CLI를 실행하고 턴을 보여 줍니다. API 키가 필요합니다."],
+      term: ["터미널", "CLI와 직접 대화합니다. CLI 자체 로그인을 쓰고, Synapse는 자격 증명을 넘기지 않습니다."],
+      same: "어느 쪽이든 같은 대화",
+      hooks: [["PreToolUse", "정책, 승인"], ["PostToolUse", "소유권"], ["Stop", "지시 전달, 턴 끝"]],
+    },
   },
   agents: {
     eyebrow: "에이전트",
@@ -312,7 +333,7 @@ const ko: typeof en = {
     body:
       "Synapse는 Agent Client Protocol로 에이전트와 연결됩니다. 프리셋으로 이미 쓰는 에이전트를 내 API 키와 내 계정으로 실행하고, ACP를 지원하는 다른 에이전트는 명령어로 붙입니다.",
     cards: [
-      ["Claude", "Claude Agent SDK 기반 ACP 어댑터", "ANTHROPIC_API_KEY"],
+      ["Claude", "ACP 어댑터, 또는 내 Claude CLI", "API 키 또는 CLI 로그인"],
       ["Codex", "Codex 프리셋", "OPENAI_API_KEY"],
       ["Gemini", "ACP 모드의 Gemini CLI", "GEMINI_API_KEY"],
       ["모든 ACP 에이전트", "직접 지정한 명령", "자유롭게"],
@@ -358,6 +379,7 @@ const ko: typeof en = {
         items: [
           ["에이전트마다 별도 워크트리", "각 에이전트는 .synapse/worktrees/<id>에서 synapse/<id> 브랜치로 일합니다. 생성과 정리는 자동입니다. Synapse를 통한 파일 접근은 자기 워크트리 안으로 제한되고, 사람의 체크아웃은 사람의 것입니다."],
           ["ACP로 에이전트 연결", "Claude(Claude Agent SDK 기반 ACP 어댑터), Codex, Gemini 프리셋과 임의의 ACP 명령을 지원합니다. 모델 비용은 본인의 API 키나 계정으로 냅니다."],
+          ["내 Claude CLI 그대로", "Claude CLI 프리셋은 내가 설치한 claude를 내 설정, 스킬, 플러그인과 함께 실행하고 hooks로 따라갑니다. 모든 도구 사용이 에이전트의 권한 정책과 승인을 거칩니다. 채팅 패널에서는 API 키가 필요하고, 에디터 터미널에서는 CLI 자체 로그인으로 직접 대화합니다. 오가도 대화가 이어집니다."],
           ["권한 정책", "에이전트별로 파일, 명령, 네트워크 규칙을 둡니다. 규칙에 없는 것은 사람에게 묻고, 모든 결정은 감사 로그에 남습니다."],
           ["승인", "에이전트의 권한 요청은 홈 탭과 그 에이전트의 대화에 카드로 뜹니다."],
         ],
@@ -412,6 +434,8 @@ const ko: typeof en = {
     s3note: "브랜치가 체크아웃된 git 저장소 안에서:",
     keys:
       "Claude는 ANTHROPIC_API_KEY(또는 Bedrock / Vertex AI 자격 증명)가 필요합니다. Anthropic 약관상 Agent SDK로 만든 도구는 Claude 구독 로그인을 제공할 수 없기 때문입니다. Codex는 OPENAI_API_KEY(또는 CODEX_API_KEY)가 필요합니다.",
+    s3b: "또는: 내 Claude CLI로",
+    s3bnote: "PATH에 claude가 있어야 합니다. 채팅 패널에서는 API 키가 필요하고, 터미널에서는 CLI 자체 로그인을 씁니다.",
     s4: "4. 에디터에서 쓰기",
     s4note:
       "개발 중에는 extensions/synapse-collab을 VS Code나 Code - OSS 빌드에서 확장으로 실행하면, 열린 저장소에 대해 synapse-core를 띄웁니다. Synapse IDE 자체를 빌드하려면:",
