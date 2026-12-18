@@ -1,0 +1,10 @@
+---
+import Doc from "../../../views/Doc.astro";
+import { DOCS, type DocSlug } from "../../../lib/md";
+
+export function getStaticPaths() {
+  return DOCS.map((slug) => ({ params: { slug } }));
+}
+const slug = Astro.params.slug as DocSlug;
+---
+<Doc lang="ko" slug={slug} />

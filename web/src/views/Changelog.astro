@@ -1,0 +1,28 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { changelogPath, renderRepoFile } from "../lib/md";
+import { t, type Lang } from "../lib/i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang);
+const log = renderRepoFile(changelogPath(lang), lang);
+// The page head carries the title; drop the file's own H1.
+const html = log.html.replace(/^<h1[^>]*>.*?<\/h1>\s*/s, "");
+---
+
+<Base lang={lang} title={s.changelogPage.title} description={s.changelogPage.lede} active="changelog">
+  <PageHead title={s.changelogPage.title} lede={s.changelogPage.lede} />
+  <div class="wrap log">
+    <article class="prose"><Fragment set:html={html} /></article>
+  </div>
+</Base>
+
+<style>
+  .log { padding-top: 32px; padding-bottom: 140px; }
+  .log .prose { max-width: 860px; }
+  .log :global(h2) { font-family: var(--mono); font-size: 20px; letter-spacing: -0.01em; }
+  .log :global(li) { font-size: 14.5px; color: var(--fg-2); }
+  .log :global(li code) { color: var(--fg-3); }
+</style>

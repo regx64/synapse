@@ -1,0 +1,51 @@
+---
+import { t, type Lang } from "../lib/i18n";
+
+interface Props {
+  lang: Lang;
+  /** One command per line. */
+  lines: string[];
+  label?: string;
+}
+const { lang, lines, label } = Astro.props;
+const s = t(lang);
+---
+
+<div class="cmd">
+  {label && <div class="cmd-head"><span>{label}</span></div>}
+  <div class="cmd-body">
+    <pre><code>{lines.map((l) => (l.startsWith("#") ? <span class="c">{l}{"\n"}</span> : <span><span class="p" aria-hidden="true">$ </span>{l}{"\n"}</span>))}</code></pre>
+    <button class="cmd-copy" type="button" data-copy={lines.filter((l) => !l.startsWith("#")).join("\n")} data-copied={s.copy.copied} aria-label={s.copy.copy}>
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"></rect><path d="M3 11V3a1 1 0 011-1h7" fill="none" stroke="currentColor" stroke-width="1.4"></path></svg>
+      <span data-label>{s.copy.copy}</span>
+    </button>
+  </div>
+</div>
+
+<style>
+  .cmd { border: 1px solid var(--line); background: var(--bg-2); border-radius: 14px; overflow: hidden; text-align: left; }
+  .cmd-head { padding: 10px 16px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--fg-3); letter-spacing: 0.02em; }
+  .cmd-body { position: relative; }
+  pre { margin: 0; padding: 16px 96px 16px 18px; overflow-x: auto; font-size: 14px; line-height: 1.75; }
+  .p { color: var(--fg-3); user-select: none; }
+  .c { color: var(--fg-3); }
+  .cmd-copy {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line-2);
+    background: var(--surface);
+    color: var(--fg-2);
+    font: 500 12px var(--sans);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .cmd-copy:hover { color: var(--fg); border-color: var(--fg-3); }
+  .cmd-copy:global(.done) { color: var(--a2); }
+</style>

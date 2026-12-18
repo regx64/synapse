@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import { href, t, type Lang } from "../lib/i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang);
+const f = s.featuresPage;
+---
+
+<Base lang={lang} title={f.title} description={f.lede} active="features">
+  <PageHead eyebrow="Synapse" title={f.title} lede={f.lede}>
+    <a class="status" href={href(lang, "/docs/status")} data-reveal style="--d:3">{f.status} <span aria-hidden="true">→</span></a>
+  </PageHead>
+
+  <div class="wrap groups">
+    {f.groups.map((g, gi) => (
+      <section class="group">
+        <div class="group-name" data-reveal>
+          <span class="n">{String(gi + 1).padStart(2, "0")}</span>
+          <h2>{g.name}</h2>
+        </div>
+        <div class="items">
+          {g.items.map(([k, v], i) => (
+            <article class="item" data-reveal style={`--d:${i % 2}`}>
+              <h3 class="h3">{k}</h3>
+              <p class="muted">{v}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .status { color: var(--fg-2); font-size: 15px; width: fit-content; transition: color 0.2s; }
+  .status:hover { color: var(--fg); }
+  .groups { padding-top: 24px; padding-bottom: 120px; }
+  .group { display: grid; grid-template-columns: 280px 1fr; gap: 40px; padding: 56px 0; border-bottom: 1px solid var(--line); }
+  .group-name { position: sticky; top: 96px; align-self: start; display: grid; gap: 10px; }
+  .group-name h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; }
+  .n { font-family: var(--mono); font-size: 12px; color: var(--fg-3); }
+  .items { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; }
+  .item { display: grid; gap: 10px; align-content: start; }
+  .item p { margin: 0; font-size: 15.5px; }
+  @media (max-width: 900px) {
+    .group { grid-template-columns: 1fr; gap: 28px; }
+    .group-name { position: static; }
+    .items { grid-template-columns: 1fr; gap: 28px; }
+  }
+</style>
