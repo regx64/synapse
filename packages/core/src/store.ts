@@ -406,7 +406,7 @@ export class StateStore extends EventEmitter {
     const oldColors = (data.version ?? 1) < 2;
     for (const a of data.agents ?? []) {
       // No turn survives a restart: tasks in progress go back to to-do below, so no agent is still on one.
-      this.agents.set(a.id, { ...a, color: oldColors ? migrateAgentColor(a.color) : a.color, status: "stopped", toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy(), currentTaskId: undefined, guidance: undefined });
+      this.agents.set(a.id, { ...a, color: oldColors ? migrateAgentColor(a.color) : a.color, status: "stopped", mode: undefined, toolCalls: a.toolCalls ?? [], policy: a.policy ?? this.defaultPolicy(), currentTaskId: undefined, guidance: undefined });
     }
     for (const r of data.reviews ?? []) this.reviews.set(r.id, r);
     this.conflicts = data.conflicts ?? [];

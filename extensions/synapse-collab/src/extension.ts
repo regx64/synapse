@@ -19,6 +19,7 @@ const ICON_NAMES: Record<AgentIcon, string> = {
 };
 import type { AgentState } from "@synapse/client";
 import { CoreConnection } from "./connection.js";
+import { AgentTerminals } from "./terminal.js";
 import { LiveDiffPanel } from "./livediff.js";
 import { Translator } from "./translate/translator.js";
 import { Markers } from "./markers.js";
@@ -56,6 +57,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const agentsView = new AgentsView(deps);
   const detailView = new DetailView(deps);
   const markers = new Markers(conn);
+  const terminals = new AgentTerminals(conn);
+  // After a reload, an agent the core still has in a terminal has none here: back to the chat panel.
+  let reconciled = false;
+  context.subscriptions.push(
+    terminals,
+    conn.onState((st) => {
+      if (!st) return void (reconciled = false);
+      if (reconciled) return;
+      reconciled = true;
+      terminals.reconcile(st.agents);
+    }),
+  );
   context.subscriptions.push(
     translator,
     vscode.commands.registerCommand("synapse.setTranslationKey", () => translator.setGeminiKey()),
@@ -273,10 +286,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const a = await pickAgent(id);
     if (a) conn.output(a).show(true);
   });
+  register("synapse.openAgentTerminal", async (id) => {
+    const a = await pickAgent(id, (x) => x.mode !== "terminal" && x.status !== "working" && x.status !== "awaiting-approval");
+    if (a) await terminals.open(a);
+  });
+  register("synapse.closeAgentTerminal", async (id) => {
+    const a = await pickAgent(id, (x) => x.mode === "terminal");
+    if (a) await terminals.close(a);
+  });
   register("synapse.agentMenu", async (id) => {
     const a = await pickAgent(id);
     if (!a) return;
+    const agent = conn.state?.agents.find((x) => x.id === a);
+    const cli = agent?.preset && (await conn.call("agents.presets")).find((p) => p.id === agent.preset)?.transport === "claude-cli";
     const items: { label: string; command: string }[] = [
+      ...(cli
+        ? agent!.mode === "terminal"
+          ? [{ label: `$(comment-discussion) ${l("Back to the chat panel")}`, command: "synapse.closeAgentTerminal" }]
+          : [{ label: `$(terminal) ${l("Open in terminal (your own CLI sign-in)")}`, command: "synapse.openAgentTerminal" }]
+        : []),
       { label: `$(comment) ${l("Send prompt…")}`, command: "synapse.promptAgent" },
       { label: `$(diff) ${l("Live changes and comments")}`, command: "synapse.liveDiff" },
       { label: `$(comment-discussion) ${l("Add guidance while it works…")}`, command: "synapse.steerAgent" },

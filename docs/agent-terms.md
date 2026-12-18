@@ -20,8 +20,8 @@ the names only to say which agent a preset runs.
 
 | | Claude (Anthropic) | Codex (OpenAI) | Gemini (Google) |
 | --- | --- | --- | --- |
-| What Synapse runs | `@agentclientprotocol/claude-agent-acp` via `npx` | `@agentclientprotocol/codex-acp` via `npx` (drives the Codex CLI) | The user's own `gemini` (Gemini CLI) with `--acp` |
-| Sign-in Synapse allows | API key, or Bedrock / Vertex credentials only | API key only | API key, or the user's own sign-in made in Gemini CLI |
+| What Synapse runs | `@agentclientprotocol/claude-agent-acp` via `npx`; or the user's own `claude` (Claude CLI preset), with Synapse's hooks | `@agentclientprotocol/codex-acp` via `npx` (drives the Codex CLI) | The user's own `gemini` (Gemini CLI) with `--acp` |
+| Sign-in Synapse allows | API key, or Bedrock / Vertex credentials only; in a terminal, the Claude CLI's own sign-in (Synapse passes and sees none) | API key only | API key, or the user's own sign-in made in Gemini CLI |
 | Subscription sign-in | Forbidden for third-party products without approval | Not addressed for this case; the documented route is "Sign in with ChatGPT" | Using Gemini CLI's OAuth from third-party software is forbidden; running Gemini CLI itself is not addressed |
 | Name in a list | "Claude" only in a menu already labeled "Agents"; otherwise "Claude Agent" | Factual references only; no implied endorsement | Follow Google's brand guidelines; no implied endorsement |
 | Open question | Does fetching the adapter with `npx` count as "preinstalling"? | A ChatGPT sign-in would need "Sign in with ChatGPT" | Gemini CLI is being replaced by Antigravity CLI |
@@ -76,9 +76,41 @@ Pages: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)
 `CLAUDE_CODE_USE_BEDROCK` / `CLAUDE_CODE_USE_VERTEX` with that provider's
 credentials, and refuses to start without one (`requiresEnv` in
 `packages/core/src/presets.ts`). It does not offer or document a Claude
-subscription login; changing that needs Anthropic's written approval. The
-preset is named "Claude" and shown in the agents view and the add-agent
-picker, both titled "Agents".
+subscription login. The preset is named "Claude" and shown in the agents view
+and the add-agent picker, both titled "Agents".
+
+**The Claude CLI preset** (`claude-cli`, decided 2026-12-18) runs the
+unmodified `claude` binary the user installed and signed in to; Synapse does
+not ship, fetch or modify it. Synapse adds hooks with `--settings` (a file in
+the agent's own home, outside the repository) and its MCP server with
+`--mcp-config`; it never reads, stores or forwards the CLI's credentials. Two
+modes, read differently:
+
+- **Chat panel** (`claude -p`, stream-json): Synapse drives the CLI and shows
+  its turns, which is what the Agent SDK does. The third-party rule above
+  ("agents built on the Claude Agent SDK" may not offer claude.ai login) is
+  read as covering it, so it needs the same API-key credentials as the Claude
+  preset (`requiresEnv`): Synapse does not start the CLI without one of them
+  in its environment. (Synapse does not check, and cannot stop, a login the
+  CLI also holds; the CLI picks which credential it uses.)
+- **Terminal**: the CLI runs interactively in an editor terminal (or the
+  user's own, with `synapse agent terminal`), and the user types to it there.
+  This is read as the case the terms allow: an end user signed in "to the
+  unmodified Claude Code binary with their own Claude subscription". Synapse
+  passes it no credentials (only `SYNAPSE_AGENT_ID`), offers no login and does
+  not mention a subscription; the hooks only allow or deny tool uses, and
+  Synapse types its own prompts (tasks, handoffs) into the terminal as the
+  user would.
+
+Risk that remains: Anthropic has not said whether a tool that starts the CLI
+in a terminal and steers it through hooks counts as "offering claude.ai login"
+for its product. Enforcement seen so far (2026) was against tools that took
+the CLI's OAuth tokens or impersonated the CLI: requests refused, accounts
+suspended, a project asked to remove the feature. Synapse does neither, but an
+account could still be affected; the user guide says the terminal uses the
+CLI's own sign-in, under the user's own agreement. If Anthropic objects, the
+terminal mode can be limited to API keys like the chat panel. The preset is
+named "Claude (CLI)", in lists titled "Agents"; never "Claude Code".
 
 ## Codex (OpenAI)
 
@@ -230,8 +262,9 @@ G2.
 
 ## Open items
 
-- **Claude:** written approval would be needed to let users use a Claude
-  subscription through Synapse. The lists that show the "Claude" preset are
+- **Claude:** the Claude CLI preset's terminal mode uses the CLI's own
+  sign-in (see above); ask Anthropic whether that reading holds, and limit it
+  to API keys if not. The chat panel and the Claude preset stay API-key-only. The lists that show the "Claude" preset are
   labeled "Agents" (the agents view, and the add-agent picker since
   2026-12-18); a new list must be too, or name it "Claude Agent".
 - **Codex:** the preset is API-key-only. Letting users use a ChatGPT plan

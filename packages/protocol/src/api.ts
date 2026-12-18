@@ -124,6 +124,14 @@ export interface AgentState extends Omit<AgentConfig, "env"> {
   usage?: AgentUsage;
   /** Set when the agent's last turn stopped on a usage, quota or rate limit (cleared by its next turn). */
   usageLimit?: { at: string; detail: string; savedAt?: string };
+  /**
+   * Agents on the Claude CLI preset only: "chat" (absent) runs the CLI under
+   * Synapse, in the chat panel; "terminal" runs it in an editor terminal,
+   * where the person talks to it directly and Synapse follows through hooks.
+   */
+  mode?: AgentMode;
+  /** The Claude CLI's own session id, so either mode resumes the same conversation. */
+  cliSessionId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -788,7 +796,21 @@ export type CoreEventType =
   | "agent.reviewed"
   | "team.updated"
   | "audit.added"
+  | "agent.terminalInput"
   | "core.log";
+
+/**
+ * A prompt for an agent that runs in an editor terminal (Claude CLI, terminal
+ * mode): the editor that opened the terminal types it there.
+ */
+export interface AgentTerminalInputEvent {
+  agentId: string;
+  text: string;
+  /** Send as typed keys (e.g. Escape), not as a pasted prompt. */
+  raw?: boolean;
+  /** The agent left terminal mode: close its terminal. */
+  close?: boolean;
+}
 
 export interface CoreEvent<T = unknown> {
   seq: number;
@@ -901,6 +923,33 @@ export interface PresetInfo {
    * third-party tools.
    */
   requiresEnv?: { anyOf: string[]; reason: string };
+  /**
+   * How Synapse talks to the agent. "acp" (absent): an ACP agent on stdio.
+   * "claude-cli": the person's own Claude CLI, followed through its hooks; it
+   * can also run in an editor terminal (see agents.openTerminal).
+   */
+  transport?: "acp" | "claude-cli";
+  /** With transport "claude-cli": requiresEnv applies to the chat mode only; the terminal uses the CLI's own sign-in. */
+}
+
+export type AgentMode = "chat" | "terminal";
+
+/** How to start an agent's CLI in an editor terminal (agents.openTerminal). */
+export interface TerminalLaunch {
+  name: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  /** Added to the terminal's environment. */
+  env: Record<string, string>;
+}
+
+/** A Claude CLI hook, as the hook script passes it to the core (agent.hook). */
+export interface HookCall {
+  /** The hook event: PreToolUse, PostToolUse, UserPromptSubmit, Stop, SessionStart. */
+  event: string;
+  /** The JSON the CLI gave the hook on stdin. */
+  payload: Record<string, unknown>;
 }
 
 export interface CoreMethods {
@@ -916,6 +965,10 @@ export interface CoreMethods {
   "agents.start": { params: { id: string }; result: AgentState };
   "agents.stop": { params: { id: string }; result: AgentState };
   "agents.restart": { params: { id: string }; result: AgentState };
+  /** Claude CLI agents: moves the agent to an editor terminal and says how to start it there. */
+  "agents.openTerminal": { params: { id: string; /** The caller types Synapse's prompts into the terminal (agent.terminalInput events). */ typesPrompts?: boolean }; result: TerminalLaunch };
+  /** Claude CLI agents: the terminal closed (or the person moves back); the agent returns to the chat panel, stopped. */
+  "agents.closeTerminal": { params: { id: string }; result: AgentState };
   /** Sends a prompt. Returns as soon as the turn starts; follow progress through events. */
   "agents.prompt": { params: { id: string; text: string }; result: { accepted: true } };
   "agents.cancel": { params: { id: string }; result: null };
@@ -1105,4 +1158,6 @@ export interface AgentMethods {
   "agent.proposeDecision": { params: { title: string; decision: string; rationale?: string; tags?: string[]; pins?: DecisionPin[] }; result: Decision };
   /** The agent reports its task finished; the person still confirms it. */
   "agent.completeTask": { params: { taskId: string; summary: string }; result: Task };
+  /** The Claude CLI hook script: one hook call; the result is the hook's JSON output. */
+  "agent.hook": { params: HookCall; result: Record<string, unknown> };
 }

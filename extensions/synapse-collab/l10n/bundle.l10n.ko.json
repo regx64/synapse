@@ -144,5 +144,7 @@
   "This repository's config names no commands that need your trust.": "이 저장소 설정에는 신뢰가 필요한 명령이 없습니다.",
   "Trust and Run Them": "신뢰하고 실행",
   "This repository's config names commands Synapse would run on your computer. Trust them only if you trust whoever wrote this repository.": "이 저장소 설정에 Synapse가 이 컴퓨터에서 실행할 명령이 있습니다. 저장소를 만든 사람을 믿을 때만 신뢰하세요.",
-  "Synapse: the repository's commands are trusted. If they change, Synapse asks again.": "Synapse: 저장소의 명령을 신뢰했습니다. 명령이 바뀌면 다시 묻습니다."
+  "Synapse: the repository's commands are trusted. If they change, Synapse asks again.": "Synapse: 저장소의 명령을 신뢰했습니다. 명령이 바뀌면 다시 묻습니다.",
+  "Back to the chat panel": "채팅 패널로 돌아가기",
+  "Open in terminal (your own CLI sign-in)": "터미널에서 열기 (내 CLI 로그인)"
 }

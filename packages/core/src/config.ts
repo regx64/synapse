@@ -179,6 +179,7 @@ type RepoCommands = {
  */
 export const AGENT_SETTINGS: Record<string, string[]> = {
   claude: [".claude/settings.json", ".claude/settings.local.json", ".mcp.json"],
+  "claude-cli": [".claude/settings.json", ".claude/settings.local.json", ".mcp.json"],
   codex: [".codex/config.toml"],
   gemini: [".gemini/settings.json"],
 };

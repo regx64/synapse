@@ -81,5 +81,7 @@
   "config.translation.engine.local": "Built-in model on this computer (no key, works offline; a one-time 1.8 GB download).",
   "config.translation.engine.gemini": "Google's Gemini API with your own key (Synapse: Set Gemini API Key for Translation). Better quality; the text is sent to Google.",
   "config.translation.geminiModel": "Gemini model used for translation.",
-  "command.setTranslationKey": "Set Gemini API Key for Translation"
+  "command.setTranslationKey": "Set Gemini API Key for Translation",
+  "cmd.openAgentTerminal": "Open Agent in Terminal",
+  "cmd.closeAgentTerminal": "Move Agent Back to the Chat Panel"
 }

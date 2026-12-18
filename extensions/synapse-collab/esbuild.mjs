@@ -42,6 +42,7 @@ const esm = {
 const esmm = { ...esm, metafile: true };
 collect(await build({ ...esmm, entryPoints: [require.resolve("@synapse/core/main")], outfile: path.join(out, "core", "main.mjs") }));
 collect(await build({ ...esmm, entryPoints: [path.join(path.dirname(require.resolve("@synapse/core/main")), "mcp-server.js")], outfile: path.join(out, "core", "mcp-server.mjs") }));
+collect(await build({ ...esmm, entryPoints: [path.join(path.dirname(require.resolve("@synapse/core/main")), "claude-hook.js")], outfile: path.join(out, "core", "claude-hook.mjs") }));
 collect(await build({ ...esmm, entryPoints: [path.join(path.dirname(require.resolve("@synapse/mock-agent/package.json")), "dist/src/main.js")], outfile: path.join(out, "core", "mock-agent.mjs") }));
 
 // The built-in translator: transformers.js bundled into a worker; ONNX Runtime

@@ -59,9 +59,28 @@ comments and waiting guidance. `synapse alerts` prints the same list.
 ## Agents and worktrees
 
 An agent is any program that speaks the [Agent Client Protocol](https://agentclientprotocol.com)
-on stdio. Presets: `claude`, `codex`, `gemini` (outside the MVP), `mock`.
+on stdio, or your own Claude CLI. Presets: `claude`, `claude-cli`, `codex`,
+`gemini` (outside the MVP), `mock`.
 
 - **Claude** needs `ANTHROPIC_API_KEY` (or Bedrock / Vertex AI credentials).
+- **Claude (CLI)** (`claude-cli`) runs your own Claude CLI (`claude` on
+  `PATH`), so your `~/.claude` settings, skills, plugins and MCP servers come
+  with it. Synapse adds hooks to it: each tool use goes through the agent's
+  permission policy and approval cards, edits outside its worktree are
+  refused, and what it changes updates ownership right away. It runs in one of
+  two places, with one conversation (the CLI's session, resumed on each
+  switch):
+  - **The chat panel** (default): Synapse runs the CLI itself, so it needs an
+    API key, as for the Claude preset.
+  - **A terminal**: *Open in terminal* in the agent's menu (or
+    `synapse agent terminal <id>`) runs the CLI in an editor terminal, where
+    you talk to it directly. It uses whatever sign-in the CLI has, your
+    subscription included; Synapse gives it no credentials there. Prompts
+    Synapse sends (a task, a handoff) are typed into the terminal; guidance
+    reaches it when its turn ends, or at its next tool use for "now".
+    Closing the terminal brings the agent back to the chat panel, stopped.
+    In a terminal of `synapse agent terminal`, Synapse cannot type for you:
+    its prompts wait and reach the CLI at the end of your next turn there.
 - **Codex** needs `CODEX_API_KEY` or `OPENAI_API_KEY`, and runs with a Codex
   home of its own under `~/.synapse/agents`.
 - **Gemini** runs your own Gemini CLI (`gemini --acp`). Google is replacing
@@ -365,11 +384,11 @@ goes to `.synapse/decisions.md` instead.
 
 Agent CLIs read their own settings from their working folder:
 `.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`
-(Claude), `.codex/config.toml` (Codex), `.gemini/settings.json` (Gemini).
+(Claude and Claude CLI), `.codex/config.toml` (Codex), `.gemini/settings.json` (Gemini).
 Those can run commands (hooks, MCP servers) and let tools through without
 Synapse asking (permission rules), so a repository's copies count as its
 commands and are listed with them for trust. Until you trust them, a Claude
-agent runs without the repository's settings (and without its `CLAUDE.md`),
+or Claude CLI agent runs without the repository's settings (and without its `CLAUDE.md`),
 and Codex and Gemini agents do not start, since Synapse cannot turn those
 files off for them. Synapse compares the files in each agent's worktree with
 the trusted versions at every start, so a version an agent wrote itself does
