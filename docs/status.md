@@ -1,7 +1,30 @@
 # Status against the plan
 
-As of 2026-11-23 (phases 3 and 4 added the same day). "Done" means implemented and covered by tests or a run
-recorded here; "not verified" means written but not yet run end to end.
+Last updated 2026-12-18 (first written 2026-11-23). "Done" means implemented
+and covered by tests or a run recorded here; "not verified" means written but
+not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
+
+## Where things stand
+
+- **Built:** everything the plan lists for phases 1–4 that code can do, plus
+  ten collaboration features (F1–F10), edit-time claims (overlapping lines,
+  broken calls, moved files), stay-running mode, translation, and the
+  security work below. 168 tests pass on Linux, macOS and Windows.
+- **Measured:** the edit check against git's merge on 7,742 real commit pairs
+  and merges (0 wrong), its latency on 12 repositories (E6), start-up on three
+  OSes (E3), and real Gemini agents on overlapping tasks (E2, E2b: both tasks
+  on main in 7 of 10 runs with the refusal-flow fixes). See
+  [experiments.md](experiments.md).
+- **Security:** a Claude Security scan and triage of the whole repository;
+  every valid finding is fixed. A repository's own config can only make the
+  agent policy stricter, its commands and its agent-CLI settings run only once
+  the person trusts them, and the core's token is outside the repository.
+  Eleven components were not read by the scan (it was cut short).
+- **No gate passed yet.** G0 needs interviews; G1 has 6 core patches against
+  its draft limit of 5 (the patch budget is now 60) and no upstream release to
+  sync yet; G2 needs runs with real Claude and Codex and outside testers; G3
+  comes after month 6. What is left is mostly people, credentials and
+  certificates, not code; [ROADMAP.md](../ROADMAP.md) lists the code that is.
 
 ## Phase 1: Fork foundation
 
@@ -15,7 +38,7 @@ recorded here; "not verified" means written but not yet run end to end.
 
 The license check on the built app (`build/check-output-licenses.mjs`) found that upstream's build left out the Copilot CLI's `LICENSE.md`, which its license requires to ship. The built-in GitHub Copilot is now removed altogether (core patch 0002), and the same check fails the build if any part of it ships.
 
-G1 numbers so far: **2 core patches** (publisher and copyright from `product.json`; no built-in Copilot); dev builds on 3 OSes pass (about 7 minutes on Linux and macOS, 12 on Windows); upstream sync time not yet measured.
+G1 numbers so far: **6 core patches** (publisher and copyright from `product.json`; no built-in Copilot; the Synapse workbench; built-in language packs; stay running; Linux packages without the tunnel binary), against G1's draft limit of 5 and a patch budget of 60 (raised from 20 for the UI redesign; see `patches/series.json`); dev builds on 3 OSes pass (about 7 minutes on Linux and macOS, 12 on Windows); unsigned release builds run end to end on four platforms (2026-12-15); upstream sync time not yet measured.
 
 ## Phase 2: MVP
 
@@ -36,8 +59,12 @@ ACP compatibility run on 2026-11-23 (`node scripts/acp-compat.mjs claude codex m
 | `@agentclientprotocol/codex-acp@2.9.0` (replaces the deprecated `@zed-industries/codex-acp`) | ok, protocol v1; auth methods `api-key`, `chat-gpt` | auth required (no credentials on the test machine), as expected |
 | scripted mock agent | ok | ok |
 
-No prompts were sent to real agents: a full turn with Claude or Codex inside
-Synapse is still to be run with credentials.
+No prompts have been sent to real Claude or Codex agents yet: a full turn
+with them inside Synapse is still to be run with credentials. Real Gemini CLI
+agents have run full tasks (plan first, goal split, reviewer, the E2 and E2b
+experiments). Since 2026-12-17 the Codex preset needs an OpenAI API key and
+runs with a Codex home of its own (checked against codex-acp 2.9.0: the
+session opens with the API key as its only sign-in).
 
 The phase 2 criterion, "signature change plus new caller flagged before merge
 in at least 9 of 10 runs", is met deterministically with scripted agents
@@ -59,7 +86,7 @@ vary from run to run, and with two weeks of internal use.
 | Permission model with human approval | Done for everything that goes through Synapse: per-agent file, command and network rules, approvals, audit log, warnings for risky commands run unasked. Not an OS sandbox (see Known limits) |
 | Agent-side tools | Synapse MCP server per agent session, with a restricted per-agent-token API |
 
-Tested with scripted agents (`packages/cli/test/phase3.test.ts`, `packages/core/test/policy.test.ts`). The plan's done criterion (fewer manual merges and fixes on the same tasks) needs real agents and a before/after comparison.
+Tested with scripted agents (`packages/cli/test/phase3.test.ts`, `packages/core/test/policy.test.ts`). The closest evidence on the done criterion so far is E2b: with real Gemini agents on overlapping tasks, both tasks reached main in 7 of 10 runs with Synapse stopping the overlap, and the second agent's work never merged without it (3 of 3, before the fixes). The plan's done criterion (fewer manual merges and fixes on the same tasks) needs real agents and a before/after comparison.
 
 ## Phase 4: Public beta
 
@@ -121,6 +148,6 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
 | Use the VS Code 1.147 Agents window, write down gaps (S1) | Open |
 | Spike: Claude and Codex CLI over ACP | Done in code; `scripts/acp-compat.mjs` checks both adapters; running both at once is covered by the e2e test with scripted agents |
 | Read VSCodium's build scripts, settle the build repo layout (T1) | Done (`build/`, `patches/`, `product.json`) |
-| Read the agent CLI terms (L5) | Done 2026-11-23: [agent-terms.md](agent-terms.md). Claude needs an API key (Anthropic's terms forbid offering Claude subscription login in tools built on its Agent SDK); Codex moved to the maintained adapter |
+| Read the agent CLI terms (L5) | Done 2026-11-23, re-read 2026-12-17 with Gemini added: [agent-terms.md](agent-terms.md). Claude and Codex need API keys (Anthropic forbids subscription login in tools built on its Agent SDK; OpenAI's terms do not cover a third-party app using a ChatGPT sign-in through Codex). Gemini CLI is being replaced by Antigravity CLI; Gemini API users in the EEA, Switzerland and the UK need a paid key |
 | Draft the core ↔ extension API (T7) | Done: [core-api.md](core-api.md) |
 | Record the G0 decision | Open |

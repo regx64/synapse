@@ -9,7 +9,7 @@ what happens next, not the calendar. Current state in detail:
 | 0 | Decide and validate: interviews, ACP spike, vendor terms | Spike done; vendor terms read ([agent-terms](docs/agent-terms.md)); trademark search, interviews and G0 decision open (the search is due before the public beta) |
 | 1 | Fork foundation: build repo, CI, extension and core skeletons, one upstream sync | Built; 3-OS IDE dev builds pass |
 | 2 | MVP: two agents in worktrees, symbol ownership, pre-merge conflicts, board, combined review | Built and tested with scripted agents |
-| 3 | Collaboration: task graph, structured handoffs, decision log, permission model | Built and tested with scripted agents |
+| 3 | Collaboration: task graph, structured handoffs, decision log, permission model | Built and tested with scripted agents; real Gemini agents on overlapping tasks: both tasks merged in 7 of 10 runs (E2b) |
 | 4 | Public beta: signing, auto-update, docs, onboarding, community | Scaffolding built; needs certificates and an update host. No telemetry, by decision |
 | G3 | Decide on a standalone IDE | After month 6, on the numbers in the plan |
 
@@ -24,11 +24,16 @@ what happens next, not the calendar. Current state in detail:
 
 ## Next up
 
-- Measure the phase 2 criterion with real Claude and Codex sessions.
-- First full IDE build on Linux, macOS and Windows; first upstream sync.
-- Type-aware call matching for member calls (`obj.method()`) and Go, Rust, Java (imports are already resolved for JS/TS and Python).
+- Measure the phase 2 criterion with real Claude and Codex sessions (needs API keys).
+- First upstream sync, when Code - OSS releases after 1.147 (automated in `upstream-sync.yml`).
+- Signed releases and auto-update (needs certificates and an update host).
+- Trademark search on "Synapse" before the public beta.
+- Gemini: Gemini CLI is being replaced by Antigravity CLI; follow with the preset.
+- Type-aware call matching for member calls (`obj.method()`): calls already resolve through imports in every supported language.
 - OS-level sandboxing for agents' own shell tools (policies today cover what goes through Synapse).
-- A decision on the built-in Copilot.
+- Finish the security scan of the components it did not reach (extension webviews, client and CLI, build and CI, …).
+
+Done since the first roadmap: three-OS IDE builds and unsigned release builds on four platforms; the built-in Copilot removed. Details per version in [CHANGELOG.md](CHANGELOG.md).
 
 ## Not planned
 

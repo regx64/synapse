@@ -77,9 +77,8 @@ Pages: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)
 credentials, and refuses to start without one (`requiresEnv` in
 `packages/core/src/presets.ts`). It does not offer or document a Claude
 subscription login; changing that needs Anthropic's written approval. The
-preset is named "Claude" and shown in the agents list and the add-agent
-picker; if a list it appears in is not labeled "Agents", it should read
-"Claude Agent".
+preset is named "Claude" and shown in the agents view and the add-agent
+picker, both titled "Agents".
 
 ## Codex (OpenAI)
 
@@ -159,11 +158,26 @@ Pages: [Gemini CLI terms and privacy](https://geminicli.com/docs/resources/tos-p
 (modified 2024-12-17; an update takes effect 2027-01-05). Google's Gemini
 brand guidelines page returned 404.
 
-- **Status.** "Gemini CLI is being replaced by Antigravity." For "Unpaid tier
-  and Google One users: Gemini CLI was replaced by Antigravity CLI on June
-  18th, 2026"; "Enterprise Code Assist and paid API-key users keep reference
-  access during the transition window" (no end date given). ACP mode
-  (`gemini --acp`) is still documented.
+- **Status.** "Gemini CLI is being replaced by Antigravity." Google's
+  [announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli)
+  (2026-05-19): "On June 18, 2026, Gemini CLI and Gemini Code Assist IDE
+  extensions will stop serving requests for Google AI Pro and Ultra, as well as
+  those using it free of charge using Gemini Code Assist for individuals", and
+  "Gemini CLI will remain accessible via paid Gemini and Gemini Enterprise
+  Agent Platform API keys." geminicli.com adds that "Enterprise Code Assist
+  and paid API-key users keep reference access during the transition window"
+  (no end date given). ACP mode (`gemini --acp`) is still documented.
+- **Antigravity CLI** ([docs](https://antigravity.google/docs/cli), read
+  2026-12-18, pages undated). `agy acp` "starts an Agent Client Protocol (ACP)
+  server" over stdio. It installs with a shell script (`~/.local/bin/agy`), not
+  npm. Sign-in is Google (`agy login`, credentials in the OS keyring), or an
+  API key, which needs both `GEMINI_API_KEY` and `"modelProvider": "gemini"` in
+  `~/.gemini/antigravity-cli/settings.json` ("Only setting a `GEMINI_API_KEY`
+  environment variable on its own has no effect"). It asks the user to trust
+  the folder at start; no flag to skip that was found. From the working
+  folder it reads `.agents/hooks.json` and `.agents/mcp_config.json` (both can
+  run commands), `.agents/plugins/`, `.agents/skills/`, `GEMINI.md` and
+  `AGENTS.md`. Its own terms and privacy pages were not read.
 - **Which terms apply.** Google sign-in: Gemini Code Assist for individuals
   (Google Terms of Service), or Google One / Cloud terms for paid plans. API
   key: the Gemini API Additional Terms, "Unpaid Services" or "Paid Services"
@@ -203,21 +217,29 @@ does not pass `--skip-trust` (trusting a folder would load its own
 repository. The translation engine and the docs tell users to use their own
 key; the privacy notes are in [privacy-and-data-flow.md](privacy-and-data-flow.md).
 Users in the EEA, Switzerland and the UK need a paid key; free-tier prompts
-may be reviewed by people and used by Google. For new users of the free tier,
-Gemini CLI is already replaced by Antigravity CLI, so the preset may stop
-working for them.
+may be reviewed by people and used by Google (the user guide says so, for the
+preset and for the translation engine). Gemini CLI no longer serves free and
+consumer sign-ins; with a paid API key it stays available, for now.
+
+There is no Antigravity preset yet: whether its trust prompt and sign-in work
+in ACP mode needs a run with the real CLI, its `.agents/hooks.json` and
+`.agents/mcp_config.json` would have to join the agent settings Synapse
+checks before a start (`AGENT_SETTINGS` in `packages/core/src/config.ts`),
+and its terms have to be read. A third agent is also outside the plan before
+G2.
 
 ## Open items
 
 - **Claude:** written approval would be needed to let users use a Claude
-  subscription through Synapse. Make sure every list that shows the "Claude"
-  preset is labeled "Agents", or name it "Claude Agent".
+  subscription through Synapse. The lists that show the "Claude" preset are
+  labeled "Agents" (the agents view, and the add-agent picker since
+  2026-12-18); a new list must be too, or name it "Claude Agent".
 - **Codex:** the preset is API-key-only. Letting users use a ChatGPT plan
   needs "Sign in with ChatGPT" (or OpenAI's word that running Codex with the
   user's own sign-in is fine).
-- **Gemini:** decide on Antigravity CLI (an ACP preset for it, if it speaks
-  ACP) before Gemini CLI's transition window ends; say in the user guide that
-  EEA, Swiss and UK users need a paid key and that free-tier prompts may be
-  reviewed; re-read the Prohibited Use Policy after its 2027-01-05 update.
+- **Gemini:** an Antigravity CLI preset (`agy acp`) before Gemini CLI's
+  transition window for paid keys ends: run it for real, add its
+  `.agents/` settings to the trust check, read its terms. Re-read the
+  Prohibited Use Policy after its 2027-01-05 update.
 - **All:** state on the site and in the README that Synapse is not affiliated
   with the three vendors (the notice at the top of this page).
