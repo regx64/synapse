@@ -1,12 +1,57 @@
 # Changelog
 
-Every pull request merged into `main`, newest first, with the commits in it. Each version is tagged on its merge commit (`v0.1.0` … `v0.17.0`); the packages themselves are still versioned 0.1.0. Tests are the number passing in `npm test` at merge; core patches are patches to Code - OSS (budget 60, 20 until the UI redesign). A Korean version with a sentence on each change: [CHANGELOG.ko.md](CHANGELOG.ko.md).
+Every pull request merged into `main`, newest first, with the commits in it. Each version is tagged on its merge commit (`v0.1.0` … `v0.25.0`); the packages themselves are still versioned 0.1.0. Tests are the number passing in `npm test` at merge; core patches are patches to Code - OSS (budget 60, 20 until the UI redesign). A Korean version with a sentence on each change: [CHANGELOG.ko.md](CHANGELOG.ko.md).
 
-## Unreleased
+## v0.25.0
 
-Open · [#23](https://github.com/regx64/synapse/pull/23) Keep the core's full-access token out of agents' reach · 1 commit, 17 files, +172 −72 · tests: 167 · core patches: 6
+2026-12-18 · [#30](https://github.com/regx64/synapse/pull/30) Website: the Claude CLI preset on the home, features and install pages · 1 commit, 4 files, +87 −4 · tests: 175 · core patches: 6
+
+- `d6c2c1d` Website: the Claude CLI preset on the home, features and install pages (4 files, +87 −4)
+
+## v0.24.0
+
+2026-12-18 · [#29](https://github.com/regx64/synapse/pull/29) Claude CLI preset: the user's own claude, followed through hooks · 1 commit, 21 files, +1,345 −44 · tests: 175 · core patches: 6
+
+- `375c34a` Claude CLI preset: the user's own `claude`, followed through hooks (21 files, +1,345 −44)
+
+## v0.23.0
+
+2026-12-18 · [#28](https://github.com/regx64/synapse/pull/28) Website: framed dither hero, ruled sections, pixel diagrams · 2 commits, 11 files, +438 −254 · tests: 166 · core patches: 6
+
+- `9fd57ac` Website: framed dither hero, ruled sections, pixel diagrams (7 files, +411 −227)
+- `660a8ea` Website: smaller type scale (7 files, +31 −31)
+
+## v0.22.0
+
+2026-12-18 · [#27](https://github.com/regx64/synapse/pull/27) Website: new promotional site in web/ · 1 commit, 42 files, +6,356 −675 · tests: 166 · core patches: 6
+
+- `409c614` Website: new promotional site in web/, old site/ removed (42 files, +6,356 −675)
+
+## v0.21.0
+
+2026-12-18 · [#26](https://github.com/regx64/synapse/pull/26) Docs up to date; Gemini's move to Antigravity CLI; picker titled Agents · 1 commit, 6 files, +102 −34 · tests: 166 · core patches: 6
+
+- `ebb17e5` Docs brought up to date; Gemini's move to Antigravity CLI; picker titled "Agents" (6 files, +102 −34)
+
+## v0.20.0
+
+2026-12-18 · [#25](https://github.com/regx64/synapse/pull/25) Agent vendors' terms re-read; Codex preset API-key-only · 2 commits, 9 files, +292 −64 · tests: 166 · core patches: 6
+
+- `1f76acc` Agent vendors' terms re-read: Claude, Codex and Gemini (4 files, +207 −56)
+- `e5a6660` Codex preset: API key only, in a Codex home of its own (8 files, +95 −18)
+
+## v0.19.0
+
+2026-12-17 · [#24](https://github.com/regx64/synapse/pull/24) Remove getdesign.md's DESIGN.md; the trademark search is still due · 1 commit, 9 files, +17 −161 · tests: 165 · core patches: 6
+
+- `00afca8` Remove getdesign.md's DESIGN.md; the trademark search is still due (9 files, +17 −161)
+
+## v0.18.0
+
+2026-12-17 · [#23](https://github.com/regx64/synapse/pull/23) Keep the core's full-access token out of agents' reach; changelog · 2 commits, 21 files, +656 −74 · tests: 165 · core patches: 6
 
 - `5444811` Keep the core's full-access token out of agents' reach (17 files, +172 −72)
+- `3cdb4a0` Changelog: every merged pull request as a version, in English and Korean (4 files, +484 −2)
 
 ## v0.17.0
 
