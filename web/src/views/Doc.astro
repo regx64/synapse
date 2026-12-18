@@ -1,0 +1,64 @@
+---
+import Base from "../layouts/Base.astro";
+import { DOCS, docSourcePath, editUrl, renderRepoFile, type DocSlug } from "../lib/md";
+import { href, t, type Lang } from "../lib/i18n";
+
+interface Props { lang: Lang; slug: DocSlug }
+const { lang, slug } = Astro.props;
+const s = t(lang);
+const doc = renderRepoFile(docSourcePath(slug), lang);
+const titles = DOCS.map((d) => ({ slug: d, title: d === slug ? doc.title : renderRepoFile(docSourcePath(d), lang).title }));
+const toc = doc.headings.filter((h) => h.depth === 2);
+---
+
+<Base lang={lang} title={doc.title} description={doc.description} active="docs">
+  <div class="wrap doc-layout">
+    <aside class="side">
+      <a class="eyebrow back" href={href(lang, "/docs")}>{s.docsPage.all}</a>
+      <nav aria-label={s.nav.docs}>
+        {titles.map((d) => (
+          <a href={href(lang, `/docs/${d.slug}`)} aria-current={d.slug === slug ? "page" : undefined}>{d.title}</a>
+        ))}
+      </nav>
+    </aside>
+
+    <article class="prose" lang="en">
+      {s.docsPage.onlyEn && <p class="only-en" lang="ko">{s.docsPage.onlyEn}</p>}
+      <Fragment set:html={doc.html} />
+      <p class="edit"><a href={editUrl(docSourcePath(slug))} target="_blank" rel="noopener">{s.docsPage.edit} ↗</a></p>
+    </article>
+
+    {toc.length > 2 && (
+      <aside class="toc">
+        <nav>
+          {toc.map((h) => <a href={`#${h.id}`}>{h.text}</a>)}
+        </nav>
+      </aside>
+    )}
+  </div>
+</Base>
+
+<style>
+  .doc-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 56px; padding-top: 128px; padding-bottom: 140px; }
+  .side, .toc { position: sticky; top: 96px; align-self: start; max-height: calc(100vh - 120px); overflow-y: auto; }
+  .side nav, .toc nav { display: grid; gap: 2px; }
+  .back { margin-bottom: 18px; display: inline-flex; }
+  .back:hover { color: var(--fg); }
+  .side a:not(.back) { padding: 6px 10px; margin-left: -10px; border-radius: 8px; font-size: 14px; color: var(--fg-2); line-height: 1.35; transition: color 0.2s, background 0.2s; }
+  .side a:not(.back):hover { color: var(--fg); }
+  .side a[aria-current="page"] { color: var(--fg); background: var(--bg-2); }
+  .toc a { font-size: 13px; color: var(--fg-3); padding: 4px 0; line-height: 1.35; transition: color 0.2s; }
+  .toc a:hover { color: var(--fg); }
+  .only-en { font-size: 13px; color: var(--fg-3); font-family: var(--mono); margin-bottom: 24px !important; }
+  .edit { margin-top: 64px !important; font-size: 14px; }
+  .edit a { text-decoration: none !important; color: var(--fg-2); }
+  @media (max-width: 1100px) {
+    .doc-layout { grid-template-columns: 200px minmax(0, 1fr); }
+    .toc { display: none; }
+  }
+  @media (max-width: 820px) {
+    .doc-layout { grid-template-columns: 1fr; gap: 32px; padding-top: 104px; }
+    .side { position: static; max-height: none; }
+    .side nav { grid-template-columns: 1fr 1fr; }
+  }
+</style>

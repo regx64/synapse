@@ -1,0 +1,191 @@
+---
+import { t, type Lang } from "../lib/i18n";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang).stack;
+
+const sheets = [
+  { cls: "c1", branch: "synapse/claude", rows: [62, 38, 80, 54, 70, 30, 66, 46, 58] },
+  { cls: "c2", branch: "synapse/codex", rows: [48, 72, 80, 36, 60, 74, 40, 64, 52] },
+  { cls: "c3", branch: "synapse/gemini", rows: [70, 44, 56, 78, 34, 62, 50, 68, 40] },
+];
+const HIT = 2; // the row both agents touch
+---
+
+<section class="stack" data-stack data-stage="0">
+  <div class="sticky">
+    <div class="wrap grid">
+      <div class="copy">
+        <div class="steps">
+          {s.steps.map((st, i) => (
+            <article class="step" data-step={i}>
+              <p class="eyebrow">{st.label}</p>
+              <h2 class="h2">{st.title}</h2>
+              <p class="lede">{st.body}</p>
+            </article>
+          ))}
+        </div>
+        <ol class="ticks" aria-hidden="true">
+          {s.steps.map((_, i) => <li data-tick={i}></li>)}
+        </ol>
+      </div>
+
+      <div class="stage" aria-hidden="true">
+        <div class="scene">
+          {sheets.map((sh, i) => (
+            <div class={`sheet ${sh.cls}`} style={`--i:${i - 1}`}>
+              <div class="sheet-h">
+                <span class="agent-dot"></span>
+                <span class="branch">{sh.branch}</span>
+                {i === 1 && (
+                  <span class="merged-label">
+                    <span class="agent-dot c1"></span><span class="agent-dot c2"></span><span class="agent-dot c3"></span>
+                    {s.sheetMerged}
+                  </span>
+                )}
+              </div>
+              <div class="rows">
+                {sh.rows.map((w, r) => (
+                  <span class:list={["row", { hit: r === HIT && i < 2, own: r % 3 === i }]} style={`--w:${w}%; --mc:var(--a${(r % 3) + 1})`}></span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div class="callout">
+          <svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l6.5 12h-13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+          <code>{s.conflict}</code>
+        </div>
+        <div class="passed">
+          <svg width="14" height="14" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          <code>{s.testsPass}</code>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const el = document.querySelector<HTMLElement>("[data-stack]");
+  if (el) {
+    const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const ramp = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
+    const ease = (x: number) => 1 - Math.pow(1 - x, 3);
+    let ticking = false;
+
+    const update = () => {
+      ticking = false;
+      const r = el.getBoundingClientRect();
+      const span = r.height - innerHeight;
+      const p = span > 0 ? clamp(-r.top / span) : 0;
+      const sep = ease(ramp(p, 0.02, 0.22)) * (1 - ease(ramp(p, 0.68, 0.88)));
+      const hit = ease(ramp(p, 0.38, 0.48)) * (1 - ramp(p, 0.8, 0.9));
+      const merge = ease(ramp(p, 0.82, 0.95));
+      el.style.setProperty("--sep", sep.toFixed(4));
+      el.style.setProperty("--hit", hit.toFixed(4));
+      el.style.setProperty("--merge", merge.toFixed(4));
+      el.style.setProperty("--spin", (p * 16 - 8).toFixed(3));
+      el.dataset.stage = p < 0.36 ? "0" : p < 0.7 ? "1" : "2";
+    };
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    };
+    update();
+    addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("resize", onScroll);
+  }
+</script>
+
+<style>
+  .stack { --sep: 0; --hit: 0; --merge: 0; --spin: 0; height: 380vh; position: relative; }
+  .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; overflow: hidden; }
+  .grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 40px; align-items: center; }
+
+  .copy { position: relative; display: flex; gap: 32px; }
+  .steps { display: grid; flex: 1; }
+  .step { grid-area: 1 / 1; display: grid; gap: 20px; align-content: start; opacity: 0; transform: translateY(24px); filter: blur(6px); transition: opacity 0.6s var(--ease), transform 0.6s var(--ease), filter 0.6s var(--ease); pointer-events: none; }
+  .stack[data-stage="0"] .step[data-step="0"],
+  .stack[data-stage="1"] .step[data-step="1"],
+  .stack[data-stage="2"] .step[data-step="2"] { opacity: 1; transform: none; filter: none; pointer-events: auto; }
+  .step .h2 { font-size: clamp(34px, 4.2vw, 56px); }
+
+  .ticks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; order: -1; padding-top: 4px; }
+  .ticks li { width: 2px; height: 28px; border-radius: 1px; background: var(--line-2); transition: background 0.4s, height 0.4s var(--ease); }
+  .stack[data-stage="0"] [data-tick="0"],
+  .stack[data-stage="1"] [data-tick="1"],
+  .stack[data-stage="2"] [data-tick="2"] { background: var(--fg); height: 44px; }
+
+  .stage { position: relative; height: min(78vh, 640px); perspective: 1800px; display: grid; place-items: center; }
+  .scene {
+    position: relative;
+    width: min(420px, 80%);
+    aspect-ratio: 4 / 5;
+    transform-style: preserve-3d;
+    transform: rotateX(58deg) rotateZ(calc(-36deg + var(--spin) * 1deg));
+  }
+  .sheet {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--line-2);
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.45);
+    transform: translateZ(calc(var(--i) * var(--sep) * var(--gap, 160px)));
+    padding: 22px;
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 18px;
+    transition: opacity 0.3s;
+  }
+  .sheet:not(:nth-child(2)) { opacity: calc(1 - var(--merge)); }
+  .sheet-h { position: relative; display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 13px; color: var(--fg); }
+  .sheet-h .agent-dot { width: 10px; height: 10px; box-shadow: 0 0 16px var(--c); }
+  .branch { opacity: calc(1 - var(--merge)); }
+  .merged-label { position: absolute; left: 22px; display: inline-flex; align-items: center; gap: 6px; opacity: var(--merge); }
+  .sheet:nth-child(2) > .sheet-h > .agent-dot { opacity: calc(1 - var(--merge)); }
+  .rows { display: flex; flex-direction: column; gap: 14px; }
+  .row { display: block; height: 10px; width: var(--w); border-radius: 5px; background: var(--line-2); position: relative; }
+  .row.own { background: color-mix(in srgb, var(--c) 55%, transparent); }
+  .sheet:nth-child(2) .row:not(.hit) { background: color-mix(in srgb, var(--mc) calc(var(--merge) * 55%), var(--line-2)); }
+  .sheet:nth-child(2) .row.own:not(.hit) { background: color-mix(in srgb, var(--mc) 55%, transparent); }
+  .row.hit { background: color-mix(in srgb, var(--warn) calc(var(--hit) * 100%), var(--line-2)); box-shadow: 0 0 calc(var(--hit) * 24px) color-mix(in srgb, var(--warn) calc(var(--hit) * 70%), transparent); }
+
+  .callout, .passed {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.5);
+  }
+  .callout code, .passed code { font-size: 12px; }
+  .callout { top: 12%; right: 0; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); opacity: var(--hit); transform: translateY(calc((1 - var(--hit)) * 10px)); }
+  .callout code { color: var(--fg); }
+  .passed { bottom: 12%; left: 50%; transform: translate(-50%, calc((1 - var(--merge)) * 10px)); opacity: var(--merge); color: var(--a2); }
+  .passed code { color: var(--fg); }
+
+  @media (max-width: 900px) {
+    .stack { height: 340vh; }
+    .grid { grid-template-columns: 1fr; gap: 8px; align-content: center; height: 100%; padding-top: 72px; }
+    .copy { gap: 20px; }
+    .step { gap: 12px; }
+    .step .h2 { font-size: clamp(28px, 7.4vw, 40px); }
+    .step .lede { font-size: 15.5px; }
+    .stage { height: 46vh; }
+    .scene { width: min(240px, 58%); --gap: 100px; }
+    .callout { top: auto; bottom: 4%; right: 50%; transform: translateX(50%); white-space: nowrap; }
+    .passed { bottom: 4%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step { transition: none; filter: none; }
+  }
+</style>

@@ -1,0 +1,251 @@
+---
+import { t, type Lang } from "../lib/i18n";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang).demo;
+---
+
+<div class="ide" data-ide role="img" aria-label={`${s.warnTitle}: ${s.warnBody} ${s.warnNote}`}>
+  <div class="ide-bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="ide-title">shop — Synapse</span>
+  </div>
+  <div class="ide-body">
+    <aside class="ide-side" aria-hidden="true">
+      <p class="side-h">{s.agents}</p>
+      <div class="side-agent c1"><span class="agent-dot"></span>claude<em data-state="claude">{s.working}</em></div>
+      <div class="side-agent c2"><span class="agent-dot"></span>codex<em data-state="codex">{s.working}</em></div>
+      <div class="side-agent"><span class="agent-dot"></span>{s.you}<em>{s.idle}</em></div>
+      <div class="side-task">
+        <span class="faint">t-1</span> Discount cap
+      </div>
+      <div class="side-task">
+        <span class="faint">t-2</span> Checkout total
+      </div>
+    </aside>
+
+    <div class="panes" aria-hidden="true">
+      <section class="pane c1">
+        <header class="tab"><span class="agent-dot"></span>{s.file1}<span class="branch">synapse/claude</span></header>
+        <pre class="code"><span class="ln" data-line="p1"><b>1</b><span><k>export type</k> Discount = {"{"} rate: <t>number</t>; cap?: <t>number</t> {"}"};</span></span><span class="ln"><b>2</b><span></span></span><span class="ln" data-line="p3"><b>3</b><span><k>export function</k> <f>applyDiscount</f>(p: <t>number</t>, <span data-edit="sig">rate: <t>number</t></span>) {"{"}</span></span><span class="ln" data-line="p4"><b>4</b><span>  <k>const</k> off = <span data-edit="body">p * rate</span>;</span></span><span class="ln"><b>5</b><span>  <k>return</k> p - off;</span></span><span class="ln"><b>6</b><span>{"}"}</span></span></pre>
+      </section>
+
+      <section class="pane c2">
+        <header class="tab"><span class="agent-dot"></span>{s.file2}<span class="branch">synapse/codex</span></header>
+        <pre class="code"><span class="ln"><b>1</b><span><k>import</k> {"{"} applyDiscount {"}"} <k>from</k> <span class="str">"./pricing"</span>;</span></span><span class="ln"><b>2</b><span></span></span><span class="ln"><b>3</b><span><k>export function</k> <f>total</f>(cart: <t>Cart</t>) {"{"}</span></span><span class="ln"><b>4</b><span>  <k>const</k> sum = sumPrices(cart.items);</span></span><span class="ln" data-line="c5"><b>5</b><span>  <k>return</k> <span data-edit="call">sum</span>;</span></span><span class="ln"><b>6</b><span>{"}"}</span></span></pre>
+      </section>
+
+      <div class="problems">
+        <span class="problems-h">{s.problemsTitle}</span>
+        <span class="problems-count" data-count>0</span>
+      </div>
+    </div>
+
+    <div class="toast" data-toast aria-hidden="true">
+      <div class="toast-h">
+        <svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1.5l6.5 12h-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6v3.5M8 11.4v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        {s.warnTitle}
+        <span class="toast-agents"><span class="agent-dot c1"></span><span class="agent-dot c2"></span></span>
+      </div>
+      <p>{s.warnBody}</p>
+      <p class="toast-note">{s.warnNote}</p>
+      <div class="toast-actions"><span>{s.msg}</span><span>{s.review}</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-ide]");
+  if (root) {
+    const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const edits = {
+      sig: { el: q("[data-edit=sig]"), from: "rate: number", to: "d: Discount" },
+      body: { el: q("[data-edit=body]"), from: "p * rate", to: "Math.min(p * d.rate, d.cap ?? p)" },
+      call: { el: q("[data-edit=call]"), from: "sum", to: "applyDiscount(sum, 0.1)" },
+    };
+    const originals = Object.fromEntries(Object.entries(edits).map(([k, v]) => [k, v.el.innerHTML]));
+    const toast = q("[data-toast]");
+    const count = q("[data-count]");
+    const lines = ["p3", "c5"].map((l) => q(`[data-line=${l}]`));
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let running = false;
+    let inView = false;
+    let token = 0;
+
+    const caret = (cls: string, name: string) => {
+      const c = document.createElement("span");
+      c.className = `caret ${cls}`;
+      c.innerHTML = `<i>${name}</i>`;
+      return c;
+    };
+    const carets = { c1: caret("c1", "claude"), c2: caret("c2", "codex") };
+
+    async function type(key: keyof typeof edits, who: "c1" | "c2", my: number) {
+      const { el, from, to } = edits[key];
+      el.textContent = from;
+      el.after(carets[who]);
+      carets[who].classList.add("on");
+      for (let i = from.length; i >= 0; i--) {
+        if (my !== token) return;
+        el.textContent = from.slice(0, i);
+        await sleep(32);
+      }
+      await sleep(180);
+      for (let i = 1; i <= to.length; i++) {
+        if (my !== token) return;
+        el.textContent = to.slice(0, i);
+        await sleep(46 + Math.random() * 40);
+      }
+      el.classList.add("changed");
+    }
+
+    function reset() {
+      for (const [k, v] of Object.entries(edits)) {
+        v.el.innerHTML = originals[k];
+        v.el.classList.remove("changed");
+      }
+      Object.values(carets).forEach((c) => { c.classList.remove("on"); c.remove(); });
+      lines.forEach((l) => l.classList.remove("hit"));
+      root!.classList.remove("detected");
+      toast.classList.remove("show");
+      count.textContent = "0";
+    }
+
+    function showFinal() {
+      for (const v of Object.values(edits)) { v.el.textContent = v.to; v.el.classList.add("changed"); }
+      lines.forEach((l) => l.classList.add("hit"));
+      root!.classList.add("detected");
+      toast.classList.add("show");
+      count.textContent = "1";
+    }
+
+    async function loop() {
+      if (running) return;
+      running = true;
+      while (inView) {
+        const my = ++token;
+        reset();
+        await sleep(700);
+        await Promise.all([
+          (async () => { await type("sig", "c1", my); await sleep(250); await type("body", "c1", my); })(),
+          (async () => { await sleep(1500); await type("call", "c2", my); })(),
+        ]);
+        if (my !== token) break;
+        await sleep(500);
+        lines.forEach((l) => l.classList.add("hit"));
+        root!.classList.add("detected");
+        count.textContent = "1";
+        await sleep(450);
+        toast.classList.add("show");
+        await sleep(5200);
+        root!.classList.add("fading");
+        await sleep(500);
+        root!.classList.remove("fading");
+      }
+      running = false;
+    }
+
+    if (reduce) showFinal();
+    else
+      new IntersectionObserver(([e]) => {
+        inView = e.isIntersecting;
+        if (inView) loop();
+        else token++;
+      }, { threshold: 0.25 }).observe(root);
+  }
+</script>
+
+<style>
+  .ide {
+    --ide-bg: color-mix(in srgb, var(--surface) 92%, transparent);
+    position: relative;
+    border-radius: 16px;
+    background: var(--ide-bg);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    font-size: 13px;
+    text-align: left;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .ide-bar { height: 40px; display: flex; align-items: center; padding: 0 14px; border-bottom: 1px solid var(--line); position: relative; }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; background: var(--line-2); }
+  .ide-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--fg-3); }
+  .ide-body { display: grid; grid-template-columns: 168px 1fr; min-height: 380px; position: relative; }
+
+  .ide-side { border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .side-h { margin: 0 8px 8px; font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-3); }
+  .side-agent { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; color: var(--fg); }
+  .side-agent em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--fg-3); }
+  .side-agent.c1 em, .side-agent.c2 em { color: var(--fg-2); }
+  .side-task { margin-top: 2px; padding: 6px 8px; font-size: 12px; color: var(--fg-2); }
+  .side-task:first-of-type { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+
+  .panes { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; min-width: 0; }
+  .pane { min-width: 0; border-right: 1px solid var(--line); }
+  .pane:nth-child(2) { border-right: 0; }
+  .tab { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--fg); }
+  .branch { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--fg-3); }
+  .code { margin: 0; padding: 12px 0; font-size: 12px; line-height: 1.85; color: var(--fg-2); white-space: pre; overflow: hidden; }
+  .ln { display: block; padding: 0 12px 0 0; border-left: 2px solid transparent; transition: background 0.4s, border-color 0.4s; }
+  .ln > b { display: inline-block; width: 34px; text-align: right; padding-right: 14px; font-weight: 400; color: var(--fg-3); opacity: 0.6; }
+  .code k { color: var(--fg); font-weight: 500; }
+  .code f { color: var(--fg); }
+  .code t { color: var(--fg-2); font-style: italic; }
+  .code .str { color: var(--fg-3); }
+  .pane.c1 :global(.changed) { color: var(--a1); }
+  .pane.c2 :global(.changed) { color: var(--a2); }
+  .ln:global(.hit) { background: var(--warn-bg); border-left-color: var(--warn); }
+  .detected [data-edit="call"] { text-decoration: underline wavy var(--warn); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+  :global(.caret) { position: relative; display: inline-block; width: 2px; height: 1.25em; vertical-align: -0.25em; background: var(--c); margin-left: 1px; opacity: 0; animation: blink 1s steps(1) infinite; }
+  :global(.caret.on) { opacity: 1; }
+  :global(.caret i) { position: absolute; bottom: 100%; right: -1px; font: 500 10px/1 var(--sans); letter-spacing: 0; padding: 3px 5px; border-radius: 4px 4px 0 4px; background: var(--c); color: #0b0b0d; font-style: normal; white-space: nowrap; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  .problems { grid-column: 1 / -1; height: 34px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 12px; color: var(--fg-3); }
+  .problems-count { min-width: 18px; height: 18px; border-radius: 9px; background: var(--line); color: var(--fg-2); font-size: 11px; display: inline-grid; place-items: center; padding: 0 5px; transition: background 0.3s, color 0.3s; }
+  .detected .problems-count { background: var(--warn); color: #111; }
+
+  .toast {
+    position: absolute;
+    right: 16px;
+    bottom: 48px;
+    width: min(360px, calc(100% - 32px));
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
+    box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.5);
+    font-size: 12.5px;
+    line-height: 1.5;
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+    transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+  }
+  .toast:global(.show) { opacity: 1; transform: none; }
+  .toast-h { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--warn); }
+  .toast-agents { margin-left: auto; display: flex; gap: 4px; }
+  .toast p { margin: 8px 0 0; color: var(--fg); }
+  .toast .toast-note { color: var(--fg-2); margin-top: 4px; }
+  .toast-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .toast-actions span { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line-2); font-size: 12px; color: var(--fg); }
+  .toast-actions span:last-child { background: var(--invert-bg); color: var(--invert-fg); border-color: transparent; }
+
+  .ide:global(.fading) .panes, .ide:global(.fading) .toast { opacity: 0; transition: opacity 0.4s; }
+  .panes { transition: opacity 0.4s; }
+
+  @media (max-width: 900px) {
+    .ide-body { grid-template-columns: 1fr; }
+    .ide-side { display: none; }
+  }
+  @media (max-width: 640px) {
+    .panes { grid-template-columns: 1fr; }
+    .pane { border-right: 0; border-bottom: 1px solid var(--line); }
+    .code { font-size: 11.5px; }
+    .toast { position: relative; right: auto; bottom: auto; width: auto; margin: 12px; }
+    .ide-body { min-height: 0; }
+  }
+</style>

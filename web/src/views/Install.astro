@@ -1,0 +1,97 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHead from "../components/PageHead.astro";
+import Cmd from "../components/Cmd.astro";
+import { href, t, type Lang } from "../lib/i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang);
+const p = s.installPage;
+const config = `{
+  "baseRef": "main",
+  "testCommand": "npm test",
+  "setupCommand": "npm ci",
+  "decisionLogPath": "docs/decisions.md",
+  "policy": { "network": "ask" }
+}`;
+---
+
+<Base lang={lang} title={p.title} description={p.lede} active="install">
+  <PageHead eyebrow={s.badge} title={p.title} lede={p.lede} />
+
+  <div class="wrap body">
+    <aside class="req" data-reveal>
+      <p class="eyebrow">{p.reqTitle}</p>
+      <dl>
+        {p.req.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
+      </dl>
+    </aside>
+
+    <div class="steps">
+      <section data-reveal>
+        <h2 class="h3">{p.s1}</h2>
+        <Cmd lang={lang} lines={["git clone https://github.com/regx64/synapse", "cd synapse", "npm ci", "npm run build", "npm test"]} />
+      </section>
+
+      <section data-reveal>
+        <h2 class="h3">{p.s2}</h2>
+        <p class="muted">{p.s2note}</p>
+        <Cmd lang={lang} lines={["npm run demo"]} />
+      </section>
+
+      <section data-reveal>
+        <h2 class="h3">{p.s3}</h2>
+        <p class="muted">{p.s3note}</p>
+        <Cmd
+          lang={lang}
+          lines={[
+            "npx synapse agent add claude --start",
+            "npx synapse agent add codex --start",
+            `npx synapse task add "${lang === "ko" ? "할인 상한 추가" : "Add a discount cap"}" --agent claude`,
+            "npx synapse task start t-1",
+            "npx synapse status",
+            "npx synapse review",
+          ]}
+        />
+        <p class="note">{p.keys}</p>
+      </section>
+
+      <section data-reveal>
+        <h2 class="h3">{p.s4}</h2>
+        <p class="muted">{p.s4note}</p>
+        <Cmd lang={lang} lines={["node build/build.mjs"]} />
+        <p class="muted">{p.s4after}</p>
+      </section>
+
+      <section data-reveal>
+        <h2 class="h3">{p.s5}</h2>
+        <p class="muted">{p.s5note}</p>
+        <pre class="json"><code>{config}</code></pre>
+      </section>
+
+      <a class="next" href={href(lang, "/docs/getting-started")} data-reveal>{p.next} <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .body { display: grid; grid-template-columns: 260px 1fr; gap: 64px; padding-top: 64px; padding-bottom: 140px; }
+  .req { position: sticky; top: 96px; align-self: start; display: grid; gap: 16px; }
+  .req p { margin: 0; }
+  dl { margin: 0; display: grid; gap: 0; }
+  dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  dt { color: var(--fg-2); }
+  dd { margin: 0; text-align: right; }
+  .steps { display: grid; gap: 56px; max-width: 760px; min-width: 0; }
+  .steps section { display: grid; gap: 14px; min-width: 0; }
+  .steps p { margin: 0; font-size: 15.5px; }
+  .note { padding: 14px 16px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); color: var(--fg-2); font-size: 14px !important; }
+  .json { margin: 0; padding: 18px 20px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line); overflow-x: auto; font-size: 14px; line-height: 1.7; }
+  .next { font-size: 17px; font-weight: 500; width: fit-content; display: inline-flex; gap: 8px; transition: gap 0.2s var(--ease); }
+  .next:hover { gap: 12px; }
+  @media (max-width: 900px) {
+    .body { grid-template-columns: 1fr; gap: 40px; padding-top: 40px; }
+    .req { position: static; }
+  }
+</style>
