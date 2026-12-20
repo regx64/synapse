@@ -438,8 +438,21 @@ applies it. Test a rule: `synapse policy codex --try "npm test && git push"`.
 an agent reports running without asking is logged (`synapse audit`). Risky
 commands run without asking raise a warning.
 
-Policies govern what goes through Synapse. They are not an OS sandbox; see
-[SECURITY.md](../SECURITY.md).
+Policies govern what goes through Synapse. What agents do with their own
+tools is confined by the OS sandbox where there is one:
+
+```json
+{ "sandbox": "auto" }
+```
+
+`"auto"` (default) confines each agent with bubblewrap on Linux (`apt install
+bubblewrap`; on Ubuntu 24.04 and later AppArmor must allow it) or Seatbelt on
+macOS, and warns once when the machine has neither; `"on"` refuses to start
+an agent without it; `"off"` turns it off (only from your own
+`.synapse/config.json`). Confined, an agent writes only to its worktree and
+the few folders its CLI needs, and cannot read `~/.synapse`. To let agents
+write somewhere else, list it in your own config: `"sandboxWritable":
+["/path"]`. What exactly is allowed: [SECURITY.md](../SECURITY.md).
 
 ## Combined review
 

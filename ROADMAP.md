@@ -30,7 +30,7 @@ what happens next, not the calendar. Current state in detail:
 - Trademark search on "Synapse" before the public beta.
 - Gemini: Gemini CLI is being replaced by Antigravity CLI; follow with the preset.
 - Type-aware call matching for member calls (`obj.method()`): calls already resolve through imports in every supported language.
-- OS-level sandboxing for agents' own shell tools (policies today cover what goes through Synapse).
+- OS sandbox on Windows (Linux and macOS have it); network limits inside the sandbox.
 - Finish the security scan of the components it did not reach (extension webviews, client and CLI, build and CI, …).
 
 Done since the first roadmap: three-OS IDE builds and unsigned release builds on four platforms; the built-in Copilot removed. Details per version in [CHANGELOG.md](CHANGELOG.md).

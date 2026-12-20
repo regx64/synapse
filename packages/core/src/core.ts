@@ -123,6 +123,7 @@ export class SynapseCore {
       trustedAgentSettings: () => this.config.trustedAgentSettings,
       hookConnection: (id) => this.hookConnection(id),
       readNotice: (id, filePath) => this.claims.readNotice(id, filePath),
+      sandbox: () => ({ mode: this.config.sandbox ?? "auto", writable: this.config.sandboxWritable }),
     });
     this.claims = new ClaimService(this.store, this.ownership, this.repoRoot, () => this.config.claims ?? "refuse");
     this.combinedTests = new CombinedTests(this.store, this.repoRoot, () => this.config, this.log, () => this.scheduleConflictCheck());
