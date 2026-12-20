@@ -15,10 +15,13 @@
 // many edits were stopped, how many times the person was asked, and how long
 // it took.
 //
-//   node bench/live-claims/run.mjs [--runs 3] [--modes refuse,off,none] [--pause 150] [--out results.json] [--resume] [--alternate] [--dump dir]
+//   node bench/live-claims/run.mjs [--agent gemini|claude] [--runs 3] [--modes refuse,off,none] [--pause 150] [--out results.json] [--resume] [--alternate] [--dump dir]
 //
-// Needs `npm run build`, Gemini CLI on PATH, and a Gemini API key the
-// environment supplies (GEMINI_API_KEY, or a proxy that adds it).
+// Needs `npm run build`, and for --agent gemini (default) Gemini CLI on PATH
+// and a Gemini API key the environment supplies (GEMINI_API_KEY, or a proxy
+// that adds it); for --agent claude, ANTHROPIC_API_KEY, the Claude CLI on
+// PATH for the "none" arm, and npx (the Claude preset runs its ACP adapter).
+// Models: E2_MODEL_A, E2_MODEL_B.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
@@ -26,7 +29,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { SynapseCore } = await import(path.join(root, "packages/core/dist/src/index.js"));
-const { makeRepo } = await import(path.join(root, "packages/core/dist/src/testing.js"));
+const { makeRepo, trustRepo } = await import(path.join(root, "packages/core/dist/src/testing.js"));
 const { hiddenChecks } = await import(path.join(root, "bench/live-claims/checks.mjs"));
 
 const args = process.argv.slice(2);
@@ -63,9 +66,17 @@ const TASKS = {
   },
 };
 
+const AGENT = opt("agent", "gemini");
+if (!["gemini", "claude"].includes(AGENT)) throw new Error(`--agent must be gemini or claude, not ${AGENT}`);
+if (AGENT === "claude" && !process.env.ANTHROPIC_API_KEY) throw new Error("--agent claude needs ANTHROPIC_API_KEY");
 const KEY = process.env.GEMINI_API_KEY || "AIzaSyPLACEHOLDER-the-proxy-adds-the-key";
 // Separate models: on a free key each model has its own per-minute quota.
-const MODEL = { a: process.env.E2_MODEL_A || "gemini-3.5-flash-lite", b: process.env.E2_MODEL_B || "gemini-3.1-flash-lite" };
+const MODEL =
+  AGENT === "claude"
+    ? { a: process.env.E2_MODEL_A || "claude-sonnet-5-5", b: process.env.E2_MODEL_B || "claude-sonnet-5-5" }
+    : { a: process.env.E2_MODEL_A || "gemini-3.5-flash-lite", b: process.env.E2_MODEL_B || "gemini-3.1-flash-lite" };
+// Claude agents talk to Anthropic's API itself, whatever base URL the shell running the bench has.
+const CLAUDE_ENV = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "", ANTHROPIC_BASE_URL: "https://api.anthropic.com" };
 // --alternate: the two models swap agents on even runs, so neither task (nor
 // the agent that edits second and is stopped) is always the same model (E2b).
 const alternate = args.includes("--alternate");
@@ -79,7 +90,11 @@ async function runNone(i) {
   const r = { mode: "none", run: i, models, merged: { a: false, b: false }, testsPassOnMain: false, stopped: 0, asked: 0, turns: { a: 1, b: 1 }, seconds: 0, tokens: 0, notes: [] };
   const one = (id) =>
     new Promise((resolve) => {
-      const child = spawn("gemini", ["-m", models[id], "--skip-trust", "--yolo", "--output-format", "json", "-p", `${TASKS[id].title}. ${TASKS[id].description}`], { cwd: repo, env: { ...process.env, GEMINI_API_KEY: KEY }, stdio: ["ignore", "pipe", "pipe"] });
+      const prompt = `${TASKS[id].title}. ${TASKS[id].description}`;
+      const child =
+        AGENT === "claude"
+          ? spawn("claude", ["-p", prompt, "--model", models[id], "--dangerously-skip-permissions", "--output-format", "json"], { cwd: repo, env: { ...process.env, ...CLAUDE_ENV }, stdio: ["ignore", "pipe", "pipe"] })
+          : spawn("gemini", ["-m", models[id], "--skip-trust", "--yolo", "--output-format", "json", "-p", prompt], { cwd: repo, env: { ...process.env, GEMINI_API_KEY: KEY }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       let err = "";
       child.stdout.on("data", (d) => (out += d));
@@ -91,8 +106,10 @@ async function runNone(i) {
         try {
           const j = JSON.parse(out.slice(out.indexOf("{")));
           for (const m of Object.values(j.stats?.models ?? {})) tokens += m.tokens?.total ?? 0;
-          if (j.error) r.notes.push(`${id} error: ${String(j.error.message ?? j.error).slice(0, 200)}`);
-          else r.notes.push(`${id} last: ${String(j.response ?? "").replace(/\s+/g, " ").slice(-240)}`);
+          // Claude CLI: usage and the final text in its JSON result.
+          if (j.usage) tokens += (j.usage.input_tokens ?? 0) + (j.usage.output_tokens ?? 0) + (j.usage.cache_read_input_tokens ?? 0) + (j.usage.cache_creation_input_tokens ?? 0);
+          if (j.error || j.is_error) r.notes.push(`${id} error: ${String(j.error?.message ?? j.error ?? j.result).slice(0, 200)}`);
+          else r.notes.push(`${id} last: ${String(j.response ?? j.result ?? "").replace(/\s+/g, " ").slice(-240)}`);
         } catch {
           r.notes.push(`${id} exit ${code}: ${(err || out).replace(/\s+/g, " ").slice(-200)}`);
         }
@@ -120,6 +137,9 @@ async function runNone(i) {
 async function run(mode, i) {
   if (mode === "none") return runNone(i);
   const repo = makeRepo({ ...FILES, "synapse.config.json": JSON.stringify({ testCommand: "node test.js", claims: mode, testsCombined: false }) });
+  // The bench wrote this repository's testCommand itself, so it trusts it: the
+  // merge queue then runs the tests before it merges (untrusted, it would not).
+  await trustRepo(repo);
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   const t0 = Date.now();
   const models = modelsFor(i);
@@ -136,8 +156,12 @@ async function run(mode, i) {
   try {
     const env = { GEMINI_API_KEY: KEY };
     const policy = { edits: "allow", network: "deny", otherwise: "allow", commands: { allow: ["node *", "npm test", "npm run *", "ls *", "cat *"], deny: [] } };
-    // The bench made this repository itself, so it trusts it (the preset leaves that to the person).
-    for (const id of ["a", "b"]) await core.agents.add({ preset: "gemini", id, name: id === "a" ? "Alpha" : "Beta", args: ["--acp", "--skip-trust"], env: { ...env, GEMINI_MODEL: models[id] }, policy, start: true });
+    for (const id of ["a", "b"]) {
+      const name = id === "a" ? "Alpha" : "Beta";
+      if (AGENT === "claude") await core.agents.add({ preset: "claude", id, name, env: { ...CLAUDE_ENV, ANTHROPIC_MODEL: models[id] }, policy, start: true });
+      // The bench made this repository itself, so it trusts it (the preset leaves that to the person).
+      else await core.agents.add({ preset: "gemini", id, name, args: ["--acp", "--skip-trust"], env: { ...env, GEMINI_MODEL: models[id] }, policy, start: true });
+    }
     await until(() => core.store.listAgents().every((a) => a.status === "idle"), 180_000, "agents to start");
     const h = core.handlers();
     const tasks = {};

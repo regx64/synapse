@@ -11,7 +11,10 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
   broken calls, moved files), stay-running mode, translation, and the
   security work below. 168 tests pass on Linux, macOS and Windows.
 - **Measured:** the edit check against git's merge on 7,742 real commit pairs
-  and merges (0 wrong), its latency on 12 repositories (E6), start-up on three
+  and merges it was tuned on (0 wrong), and on 6,292 from nine repositories it
+  had never seen (E7: 2 needless stops, 3 missed collisions; the signature
+  rule caught one real break git merged cleanly and raised 3 false alarms),
+  its latency on 12 repositories (E6), start-up on three
   OSes (E3), and real Gemini agents on overlapping tasks (E2, E2b: both tasks
   on main in 7 of 10 runs with the refusal-flow fixes). See
   [experiments.md](experiments.md).
@@ -83,7 +86,7 @@ vary from run to run, and with two weeks of internal use.
 | Steering and takeover | Done: guidance for a working agent (after the turn or interrupting it; the task stays in progress) and handing unfinished work, task and context to another agent. Tested with scripted agents (`packages/core/test/steer.test.ts`) |
 | Handoffs and messages in a structured format (C2) | Done: typed messages with files and symbols; automatic handoffs on "done" use ownership facts; delivered as labeled data; flagged messages held for the person |
 | Shared decision log | Done: propose / accept / supersede; accepted decisions in every task prompt; Markdown file. Decisions can be pinned to files and symbols: flagged when that code changes on the base branch, and a `decision` warning when an agent changes it before merge |
-| Permission model with human approval | Done for everything that goes through Synapse: per-agent file, command and network rules, approvals, audit log, warnings for risky commands run unasked. Not an OS sandbox (see Known limits) |
+| Permission model with human approval | Done for everything that goes through Synapse: per-agent file, command and network rules, approvals, audit log, warnings for risky commands run unasked. Agents' own tools confined by an OS sandbox on Linux and macOS (`packages/core/test/sandbox.test.ts`); none on Windows (see Known limits) |
 | Agent-side tools | Synapse MCP server per agent session, with a restricted per-agent-token API |
 
 Tested with scripted agents (`packages/cli/test/phase3.test.ts`, `packages/core/test/policy.test.ts`). The closest evidence on the done criterion so far is E2b: with real Gemini agents on overlapping tasks, both tasks reached main in 7 of 10 runs with Synapse stopping the overlap, and the second agent's work never merged without it (3 of 3, before the fixes). The plan's done criterion (fewer manual merges and fixes on the same tasks) needs real agents and a before/after comparison.
@@ -112,9 +115,11 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
   name, not by `package.json` resolution; Rust `super::` paths are matched by
   module name.
 - **Agents' own tools.** Agents such as Claude Code edit files and run
-  commands with their own tools. Synapse sees those edits (file watching and
-  snapshots) but cannot stop a shell command from writing outside the
-  worktree. That needs the phase 3 permission model and OS sandboxing.
+  commands with their own tools. On Linux (bubblewrap) and macOS (Seatbelt)
+  each agent is confined by the OS: its own tools write only inside its
+  worktree and its CLI's own folders, and cannot read the core's token. The
+  sandbox does not stop reads elsewhere or network use. On Windows, and on
+  Linux without bubblewrap, agents run unconfined, as before.
 - **Upstream branding in the UI.** The build renames "VS Code" to Synapse in UI text (`build/rebrand.mjs`). Left: phrases naming Microsoft's real products, "Microsoft" for its own services, and help links to Microsoft's documentation; see [branding-audit.md](branding-audit.md).
 - **No built-in AI chat.** The built-in GitHub Copilot is removed (patch 0002) and the editor's own AI features (chat, Agents window) are off by default (`chat.disableAIFeatures`). Synapse's agents work through its own views, not that chat.
 - **Same-user processes.** The core's full-access token is kept outside the
