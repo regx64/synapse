@@ -447,7 +447,9 @@ Policies govern what goes through Synapse. They are not an OS sandbox; see
 into `.synapse/review/<id>`, runs `setupCommand` and `testCommand` there, and
 shows files, owners, conflicts and test output. Merging fast-forwards your
 branch; it requires a clean checkout, an unmoved base, passing tests and no
-open conflicts (or `--force`).
+open conflicts (or `--force`). A repository's `testCommand` that you have not
+trusted yet does not run, and the merge then needs `--force` too: untested
+work is not merged unasked.
 
 ## Team mode
 

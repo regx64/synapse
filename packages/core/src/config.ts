@@ -209,6 +209,11 @@ function describeCommands(c: RepoCommands): string[] {
   return out;
 }
 
+/** Whether the repository names a testCommand the person has not trusted yet (so it is not run). */
+export function hasUntrustedTestCommand(c: SynapseConfig): boolean {
+  return c.untrustedCommands?.commands.some((d) => d.startsWith("testCommand:")) ?? false;
+}
+
 /** Changes whenever any of the commands does, so trust given once does not cover new ones. */
 export function commandsFingerprint(c: RepoCommands): string {
   const stable = {
