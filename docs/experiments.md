@@ -581,3 +581,31 @@ Run it again:
 npm run build
 node bench/edit-latency/run.mjs <clone>... --pairs 150 --edits 20 --out results.json
 ```
+
+## E7: held-out repositories (plan written before the runs)
+
+**Question.** E1 and E4 shaped the edit-time check: misses found there were
+fixed and the same pairs measured again, so their "0 needless, 0 missed" is
+measured on the data the check was tuned on. Does the check hold on
+repositories it has never seen?
+
+**Plan, fixed before any run.**
+
+- **Code frozen** at commit `0001afe` (synapse-core's `claims.ts`,
+  `conflicts.ts`, `symbols.ts` and `linediff.ts` as they are there). Whatever
+  E7 finds is reported as found; a fix made afterwards is measured on new
+  repositories, not on these.
+- **Repositories**, none in E1 or E4, cloned on 2026-12-20, two per language
+  the parser supports (one for Java): pallets/flask (`49943b5a9441`),
+  psf/black (`c518f0f3ee40`), axios/axios (`d0b4227ce75f`), vuejs/core
+  (`f6d7e14af7f5`), spf13/cobra (`7e347144575b`), gin-gonic/gin
+  (`fb80bbdcf8d2`), BurntSushi/ripgrep (`3e85c6c148fd`), tokio-rs/axum
+  (`b04b2988591c`), google/gson (`e44a74aa3147`).
+- **Method**: `bench/conflict-replay/replay.mjs` as in E1 (the latest 600
+  consecutive pairs each) and E4 (`--merges`, the latest 300 merges each,
+  `--max-files 1000`).
+- **Reported**: the same table as E1 and E4 for each mode, and every pair the
+  app's own check (*synapse*) gets wrong, with the reason.
+- **Pass**: the *synapse* check stops no more than 1% of the pairs git merges
+  cleanly needlessly, and misses no more than 1% of the collisions. Above
+  that, the E1/E4 numbers are not to be quoted without E7's next to them.
