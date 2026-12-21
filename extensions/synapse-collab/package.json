@@ -659,7 +659,7 @@
     "test:smoke": "node test/smoke.mjs"
   },
   "devDependencies": {
-    "@huggingface/transformers": "3.8.1",
+    "@huggingface/transformers": "4.3.2",
     "@synapse/client": "0.1.0",
     "@synapse/core": "0.1.0",
     "@synapse/mock-agent": "0.1.0",
