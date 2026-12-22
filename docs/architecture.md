@@ -113,8 +113,11 @@ for the person; tags that would open or close the context block are removed.
 ## Permission model
 
 `policy.ts` is a pure function of a policy and a request. File access over
-ACP is checked against `protected` and `writable` globs; permission requests
-are evaluated by tool kind (edits, reads, commands, fetches). A command is
+ACP is checked against `protected` and `writable` globs, and a write also
+against `edits`: when that is `ask`, the write waits for the person unless a
+permission request already got their yes for that file, and is checked again
+after the wait. Permission requests are evaluated by tool kind (edits, reads,
+commands, fetches). A command is
 auto-allowed only if every part of it (split on `&&`, `||`, `;`, `|`, `&`)
 matches an allow pattern; any denied part refuses it; substitutions and
 output written to a file always ask.

@@ -11,6 +11,7 @@ import type { StateStore } from "./store.js";
 import type { WorktreeManager } from "./worktrees.js";
 import { AGENT_COLORS, AGENT_ID_RE, debounce, isInside, nowIso, randomId, realpathLoose, shortHash, toPosix, truncateTail } from "./util.js";
 import { git, revParse, snapshotWorktree } from "./git.js";
+import { changedPart } from "./linediff.js";
 import { commandFromRawInput, evaluatePermission, isRisky, matchesAny, mergePolicy, pathFromRawInput, urlFromRawInput, validatePolicy } from "./policy.js";
 import { addSecret, redact } from "./redact.js";
 import { AGENT_SETTINGS } from "./config.js";
@@ -134,8 +135,14 @@ export class AgentManager {
   /** Tool calls that went through a permission request, and raw inputs seen, for the audit log. */
   private readonly askedToolCalls = new Set<string>();
   private readonly toolInputs = new Map<string, unknown>();
-  /** Edits a permission request already decided (agent|absolute path → when), so fs/write_text_file does not check them again. */
-  private readonly decidedEdits = new Map<string, number>();
+  /**
+   * Edits a permission request already decided (editKey → when, and what was
+   * decided), so fs/write_text_file does not decide it again: `overlap`,
+   * whether it may touch another agent's work; `asked`, the person allowed it.
+   */
+  private readonly decidedEdits = new Map<string, { at: number; overlap: boolean; asked: boolean }>();
+  /** Agents the person told "always allow" for an edit: their writes are not asked about until they start again or their policy is set. */
+  private readonly editsAllowed = new Set<string>();
   /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
   private readonly afterTool = new Set<string>();
   /** The end of each agent's stderr during its current turn. */
@@ -240,6 +247,7 @@ export class AgentManager {
   async start(id: string): Promise<AgentState> {
     const agent = this.require(id);
     if (this.procs.get(id)?.running) return this.store.listAgents().find((a) => a.id === id)!;
+    this.editsAllowed.delete(id);
     if (agent.mode === "terminal") throw new RpcError(ErrorCodes.Conflict, `${agent.name} runs in a terminal. Close the terminal to bring it back to the chat panel.`);
     if (!fs.existsSync(agent.worktree.path)) {
       // The worktree was removed outside Synapse; recreate it.
@@ -675,6 +683,7 @@ export class AgentManager {
   setPolicy(id: string, patch: Partial<AgentPolicy>): AgentState {
     const agent = this.require(id);
     const policy = this.checkedPolicy(mergePolicy(agent.policy, patch));
+    this.editsAllowed.delete(id);
     return this.store.updateAgent(id, { policy })!;
   }
 
@@ -1028,17 +1037,16 @@ export class AgentManager {
 
   private async writeTextFile(agentId: string, p: { path: string; content: string }): Promise<null> {
     const abs = this.resolveAgentPath(agentId, p.path, "write");
-    // An edit already decided through a permission request is not checked twice.
-    const key = `${agentId}|${abs}`;
-    const decided = this.decidedEdits.get(key);
-    if (decided === undefined || Date.now() - decided > 120_000) {
-      const agent = this.store.getAgent(agentId);
-      const verdict = agent && this.deps.checkEdit ? await this.deps.checkEdit(agentId, agent.worktree.path, abs, undefined, { file_path: abs, content: p.content }) : { action: "allow" as const };
-      if (verdict.action !== "allow") {
-        const message = verdict.action === "refuse" ? verdict.message : `${verdict.note}. Synapse did not write the file; ask the person.`;
-        this.audit(agentId, { toolKind: "edit", title: `write ${p.path}`, path: abs, outcome: "denied", by: "policy", rule: "claim" });
-        throw new RpcError(ErrorCodes.Conflict, message);
-      }
+    // What a permission request already decided is not decided twice.
+    const key = this.editKey(agentId, abs);
+    const found = this.decidedEdits.get(key);
+    const decided = found && Date.now() - found.at <= 120_000 ? found : undefined;
+    if (!decided?.overlap) await this.stopOverlap(agentId, abs, p);
+    if (!decided?.asked && !this.editsAllowed.has(agentId) && this.evaluate(agentId, { toolKind: "edit", path: abs }).decision !== "allow") {
+      await this.askToWrite(agentId, abs, p.content);
+      // The person can take a while: the policy and the others' work count as they are now.
+      this.resolveAgentPath(agentId, p.path, "write");
+      await this.stopOverlap(agentId, abs, p);
     }
     this.decidedEdits.delete(key);
     await fsp.mkdir(path.dirname(abs), { recursive: true });
@@ -1047,8 +1055,52 @@ export class AgentManager {
     return null;
   }
 
+  private editKey(agentId: string, p: string): string {
+    return `${agentId}|${path.resolve(this.require(agentId).worktree.path, p)}`;
+  }
+
+  /** Refuses a write that would collide with another agent's work. */
+  private async stopOverlap(agentId: string, abs: string, p: { path: string; content: string }): Promise<void> {
+    if (!this.deps.checkEdit) return;
+    const verdict = await this.deps.checkEdit(agentId, this.require(agentId).worktree.path, abs, undefined, { file_path: abs, content: p.content });
+    if (verdict.action === "allow") return;
+    const message = verdict.action === "refuse" ? verdict.message : `${verdict.note}. Synapse did not write the file; ask the person.`;
+    this.audit(agentId, { toolKind: "edit", title: `write ${p.path}`, path: abs, outcome: "denied", by: "policy", rule: "claim" });
+    throw new RpcError(ErrorCodes.Conflict, message);
+  }
+
+  /** Asks the person about a file the agent writes without having asked itself; throws unless they allow it. */
+  private async askToWrite(agentId: string, abs: string, content: string): Promise<void> {
+    const rel = toPosix(path.relative(realpathLoose(this.require(agentId).worktree.path), realpathLoose(abs)));
+    const before = await fsp.readFile(abs, "utf8").catch(() => undefined);
+    const title = `${before === undefined ? "Write" : "Edit"} ${rel}`;
+    this.audit(agentId, { toolKind: "edit", title, path: abs, outcome: "asked", by: "policy", rule: "edits: ask" });
+    const outcome = await this.askPerson(agentId, {
+      title,
+      toolKind: "edit",
+      detail: before === undefined ? { file_path: rel, content } : { file_path: rel, ...changedPart(before, content) },
+      locations: [abs],
+      options: [
+        { optionId: "allow", name: "Allow", kind: "allow_once" },
+        { optionId: "reject", name: "Reject", kind: "reject_once" },
+      ],
+    });
+    if (outcome.outcome === "selected" && outcome.optionId === "allow") return;
+    const why = outcome.outcome === "selected" ? `The person said no to this edit of ${rel}` : `The turn was stopped before the person answered about ${rel}`;
+    throw new RpcError(ErrorCodes.Conflict, `${why}. Synapse did not write the file.`);
+  }
+
+  /** Puts an approval in front of the person and waits for the answer (cancelled when the turn or the agent stops). */
+  private askPerson(agentId: string, a: Pick<Approval, "title" | "toolKind" | "detail" | "locations" | "options">): Promise<AcpPermissionOutcome> {
+    const approval: Approval = { id: randomId("ap"), agentId, ...a, status: "pending", createdAt: nowIso() };
+    return new Promise((resolve) => {
+      this.pendingPermissions.set(approval.id, { agentId, resolve, options: approval.options });
+      this.store.addApproval(approval);
+      this.refreshApprovalStatus(agentId);
+    });
+  }
+
   private async requestPermission(agentId: string, req: AcpPermissionRequest): Promise<{ outcome: AcpPermissionOutcome; reason?: string }> {
-    const id = randomId("ap");
     const tc = req.toolCall ?? { toolCallId: "?" };
     this.askedToolCalls.add(`${agentId}:${tc.toolCallId}`);
     const raw = tc.rawInput ?? this.toolInputs.get(`${agentId}:${tc.toolCallId}`);
@@ -1102,7 +1154,7 @@ export class AgentManager {
         title = `${edit.note}: ${title}`;
       }
     }
-    if (verdict.decision === "allow") for (const p of paths) this.decidedEdits.set(`${agentId}|${path.isAbsolute(p) ? p : path.join(agent?.worktree.path ?? "", p)}`, Date.now());
+    if (verdict.decision === "allow" && isEdit) for (const p of paths) this.decidedEdits.set(this.editKey(agentId, p), { at: Date.now(), overlap: true, asked: false });
 
     if (verdict.decision !== "ask") {
       const want = verdict.decision === "allow" ? "allow" : "reject";
@@ -1113,22 +1165,14 @@ export class AgentManager {
       }
     }
     this.audit(agentId, { ...auditBase, outcome: "asked", by: "policy", rule: verdict.rule });
-    const approval: Approval = {
-      id,
-      agentId,
-      title,
-      toolKind: tc.kind,
-      detail: raw,
-      locations: tc.locations?.map((l) => l.path),
-      options,
-      status: "pending",
-      createdAt: nowIso(),
-    };
-    return new Promise((resolve) => {
-      this.pendingPermissions.set(id, { agentId, resolve: (outcome) => resolve({ outcome }), options: approval.options });
-      this.store.addApproval(approval);
-      this.refreshApprovalStatus(agentId);
-    });
+    const outcome = await this.askPerson(agentId, { title, toolKind: tc.kind, detail: raw, locations: tc.locations?.map((l) => l.path), options });
+    const answer = outcome.outcome === "selected" ? options.find((o) => o.optionId === outcome.optionId)?.kind : undefined;
+    if (isEdit && answer?.startsWith("allow")) {
+      // The overlap counts as decided only if that is what the person was asked about.
+      for (const p of paths) this.decidedEdits.set(this.editKey(agentId, p), { at: Date.now(), overlap: verdict.rule === "claim", asked: true });
+      if (answer === "allow_always") this.editsAllowed.add(agentId);
+    }
+    return { outcome };
   }
 
   private cancelPermissions(agentId: string): void {

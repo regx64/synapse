@@ -225,10 +225,11 @@ async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpSe
             toolCall: { toolCallId, title: `Edit ${rel}`, kind: "edit", locations: [{ path: abs }], content: [{ type: "diff", path: abs, oldText: step.edit.find, newText: step.edit.replace }] },
             options: [
               { optionId: "allow", name: "Allow", kind: "allow_once" },
+              { optionId: "always", name: "Always allow", kind: "allow_always" },
               { optionId: "reject", name: "Reject", kind: "reject_once" },
             ],
           });
-          if (r.outcome.outcome !== "selected" || r.outcome.optionId !== "allow") throw new Error("not allowed");
+          if (r.outcome.outcome !== "selected" || r.outcome.optionId === "reject") throw new Error("not allowed");
         }
       }
       await peer.request("fs/write_text_file", { sessionId, path: abs, content });
