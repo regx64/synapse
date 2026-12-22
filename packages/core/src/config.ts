@@ -250,9 +250,10 @@ export function narrowOnly(repo: Partial<AgentPolicy>): { narrowed: Partial<Agen
   const removed = listed ? d.protected.filter((g) => !listed.includes(g)) : [];
   if (removed.length) ignored.push(`protected without ${removed.map((g) => JSON.stringify(g)).join(", ")} (kept)`);
   for (const key of ["edits", "network", "otherwise"] as const) {
-    const want = repo[key] as PolicyDecision["decision"] | undefined;
+    let want = repo[key] as PolicyDecision["decision"] | undefined;
     if (want === undefined) continue;
-    if (key === "edits" && want === "deny") continue;
+    // Edits have no "deny" (AgentPolicy): the strictest there is, never the default's "allow".
+    if (key === "edits" && want === "deny") want = "ask";
     const got = stricter(d[key] as PolicyDecision["decision"], want);
     (narrowed as Record<string, unknown>)[key] = got;
     if (got !== want) ignored.push(`${key}: ${JSON.stringify(want)} (kept ${JSON.stringify(got)})`);

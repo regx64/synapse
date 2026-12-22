@@ -197,7 +197,7 @@ the first 8, and the 14 are summed up below).
   and 189k–223k; none 59–72 s and 101k–285k (as the agents report them).
 
 **Why the refused agent left its task (found after the 8 runs).** Run
-again to 14 (refuse 0 of 5 with both tasks, 3 cut short; off 0 of 5; none 1
+again to 14 (refuse 0 of 5 with both tasks, 3 cut short; off 0 of 5; none 2
 of 4), the refuse arm failed the same way in both runs without quota
 trouble. With the transcripts not kept, the flow was replayed with scripted
 agents (`packages/core/test/refusal-flow.test.ts`) and checked against real

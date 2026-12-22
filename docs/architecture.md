@@ -41,9 +41,10 @@ read accepted decisions, propose decisions, report a task finished.
 2. **The core is the single source of truth** (risk T4). Every change goes
    through `StateStore`, gets a sequence number and is pushed as an event.
    Clients that reconnect replay missed events with `events.subscribe({sinceSeq})`.
-3. **Agents write only to their own worktree** (T4, C1). The ACP file handlers
-   refuse paths outside it and `.git`. The person's checkout is never touched
-   by agents; only an approved `review.merge` changes it.
+3. **Through Synapse, agents write only to their own worktree** (T4, C1). The
+   ACP file handlers refuse paths outside it and `.git`; Synapse itself changes
+   the person's checkout only on an approved `review.merge`. What an agent's own
+   shell tools can reach is in [SECURITY.md](../SECURITY.md).
 4. **Agent output is data, not instructions** (C2). Approval details and
    messages are displayed, never executed or fed to another agent as commands.
 5. **Policies decide first, the person decides the rest** (C1). Every
@@ -76,19 +77,24 @@ After ownership changes, across all agents:
 | `same-symbol` | the same qualified symbol in the same file is changed by 2+ agents | error |
 | `signature-change` | agent A changes the signature of (or removes) a function or method; agent B's added or modified code calls that name with an argument count that does not fit the new signature | error |
 | `text-conflict` | `git merge-tree --write-tree` of the two snapshots reports conflicts | error |
+| `combined-tests` | two agents' work passes the tests separately and fails them merged together | error |
 | `same-file` | two agents change different symbols of one file | info |
 | `decision` | an agent changes (or removes) a file or symbol that an accepted decision is pinned to | warning |
 
 Conflict ids are stable while a conflict persists, so UIs can track them.
 
-Call sites are matched through imports for JavaScript/TypeScript and Python:
-a call counts if it is in the same file, or its name (including an alias) is
-imported from a module that resolves to the changed file (relative paths,
-`.js` specifiers for `.ts` files, `index` files, `@/`-style aliases, Python
-relative and dotted modules). A same-name function defined in the calling
-file, or a name imported from elsewhere, does not count. Member calls
-(`obj.method()`) and Go, Rust and Java fall back to matching by name, which
-can produce false positives but does not miss conflicts.
+Call sites are matched through imports in every supported language: a call
+counts if it is in the same file, or its name (including an alias) resolves to
+the changed file. JavaScript/TypeScript and Python follow imports (relative
+paths, `.js` specifiers for `.ts` files, `index` files, `@/`-style aliases,
+Python relative and dotted modules), Go its import paths and packages, Java its
+packages and class and static imports, Rust `use` declarations and `crate::`
+paths. A same-name function defined in the calling file, or a name imported
+from elsewhere, does not count. A member call (`obj.method()`) counts only
+where the calling file can see the file, package or class that defines the
+method; if other types define a method of that name too, only where the
+receiver's type is written in the code. What stays approximate is listed under
+[Known limits](status.md#known-limits).
 
 ## Task graph and handoffs
 
@@ -107,8 +113,11 @@ for the person; tags that would open or close the context block are removed.
 ## Permission model
 
 `policy.ts` is a pure function of a policy and a request. File access over
-ACP is checked against `protected` and `writable` globs; permission requests
-are evaluated by tool kind (edits, reads, commands, fetches). A command is
+ACP is checked against `protected` and `writable` globs, and a write also
+against `edits`: when that is `ask`, the write waits for the person unless a
+permission request already got their yes for that file, and is checked again
+after the wait. Permission requests are evaluated by tool kind (edits, reads,
+commands, fetches). A command is
 auto-allowed only if every part of it (split on `&&`, `||`, `;`, `|`, `&`)
 matches an allow pattern; any denied part refuses it; substitutions and
 output written to a file always ask.

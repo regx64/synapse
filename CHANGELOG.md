@@ -1,6 +1,6 @@
 # Changelog
 
-Every pull request merged into `main`, newest first, with the commits in it. Each version is tagged on its merge commit (`v0.1.0` … `v0.25.0`); the packages themselves are still versioned 0.1.0. Tests are the number passing in `npm test` at merge; core patches are patches to Code - OSS (budget 60, 20 until the UI redesign). A Korean version with a sentence on each change: [CHANGELOG.ko.md](CHANGELOG.ko.md).
+Every pull request merged into `main`, newest first, with the commits in it. The versions (`v0.1.0` … `v0.25.0`) number those merges in this file; there are no git tags for them yet, and the packages themselves are still versioned 0.1.0. Tests are the number passing in `npm test` at merge; core patches are patches to Code - OSS (budget 60, 20 until the UI redesign). A Korean version with a sentence on each change: [CHANGELOG.ko.md](CHANGELOG.ko.md).
 
 ## v0.25.0
 

@@ -415,6 +415,11 @@ protected by default).
   `git show`, `ls`, `pwd`) run without asking. Tests and builds ask: they run
   code the agent itself can write (a test file, a build script), so allowing
   them allows anything. Add them to `allow`, as above, if you accept that.
+- `edits` is `"allow"` or `"ask"`. With `"ask"`, every edit that goes through
+  Synapse waits for you: the ones an agent asks permission for, and the files it
+  writes without asking. *Always allow* on an edit holds until the agent starts
+  again or its policy is set. In a repository's own config, `"deny"` counts as
+  `"ask"`.
 - Protected files can never be read or written through Synapse.
 - A command runs without asking only when **every part** of it (split on
   `&&`, `||`, `;`, `|`, `&`) matches an allow pattern; any part matching a

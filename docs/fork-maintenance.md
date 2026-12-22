@@ -26,9 +26,8 @@ because `synapse-collab` ships prebuilt and declares no production
 dependencies, upstream copies it as-is (`fromLocalNormal` in
 `build/lib/extensions.ts`).
 
-Steps 1–3 have been run against 1.147.0. A full step 4 has not run yet: it
-needs a machine or CI runner with the upstream toolchain (see
-[status](status.md)).
+All four steps run against 1.147.0 in CI, on Linux, macOS and Windows
+(`dev-build.yml` and `release.yml`; see [status](status.md)).
 
 ## Where features go
 
@@ -38,7 +37,7 @@ needs a machine or CI runner with the upstream toolchain (see
    with an owner and a reason.
 
 **Budget: 60 core patches** (`build/check-patches.mjs`, part of `npm run check`).
-Current count: **2**:
+Current count: **6**:
 
 - `0001-publisher-from-product.patch` makes the Windows and macOS file
   version info and the Windows installer take the publisher, copyright and
@@ -49,6 +48,15 @@ Current count: **2**:
   Copilot chat setup and the agent host (which needs the SDK) stay off. The
   server (`reh`) build still contains Copilot; Synapse does not ship a server
   yet.
+- `0003-synapse-workbench.patch` adds what the redesigned UI needs from the
+  workbench itself: agent status in the title bar, desktop notifications, the
+  Synapse fonts, and hiding the agent column in a narrow window.
+- `0004-builtin-language-packs.patch` makes the editor use language packs
+  built into the app (Korean), not only ones the person installed.
+- `0005-stay-running.patch` lets the app keep running with its last window
+  closed (`window.stayRunning`, off by default).
+- `0006-linux-packages-without-tunnel.patch` lets the `.deb` and `.rpm` steps
+  finish without the tunnel binary, which Synapse does not ship.
 
 The rest of
 the branding is `product.json` and the icon overlay; telemetry needs no patch

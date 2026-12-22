@@ -24,8 +24,9 @@ replaces only the UI. See [the plan](docs/plan.md).
 ## What works today
 
 - **One worktree per agent.** Each agent gets `.synapse/worktrees/<id>` on
-  branch `synapse/<id>`, created and cleaned up automatically. Agents can only
-  read and write inside their own worktree; your checkout is yours.
+  branch `synapse/<id>`, created and cleaned up automatically. File access
+  through Synapse stays inside the agent's own worktree; your checkout is
+  yours. What an agent's own shell tools can reach: [SECURITY.md](SECURITY.md).
 - **Agents over ACP.** Synapse is an [Agent Client Protocol](https://agentclientprotocol.com)
   client. Presets for Claude (its ACP adapter, on the Claude Agent SDK) and
   Codex, plus any ACP command. You use your own API keys or accounts; see

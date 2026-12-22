@@ -11,7 +11,7 @@ These come from the [plan](docs/plan.md) and keep the project maintainable:
    extension and the CLI only call the core API. If a feature needs logic in a
    UI, the API is missing something; add it to `packages/protocol/src/api.ts`.
 2. **Prefer core, then the extension, then a core patch.** Patches to
-   upstream VS Code (`patches/`) are capped at 20, and each needs an owner and
+   upstream VS Code (`patches/`) are capped at 60, and each needs an owner and
    a reason in `patches/series.json`. `npm run check` enforces it.
 3. **No Microsoft branding.** Never use the Visual Studio Code name or logo;
    extensions come from Open VSX.

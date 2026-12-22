@@ -99,6 +99,17 @@ function backtrack(trace: Int32Array[], d: number, n: number, m: number): string
   return ops.reverse();
 }
 
+/** The lines from the first to the last difference between two texts, as an edit's old and new text. */
+export function changedPart(oldText: string, newText: string): { old_string: string; new_string: string } {
+  const a = oldText.split("\n");
+  const b = newText.split("\n");
+  let from = 0;
+  while (from < a.length && from < b.length && a[from] === b[from]) from++;
+  let end = 0;
+  while (end < a.length - from && end < b.length - from && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  return { old_string: a.slice(from, a.length - end).join("\n"), new_string: b.slice(from, b.length - end).join("\n") };
+}
+
 /**
  * Lines a set of hunks covers in the old text, as closed ranges [from, to];
  * a pure insertion is a point between two lines (start - 0.5).

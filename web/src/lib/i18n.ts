@@ -155,7 +155,7 @@ const en = {
       {
         name: "Isolation",
         items: [
-          ["One worktree per agent", "Each agent gets .synapse/worktrees/<id> on branch synapse/<id>, created and cleaned up automatically. Agents can only read and write inside their own worktree; your checkout is yours."],
+          ["One worktree per agent", "Each agent gets .synapse/worktrees/<id> on branch synapse/<id>, created and cleaned up automatically. Through Synapse, an agent reads and writes only inside its own worktree; your checkout is yours."],
           ["Agents over ACP", "Synapse is an Agent Client Protocol client. Presets for Claude (its ACP adapter, on the Claude Agent SDK), Codex and Gemini, plus any ACP command. You use your own API keys or accounts."],
           ["Your own Claude CLI", "The Claude CLI preset runs the claude you installed, with your settings, skills and plugins, and follows it through hooks: each tool use goes through the agent's policy and approvals. In the chat panel it needs an API key; in an editor terminal you talk to it directly, with the CLI's own sign-in. Switching keeps the conversation."],
           ["Permission policies", "Per-agent rules for files, commands and network. Everything else comes to you; everything is audited."],

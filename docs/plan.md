@@ -74,7 +74,7 @@ The largest cost of a fork is keeping up with VS Code’s monthly upstream relea
 
 1. Repo layout. Upstream `microsoft/vscode` is never edited wholesale. The Synapse repo holds build scripts, a patch set (`patches/`), `product.json`, built-in extensions and synapse-core.
 2. Where features go. Prefer synapse-core, then a built-in extension (extension API), then a core patch. Anything the extension API can do never touches the core.
-3. Patch budget. At most 20 core patches, each with an owner and a reason. If demands to exceed the budget pile up, treat that as a signal to go standalone.
+3. Patch budget. At most 60 core patches (20 until the UI redesign), each with an owner and a reason. If demands to exceed the budget pile up, treat that as a signal to go standalone.
 4. Upstream sync. When VS Code ships a release, CI tries to apply the patches automatically and alerts on failure. The goal is to follow each release within two weeks. Electron and Chromium security fixes arrive the same way, so sync lag is a security risk.
 5. Branding and `product.json`. Change the name, icons, data folder and URL protocol, and turn telemetry off. Do not use the VS Code name or logo.
 6. Extension marketplace. Section 2b of the Microsoft Marketplace terms (revised September 2025) limits marketplace extensions to Microsoft’s “In-Scope Products and Services” such as Visual Studio Code, and section 3 separately bans using extensions published by Microsoft or GitHub in other products. A Code - OSS fork is not in scope. So the extension gallery is Open VSX. Plan on not having Microsoft-only extensions (for example the C/C++ extension binaries and the Remote Development extensions), and document open-source alternatives.
@@ -210,7 +210,7 @@ Out of scope:
 
 - Our own LLM or our own coding agent. Synapse coordinates other people’s agents.
 - Competing on single-agent features such as autocomplete or inline chat.
-- UI changes that go beyond the core patch budget (20).
+- UI changes that go beyond the core patch budget (60).
 - Mobile or web versions, or running agents in the cloud.
 - Supporting a third agent or more (until after G2).
 - Work on the standalone IDE (until G3).

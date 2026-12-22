@@ -390,7 +390,7 @@ export interface AgentPolicy {
   writable: string[];
   /** Globs the agent may never read or write (secrets). Wins over `writable`. */
   protected: string[];
-  /** File edits inside `writable`: apply without asking, or ask. */
+  /** File edits inside `writable`, asked about by the agent or written directly: apply without asking, or ask. */
   edits: "allow" | "ask";
   commands: {
     /** Run without asking when every part of the command matches one of these. */

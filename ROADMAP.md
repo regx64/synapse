@@ -7,7 +7,7 @@ what happens next, not the calendar. Current state in detail:
 | Phase | What | State |
 | --- | --- | --- |
 | 0 | Decide and validate: interviews, ACP spike, vendor terms | Spike done; vendor terms read ([agent-terms](docs/agent-terms.md)); trademark search, interviews and G0 decision open (the search is due before the public beta) |
-| 1 | Fork foundation: build repo, CI, extension and core skeletons, one upstream sync | Built; 3-OS IDE dev builds pass |
+| 1 | Fork foundation: build repo, CI, extension and core skeletons, one upstream sync | Built; 3-OS IDE dev builds pass; the upstream sync is not done yet |
 | 2 | MVP: two agents in worktrees, symbol ownership, pre-merge conflicts, board, combined review | Built and tested with scripted agents |
 | 3 | Collaboration: task graph, structured handoffs, decision log, permission model | Built and tested with scripted agents; real Gemini agents on overlapping tasks: both tasks merged in 7 of 10 runs (E2b) |
 | 4 | Public beta: signing, auto-update, docs, onboarding, community | Scaffolding built; needs certificates and an update host. No telemetry, by decision |
@@ -25,7 +25,7 @@ what happens next, not the calendar. Current state in detail:
 ## Next up
 
 - Measure the phase 2 criterion with real Claude and Codex sessions (needs API keys).
-- First upstream sync, when Code - OSS releases after 1.147 (automated in `upstream-sync.yml`).
+- First upstream sync, overdue: the pin is 1.147.0, 1.151.1 is out, and patch 0002 no longer applies (`upstream-sync.yml` rehearses it daily).
 - Signed releases and auto-update (needs certificates and an update host).
 - Trademark search on "Synapse" before the public beta.
 - Gemini: Gemini CLI is being replaced by Antigravity CLI; follow with the preset.
