@@ -31,7 +31,7 @@ test("a repository's own config can make the policy stricter, never wider", asyn
   }
 });
 
-test("a repository that denies edits has each edit asked about, not let through", async () => {
+test("a repository that denies edits has edit requests asked about, not allowed", async () => {
   const repo = makeRepo({ ...SHOP, "synapse.config.json": JSON.stringify({ policy: { edits: "deny" } }) });
   const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
   try {
