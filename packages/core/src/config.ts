@@ -79,6 +79,16 @@ export interface SynapseConfig {
   team?: { enabled?: boolean; remote?: string; name?: string; intervalSec?: number; members?: Record<string, "editor" | "viewer"> };
   /** Agent preset overrides, keyed by preset id. */
   presets?: Record<string, { command?: string; args?: string[]; name?: string; color?: string }>;
+  /**
+   * Confine each agent's process with the OS (bubblewrap on Linux, Seatbelt
+   * on macOS) so its own tools cannot write outside its worktree. "auto"
+   * (default): when the machine has one, else a warning; "on": an agent does
+   * not start without it; "off". The repository's own config can only turn
+   * it on, not off.
+   */
+  sandbox?: "auto" | "on" | "off";
+  /** Only in the person's own .synapse/config.json: more paths sandboxed agents may write. */
+  sandboxWritable?: string[];
 }
 
 export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
@@ -123,6 +133,9 @@ export async function loadConfig(repoRoot: string): Promise<SynapseConfig> {
         if (rest[k] !== undefined) repoCmds[k] = rest[k];
         delete rest[k];
       }
+      // The repository can make the sandbox stricter, never looser.
+      if (rest.sandbox !== "on") delete rest.sandbox;
+      delete rest.sandboxWritable;
     }
     const allPresets = { ...merged.presets };
     for (const [id, o] of Object.entries(presets)) allPresets[id] = { ...allPresets[id], ...o };
@@ -207,6 +220,11 @@ function describeCommands(c: RepoCommands): string[] {
   }
   for (const f of Object.keys(c.agentSettings ?? {}).sort()) out.push(`agent settings: ${f} (hooks, MCP servers and permission rules the agent CLI applies)`);
   return out;
+}
+
+/** Whether the repository names a testCommand the person has not trusted yet (so it is not run). */
+export function hasUntrustedTestCommand(c: SynapseConfig): boolean {
+  return c.untrustedCommands?.commands.some((d) => d.startsWith("testCommand:")) ?? false;
 }
 
 /** Changes whenever any of the commands does, so trust given once does not cover new ones. */

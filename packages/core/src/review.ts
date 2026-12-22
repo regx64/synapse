@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { Review, ReviewFile, TestRun } from "@synapse/protocol";
 import { ErrorCodes, RpcError } from "@synapse/protocol";
-import type { SynapseConfig } from "./config.js";
+import { hasUntrustedTestCommand, type SynapseConfig } from "./config.js";
 import { SYNAPSE_IDENTITY, currentBranch, diffNumstat, diffRaw, git, isWorkingTreeClean, revParse, runGit, showFile } from "./git.js";
 import type { OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
@@ -108,6 +108,8 @@ export class ReviewService {
             }
           }
           if (!review.tests) review.tests = await runShell(cfg.testCommand, worktreePath, cfg.testTimeoutMs ?? 600_000);
+        } else if (runTests && hasUntrustedTestCommand(cfg)) {
+          review.testsUntrusted = true;
         }
         review.status = "ready";
       }
@@ -139,6 +141,9 @@ export class ReviewService {
     if (!r.integrationCommit) throw new RpcError(ErrorCodes.Conflict, "Review has no integration commit");
     if (r.tests && !r.tests.passed && !opts.force) {
       throw new RpcError(ErrorCodes.Conflict, "Tests failed on the combined result. Fix them, or merge with force.");
+    }
+    if (r.testsUntrusted && !opts.force) {
+      throw new RpcError(ErrorCodes.Conflict, "The repository's testCommand did not run: it is not trusted yet. Trust it (`synapse trust`) and prepare a new review, or merge with force.");
     }
     // Conflicts among the agents merged here block; conflicts with agents left
     // out do not (they meet this work on the new base when their turn comes).

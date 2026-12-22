@@ -15,6 +15,7 @@ import { changedPart } from "./linediff.js";
 import { commandFromRawInput, evaluatePermission, isRisky, matchesAny, mergePolicy, pathFromRawInput, urlFromRawInput, validatePolicy } from "./policy.js";
 import { addSecret, redact } from "./redact.js";
 import { AGENT_SETTINGS } from "./config.js";
+import { sandboxCommand, sandboxMissingReason, type SandboxMode } from "./sandbox.js";
 
 const MAX_TOOL_CALLS = 30;
 const MAX_GUIDANCE = 4000;
@@ -47,6 +48,8 @@ export interface AgentManagerDeps {
   trustedAgentSettings?: () => Record<string, string> | undefined;
   /** How the Claude CLI's hook script reaches the core as this agent, if it can. */
   hookConnection?: (agentId: string) => { socket: string; agentToken: string; hookScript: string; nodePath: string } | undefined;
+  /** The OS sandbox setting (config.ts `sandbox`, `sandboxWritable`). */
+  sandbox?: () => { mode: SandboxMode; writable?: string[] };
 }
 
 /** An agent's running process: an ACP agent, or the Claude CLI in stream-json mode. */
@@ -123,6 +126,7 @@ const EDIT_KINDS = new Set(["edit", "delete", "move"]);
  */
 export class AgentManager {
   private readonly procs = new Map<string, AgentProc>();
+  private sandboxWarned = false;
   /** Terminal-mode turns Synapse typed in itself (the prompt hook that follows is not a new turn). */
   private readonly typedPrompts = new Set<string>();
   /** Terminal-mode agents whose terminal is an editor's, which types Synapse's prompts in. */
@@ -244,6 +248,30 @@ export class AgentManager {
     return out;
   }
 
+  /**
+   * The agent's command, confined to its worktree by the OS sandbox when
+   * there is one (sandbox.ts). "on" without a sandbox: the agent does not start.
+   */
+  private confined(id: string, command: string, args: string[]): { command: string; args: string[] } {
+    const cfg = this.deps.sandbox?.() ?? { mode: "auto" as SandboxMode };
+    if (cfg.mode === "off") return { command, args };
+    const agent = this.require(id);
+    const wrapped = sandboxCommand(command, args, { repoRoot: this.store.repoRoot, worktree: agent.worktree.path, agentHome: agentHome(this.store.repoRoot, id), writable: cfg.writable });
+    if (wrapped) return wrapped;
+    if (cfg.mode === "on") {
+      const message = `${agent.name} was not started: "sandbox" is "on" and ${sandboxMissingReason()}`;
+      this.store.updateAgent(id, { status: "error", error: message });
+      throw new RpcError(ErrorCodes.Conflict, message);
+    }
+    if (!this.sandboxWarned) {
+      this.sandboxWarned = true;
+      const message = `Agents run without an OS sandbox: their own tools can write outside their worktrees. ${sandboxMissingReason()}`;
+      this.deps.log(`warning: ${message}`);
+      this.store.emitEvent("core.log", { level: "warning", message });
+    }
+    return { command, args };
+  }
+
   async start(id: string): Promise<AgentState> {
     const agent = this.require(id);
     if (this.procs.get(id)?.running) return this.store.listAgents().find((a) => a.id === id)!;
@@ -287,8 +315,9 @@ export class AgentManager {
       const args = claudeCliArgs({ files, session: agent.cliSessionId ? { resume: sessionId } : { create: sessionId }, userSettingsOnly: untrusted.length > 0, mode: "chat" });
       this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
       const cost = agent.usage?.cost;
+      const run = this.confined(id, agent.command, [...agent.args, ...args]);
       const cli = new ClaudeCliProcess(
-        { command: agent.command, args: [...agent.args, ...args], cwd: agent.worktree.path, env, label: agent.name, sessionId, costBefore: cost?.currency === "USD" ? cost.amount : undefined },
+        { command: run.command, args: run.args, cwd: agent.worktree.path, env, label: agent.name, sessionId, costBefore: cost?.currency === "USD" ? cost.amount : undefined },
         { sessionUpdate: (p) => this.onSessionUpdate(id, p.update) },
       );
       cli.on("session", (sid: string) => {
@@ -296,11 +325,12 @@ export class AgentManager {
       });
       proc = cli;
     } else {
+      const run = this.confined(id, agent.command, agent.args);
       this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
       proc = new AcpAgentProcess(
         {
-          command: agent.command,
-          args: agent.args,
+          command: run.command,
+          args: run.args,
           cwd: agent.worktree.path,
           env,
           clientVersion: CORE_API_VERSION,
@@ -786,7 +816,8 @@ export class AgentManager {
       const message = `${a.name} runs without this repository's ${untrusted.join(", ")} and its CLAUDE.md, until you trust them ("Synapse: Trust This Repository's Commands", or \`synapse trust\`).`;
       this.store.emitEvent("core.log", { level: "warning", message });
     }
-    return { name: `Synapse: ${a.name}`, command: a.command, args: [...a.args, ...args], cwd: a.worktree.path, env: { SYNAPSE_AGENT_ID: id } };
+    const run = this.confined(id, a.command, [...a.args, ...args]);
+    return { name: `Synapse: ${a.name}`, command: run.command, args: run.args, cwd: a.worktree.path, env: { SYNAPSE_AGENT_ID: id } };
   }
 
   /** The terminal closed, or the person moves the agent back: chat mode, stopped. */

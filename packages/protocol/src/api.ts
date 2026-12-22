@@ -370,6 +370,8 @@ export interface Review {
   /** Semantic conflicts known when the review was prepared. */
   conflicts: Conflict[];
   tests?: TestRun;
+  /** The repository names a testCommand that was not run because the person has not trusted it yet. Merging then needs force. */
+  testsUntrusted?: boolean;
   error?: string;
   createdAt: string;
   updatedAt: string;
