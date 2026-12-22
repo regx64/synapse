@@ -31,6 +31,17 @@ test("a repository's own config can make the policy stricter, never wider", asyn
   }
 });
 
+test("a repository that denies edits has each edit asked about, not let through", async () => {
+  const repo = makeRepo({ ...SHOP, "synapse.config.json": JSON.stringify({ policy: { edits: "deny" } }) });
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    await core.agents.add({ preset: "mock", id: "alpha" });
+    assert.equal(core.agents.evaluate("alpha", { toolKind: "edit", path: "src/cart.ts" }).decision, "ask");
+  } finally {
+    await core.close();
+  }
+});
+
 test("the person's own .synapse/config.json can widen it, or trust the repository's policy", async () => {
   const repo = makeRepo({ ...SHOP, "synapse.config.json": JSON.stringify({ policy: WIDE }) });
   write(repo, ".synapse/config.json", JSON.stringify({ policy: { commands: { allow: ["git status*", "npm test*"] } } }));
