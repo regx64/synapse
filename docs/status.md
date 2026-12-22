@@ -1,6 +1,6 @@
 # Status against the plan
 
-Last updated 2026-12-18 (first written 2026-11-23). "Done" means implemented
+Last updated 2026-12-22 (first written 2026-11-23). "Done" means implemented
 and covered by tests or a run recorded here; "not verified" means written but
 not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
@@ -9,7 +9,7 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
 - **Built:** everything the plan lists for phases 1–4 that code can do, plus
   ten collaboration features (F1–F10), edit-time claims (overlapping lines,
   broken calls, moved files), stay-running mode, translation, and the
-  security work below. 168 tests pass on Linux, macOS and Windows.
+  security work below. The test suite passes on Linux, macOS and Windows.
 - **Measured:** the edit check against git's merge on 7,742 real commit pairs
   and merges (0 wrong), its latency on 12 repositories (E6), start-up on three
   OSes (E3), and real Gemini agents on overlapping tasks (E2, E2b: both tasks
@@ -21,10 +21,12 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
   the person trusts them, and the core's token is outside the repository.
   Eleven components were not read by the scan (it was cut short).
 - **No gate passed yet.** G0 needs interviews; G1 has 6 core patches against
-  its draft limit of 5 (the patch budget is now 60) and no upstream release to
-  sync yet; G2 needs runs with real Claude and Codex and outside testers; G3
-  comes after month 6. What is left is mostly people, credentials and
-  certificates, not code; [ROADMAP.md](../ROADMAP.md) lists the code that is.
+  its draft limit of 5 (the patch budget is now 60), and its upstream sync is
+  overdue: the pin is six releases behind and the patches do not apply to the
+  latest one (see phase 1); G2 needs runs with real Claude and Codex and
+  outside testers; G3 comes after month 6. Besides the sync, what is left is
+  mostly people, credentials and certificates, not code;
+  [ROADMAP.md](../ROADMAP.md) lists the code that is.
 
 ## Phase 1: Fork foundation
 
@@ -34,7 +36,7 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
 | Development builds for Linux, macOS, Windows in CI | Done: full Code - OSS 1.147.0 builds on Linux x64, macOS arm64 and Windows x64 (`dev-build.yml`); unsigned artifacts. Each build is then launched and checked (`build/smoke-app.mjs`): the workbench opens under the Synapse name, the built-in extension starts synapse-core, the agents list, home tab and agent column render, agent status shows in the title bar, the workbench uses Synapse Dark and Pretendard, the Korean language pack ships, no Copilot and no telemetry notice; a screenshot is kept |
 | Built-in extension skeleton: board panel, commands, status bar | Done (beyond skeleton: markers, diagnostics, review panel). Smoke-tested in VS Code 1.147.0 (`npm run test:smoke -w extensions/synapse-collab`): activates, starts the core with the editor's runtime, shows a two-agent conflict in the Problems panel, registers its commands, and applies an agent policy edited as JSON. The board (all five tabs) and the review panel (blocked, clean and merged reviews) were rendered in Chromium from real core state and checked by eye. |
 | synapse-core skeleton: separate process, local JSON-RPC API, state store, event stream | Done |
-| Rehearse one upstream sync and measure it | Automated in `upstream-sync.yml`; no newer upstream release exists yet to rehearse against |
+| Rehearse one upstream sync and measure it | Not done. `upstream-sync.yml` rehearses it daily and has failed since 2026-11-25, when it first met 1.148.0. On 2026-12-21, against 1.151.1, patch 0002 did not apply (`build/gulpfile.vscode.ts`); the rehearsal stops at the first patch that fails, so whether 0003–0006 apply is not known |
 
 The license check on the built app (`build/check-output-licenses.mjs`) found that upstream's build left out the Copilot CLI's `LICENSE.md`, which its license requires to ship. The built-in GitHub Copilot is now removed altogether (core patch 0002), and the same check fails the build if any part of it ships.
 
