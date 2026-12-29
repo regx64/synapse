@@ -1,6 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { ErrorCodes, JsonRpcPeer, RpcError } from "@synapse/protocol";
+import { installedNpxLaunch } from "./npx.js";
 
 /**
  * Client side of the Agent Client Protocol (https://agentclientprotocol.com),
@@ -109,11 +110,15 @@ export class AcpAgentProcess extends EventEmitter {
   }
 
   async start(mcpServers: AcpMcpServerStdio[] = []): Promise<{ sessionId: string; init: InitializeResult }> {
-    const child = spawn(this.opts.command, this.opts.args, {
+    const env = { ...process.env, ...this.opts.env };
+    const direct = installedNpxLaunch(this.opts.command, this.opts.args, env);
+    const { command, args } = direct ?? this.opts;
+    const child = spawn(command, args, {
       cwd: this.opts.cwd,
-      env: { ...process.env, ...this.opts.env },
+      env: { ...env, ...direct?.env },
       stdio: ["pipe", "pipe", "pipe"],
-      shell: process.platform === "win32",
+      // Launchers are .cmd files on Windows; node itself needs no shell (which would split paths with spaces).
+      shell: process.platform === "win32" && !direct,
       // Own process group, so stopping the agent also stops what its launcher
       // started (npx runs the real adapter binary as a child).
       detached: process.platform !== "win32",
@@ -122,7 +127,7 @@ export class AcpAgentProcess extends EventEmitter {
     this.child = child;
     const spawned = new Promise<void>((resolve, reject) => {
       child.once("spawn", () => resolve());
-      child.once("error", (err) => reject(new Error(`${this.opts.label}: failed to start \`${this.opts.command}\`: ${err.message}`)));
+      child.once("error", (err) => reject(new Error(`${this.opts.label}: failed to start \`${command}\`: ${err.message}`)));
     });
     child.stderr!.setEncoding("utf8");
     child.stderr!.on("data", (d: string) => this.emit("stderr", d));
