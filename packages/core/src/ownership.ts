@@ -134,11 +134,12 @@ export class OwnershipService {
     // Snapshots are deterministic: the same commit means nothing changed since the last refresh.
     const previous = this.store.getOwnership(agentId);
     if (previous?.snapshot === snapshot && this.details.has(agentId) && this.baseOf.get(agentId) === wt.baseCommit) return;
-    // Keep the snapshot reachable so git gc does not collect it.
-    await git(this.repoRoot, ["update-ref", `refs/synapse/snapshots/${agentId}`, snapshot]);
-
     const prevDetails = this.baseOf.get(agentId) === wt.baseCommit ? this.details.get(agentId) : undefined;
-    const { files, details } = await analyzeSnapshot(wt.path, wt.baseCommit, snapshot, prevDetails && previous ? { details: prevDetails, files: previous.files } : undefined);
+    const [{ files, details }] = await Promise.all([
+      analyzeSnapshot(wt.path, wt.baseCommit, snapshot, prevDetails && previous ? { details: prevDetails, files: previous.files } : undefined),
+      // Keep the snapshot reachable so git gc does not collect it.
+      git(this.repoRoot, ["update-ref", `refs/synapse/snapshots/${agentId}`, snapshot]),
+    ]);
 
     this.details.set(agentId, details);
     this.baseOf.set(agentId, wt.baseCommit);
