@@ -66,6 +66,7 @@ export class StateStore extends EventEmitter {
   private team: TeamState = { enabled: false, person: "", role: "editor", remote: "origin", peers: [], claimsOnMe: [] };
   private audit: AuditEntry[] = [];
   private readonly backlog: CoreEvent[] = [];
+  private closed = false;
   private readonly persistSoon = debounce(() => this.persistNow(), 200);
 
   constructor(
@@ -421,7 +422,7 @@ export class StateStore extends EventEmitter {
   }
 
   persistNow(): void {
-    if (!this.stateFile) return;
+    if (!this.stateFile || this.closed) return;
     const data: PersistedState = {
       version: 2,
       agents: [...this.agents.values()].map(({ status: _s, sessionId: _sid, error: _e, currentTaskId: _t, ...rest }) => rest),
@@ -444,6 +445,12 @@ export class StateStore extends EventEmitter {
   flush(): void {
     this.persistSoon.cancel();
     this.persistNow();
+  }
+
+  /** The last save. Work still under way may change the state later, but the file may be another core's by then. */
+  close(): void {
+    this.flush();
+    this.closed = true;
   }
 }
 

@@ -604,7 +604,7 @@ export class SynapseCore {
     for (const r of this.refreshers.values()) r.cancel();
     this.scheduleConflictCheck.cancel();
     await this.agents.shutdown();
-    this.store.flush();
+    this.store.close();
     this.transcripts.flush();
   }
 }
