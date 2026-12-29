@@ -60,7 +60,14 @@ test("npx itself runs whenever the fetched package is not surely the one asked f
   assert.equal(ask(cache, undefined, "my-agent"), undefined, "not npx");
   assert.equal(ask(cache, undefined, "npx", { ...env(cache), PATH: cache }), undefined, "no node on PATH");
   assert.equal(ask(path.join(cache, "missing")), undefined, "nothing fetched yet");
-  assert.equal(ask(path.relative(process.cwd(), cache)), undefined, "a cache relative to a folder only npx knows");
+  // From the cache's own parent: on Windows the temporary folder can be on another drive, with no relative path to it.
+  const cwd = process.cwd();
+  process.chdir(path.dirname(cache));
+  try {
+    assert.equal(ask(path.basename(cache)), undefined, "a cache relative to a folder only npx knows");
+  } finally {
+    process.chdir(cwd);
+  }
 });
 
 test("an agent whose npx package is already there starts without npm", async () => {
