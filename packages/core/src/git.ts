@@ -39,15 +39,19 @@ export function runGit(cwd: string, args: string[], opts: GitOptions = {}): Prom
   return runGitRaw(cwd, args, opts).then((r) => ({ stdout: r.stdout.toString("utf8"), stderr: r.stderr, code: r.code }));
 }
 
+function spawnGit(cwd: string, args: string[], env?: Record<string, string>) {
+  return spawn("git", args, {
+    cwd,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C", ...env },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+}
+
 /** Like runGit, with stdout as bytes (for output that mixes byte counts and content). */
 function runGitRaw(cwd: string, args: string[], opts: GitOptions = {}): Promise<{ stdout: Buffer; stderr: string; code: number | null }> {
   return new Promise((resolve, reject) => {
-    const child = spawn("git", args, {
-      cwd,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C", ...opts.env },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    });
+    const child = spawnGit(cwd, args, opts.env);
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout.on("data", (d: Buffer) => out.push(d));
@@ -116,13 +120,18 @@ function cacheBlob(oid: string, text: string): void {
   }
 }
 
+export interface BlobLimits {
+  maxBlobBytes?: number;
+  maxTotalBytes?: number;
+}
+
 /**
- * Reads many blobs with one `git cat-file --batch`. Missing blobs are left out
- * of the result. Cached by blob id.
+ * Reads many blobs with one `git cat-file`. Missing blobs, and those past the
+ * limits, are left out of the result. Cached by blob id.
  */
-export async function readBlobs(cwd: string, oids: string[], limits: { maxBlobBytes?: number; maxTotalBytes?: number } = {}): Promise<Map<string, string>> {
+export async function readBlobs(cwd: string, oids: string[], limits: BlobLimits = {}): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  let missing: string[] = [];
+  const missing: string[] = [];
   for (const oid of new Set(oids)) {
     const hit = blobCache.get(oid);
     if (hit === undefined) missing.push(oid);
@@ -133,13 +142,9 @@ export async function readBlobs(cwd: string, oids: string[], limits: { maxBlobBy
     }
   }
   if (!missing.length) return out;
-  if (limits.maxBlobBytes !== undefined || limits.maxTotalBytes !== undefined) missing = await withinLimits(cwd, missing, limits);
-  if (!missing.length) return out;
-  const r = await runGitRaw(cwd, ["cat-file", "--batch"], { input: missing.join("\n") + "\n" });
-  if (r.code !== 0) throw new GitError(`git cat-file --batch failed: ${r.stderr.trim()}`, ["cat-file", "--batch"], r.code, r.stderr);
   // Each answer: "<oid> <type> <size>\n<size bytes>\n", or "<oid> missing\n".
   let at = 0;
-  const buf = r.stdout;
+  const buf = await catFile(cwd, missing, limits);
   while (at < buf.length) {
     const nl = buf.indexOf(10, at);
     if (nl < 0) break;
@@ -158,16 +163,46 @@ export async function readBlobs(cwd: string, oids: string[], limits: { maxBlobBy
 }
 
 /**
- * The blobs worth reading: sizes come first (`--batch-check`), so a blob over
- * `maxBlobBytes`, or past `maxTotalBytes` in all, is never loaded. Used for
- * contents that are not ours, such as a teammate's snapshot.
+ * What `git cat-file --batch-command` answers for the contents of `oids`. It
+ * is asked for their sizes first, so a blob past the limits is never loaded.
  */
-async function withinLimits(cwd: string, oids: string[], limits: { maxBlobBytes?: number; maxTotalBytes?: number }): Promise<string[]> {
-  const r = await runGitRaw(cwd, ["cat-file", "--batch-check"], { input: oids.join("\n") + "\n" });
-  if (r.code !== 0) throw new GitError(`git cat-file --batch-check failed: ${r.stderr.trim()}`, ["cat-file", "--batch-check"], r.code, r.stderr);
+function catFile(cwd: string, oids: string[], limits: BlobLimits): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const args = ["cat-file", "--batch-command", "--buffer"];
+    const child = spawnGit(cwd, args);
+    let out: Buffer[] = [];
+    const err: Buffer[] = [];
+    let sizesLeft = oids.length;
+    child.stdout.on("data", (d: Buffer) => {
+      out.push(d);
+      if (sizesLeft <= 0) return;
+      for (const byte of d) if (byte === 10) sizesLeft--;
+      if (sizesLeft > 0) return;
+      const wanted = withinLimits(Buffer.concat(out).toString("utf8"), limits);
+      out = [];
+      child.stdin.end(wanted.map((oid) => `contents ${oid}\n`).join(""));
+    });
+    child.stderr.on("data", (d: Buffer) => err.push(d));
+    child.stdin.on("error", () => {}); // git ended early: its exit code tells
+    child.on("error", reject);
+    child.on("close", (code) => {
+      const stderr = Buffer.concat(err).toString("utf8");
+      if (code === 0) resolve(Buffer.concat(out));
+      else reject(new GitError(`git cat-file failed (${code}): ${stderr.trim()}`, args, code, stderr));
+    });
+    child.stdin.write(oids.map((oid) => `info ${oid}\n`).join("") + "flush\n");
+  });
+}
+
+/**
+ * The blobs worth reading, from lines of `<oid> <type> <size>`: none over
+ * `maxBlobBytes`, and no more than `maxTotalBytes` in all. Used for contents
+ * that are not ours, such as a teammate's snapshot.
+ */
+function withinLimits(sizes: string, limits: BlobLimits): string[] {
   const keep: string[] = [];
   let total = 0;
-  for (const line of r.stdout.toString("utf8").split("\n")) {
+  for (const line of sizes.split("\n")) {
     const [oid, type, size] = line.split(" ");
     const n = Number(size);
     if (!oid || type !== "blob" || !Number.isFinite(n)) continue;
@@ -194,8 +229,12 @@ const PRIVATE_INDEX = ["-c", "index.skipHash=true"];
  * With `indexFile`, that private index is kept between calls (it is rebuilt
  * only when HEAD moves), so git re-hashes only files whose stat data changed
  * instead of every file in the worktree. Calls for one index must not overlap.
+ *
+ * With `touched` as well, only those paths (relative to `cwd`, files or
+ * folders) are looked at. It must name all that changed since the last call
+ * for this index; anything else shows up in the next call without it.
  */
-export async function snapshotWorktree(cwd: string, message: string, indexFile?: string): Promise<string> {
+export async function snapshotWorktree(cwd: string, message: string, indexFile?: string, touched?: string[]): Promise<string> {
   // HEAD, its tree and its commit time in one call.
   const [head, headTree, time] = (await git(cwd, ["log", "-1", "--format=%H%n%T%n%ct", "HEAD"])).split("\n");
   if (!head || !headTree || !time) throw new GitError("git log -1 HEAD gave no commit", ["log"], 1, "");
@@ -205,11 +244,12 @@ export async function snapshotWorktree(cwd: string, message: string, indexFile?:
   const headMark = `${index}.head`;
   try {
     const builtFrom = temporary ? undefined : await fs.readFile(headMark, "utf8").catch(() => undefined);
-    if (builtFrom !== head) {
+    const rebuild = builtFrom !== head;
+    if (rebuild) {
       await git(cwd, [...PRIVATE_INDEX, "read-tree", head], { env });
       if (!temporary) await fs.writeFile(headMark, head);
     }
-    await git(cwd, [...PRIVATE_INDEX, "add", "-A", "--", "."], { env });
+    if (rebuild || !touched || !(await addTouched(cwd, touched, env))) await git(cwd, [...PRIVATE_INDEX, "add", "-A", "--", "."], { env });
     const tree = await git(cwd, [...PRIVATE_INDEX, "write-tree"], { env });
     if (tree === headTree) return head;
     // Deterministic: the same tree on the same parent always gives the same commit,
@@ -225,47 +265,71 @@ export async function snapshotWorktree(cwd: string, message: string, indexFile?:
   }
 }
 
-export interface RawDiffEntry {
+/**
+ * Brings `touched` up to date in the index of `env`. False when git did not
+ * take them all: the caller then goes through the whole worktree.
+ */
+async function addTouched(cwd: string, touched: string[], env: Record<string, string>): Promise<boolean> {
+  const there: string[] = [];
+  const gone: string[] = [];
+  for (const p of touched) {
+    try {
+      await fs.lstat(path.join(cwd, p));
+      there.push(p);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== "ENOENT" && code !== "ENOTDIR") return false;
+      gone.push(p);
+    }
+  }
+  // The paths are names, not patterns (`[id].ts`), and come over stdin: a command line has a length limit.
+  const run = (args: string[], paths: string[]) =>
+    runGit(cwd, [...PRIVATE_INDEX, ...args, "--pathspec-from-file=-", "--pathspec-file-nul"], { env: { ...env, GIT_LITERAL_PATHSPECS: "1" }, input: paths.join("\0") });
+  // `git add` refuses a path that is neither on disk nor in the index, such as a temporary file that is gone again.
+  if (gone.length && (await run(["rm", "--cached", "-r", "-f", "-q", "--ignore-unmatch"], gone)).code !== 0) return false;
+  if (!there.length) return true;
+  const r = await run(["add", "-A"], there);
+  // Exit code 1 with only this message: ignored files were among them, and the others were added.
+  return r.code === 0 || (r.code === 1 && r.stderr.startsWith("The following paths are ignored") && !/^(error|fatal):/m.test(r.stderr));
+}
+
+export interface DiffFile {
   status: "added" | "modified" | "deleted";
   path: string;
   oldOid?: string;
   newOid?: string;
+  /** Lines added and removed; 0 for a binary file. */
+  added: number;
+  removed: number;
 }
 
 const ZERO_OID = /^0+$/;
 
-/** `git diff --raw` between two commits, without rename detection. */
-export async function diffRaw(cwd: string, from: string, to: string): Promise<RawDiffEntry[]> {
-  const out = await git(cwd, ["diff", "--raw", "-z", "--no-renames", "--abbrev=40", from, to]);
-  const parts = out.split("\0").filter((p) => p.length > 0);
-  const entries: RawDiffEntry[] = [];
-  for (let i = 0; i + 1 < parts.length; i += 2) {
-    const meta = parts[i]!.replace(/^:/, "").split(" ");
+/** The files that differ between two commits, without rename detection. */
+export async function diffFiles(cwd: string, from: string, to: string): Promise<DiffFile[]> {
+  const out = await git(cwd, ["diff", "--raw", "--numstat", "-z", "--no-renames", "--abbrev=40", from, to]);
+  // First ":<modes> <old blob> <new blob> <status>\0<path>\0" for every file, then "<added>\t<removed>\t<path>\0".
+  const parts = out.split("\0");
+  const files = new Map<string, DiffFile>();
+  let i = 0;
+  for (; parts[i]?.startsWith(":"); i += 2) {
+    const [, , oldOid, newOid, letter = "M"] = parts[i]!.split(" ");
     const filePath = parts[i + 1]!;
-    const [, , oldOid, newOid, statusLetter] = meta;
-    const s = (statusLetter ?? "M")[0];
-    const status = s === "A" ? "added" : s === "D" ? "deleted" : "modified";
-    entries.push({
-      status,
+    files.set(filePath, {
+      status: letter[0] === "A" ? "added" : letter[0] === "D" ? "deleted" : "modified",
       path: filePath,
       oldOid: oldOid && !ZERO_OID.test(oldOid) ? oldOid : undefined,
       newOid: newOid && !ZERO_OID.test(newOid) ? newOid : undefined,
+      added: 0,
+      removed: 0,
     });
   }
-  return entries;
-}
-
-/** Lines added/removed per path. Binary files report 0/0. */
-export async function diffNumstat(cwd: string, from: string, to: string): Promise<Map<string, { added: number; removed: number }>> {
-  const out = await git(cwd, ["diff", "--numstat", "-z", "--no-renames", from, to]);
-  const map = new Map<string, { added: number; removed: number }>();
-  for (const rec of out.split("\0")) {
-    if (!rec) continue;
-    const m = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(rec);
-    if (!m) continue;
-    map.set(m[3]!, { added: m[1] === "-" ? 0 : Number(m[1]), removed: m[2] === "-" ? 0 : Number(m[2]) });
+  for (; i < parts.length; i++) {
+    const [, added, removed, filePath] = /^(\d+)\t(\d+)\t(.*)$/s.exec(parts[i]!) ?? [];
+    const file = filePath === undefined ? undefined : files.get(filePath);
+    if (file) Object.assign(file, { added: Number(added), removed: Number(removed) });
   }
-  return map;
+  return [...files.values()];
 }
 
 /**

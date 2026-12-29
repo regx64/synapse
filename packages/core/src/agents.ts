@@ -27,8 +27,12 @@ export interface AgentManagerDeps {
   store: StateStore;
   worktrees: WorktreeManager;
   presets: () => PresetInfo[];
-  /** Called when an agent's files may have changed. */
-  onFilesChanged: (agentId: string) => void;
+  /**
+   * Called when an agent's files may have changed: `paths` (relative to its
+   * worktree), or any of them. An empty list: something did, and file watching
+   * reports what.
+   */
+  onFilesChanged: (agentId: string, paths?: string[]) => void;
   log: (msg: string) => void;
   /** The workspace default policy (DEFAULT_POLICY plus synapse.config.json). */
   defaultPolicy: () => AgentPolicy;
@@ -875,7 +879,7 @@ export class AgentManager {
           const failed = !!(payload.tool_response && typeof payload.tool_response === "object" && (payload.tool_response.is_error || payload.tool_response.error));
           this.onSessionUpdate(id, { sessionUpdate: "tool_call_update", toolCallId, status: failed ? "failed" : "completed" });
         }
-        if (["edit", "execute"].includes(toolKindOf(name))) this.deps.onFilesChanged(id);
+        if (["edit", "execute"].includes(toolKindOf(name))) this.toolChangedFiles(id);
         return {};
       }
       case "Stop": {
@@ -1051,7 +1055,7 @@ export class AgentManager {
     this.decidedEdits.delete(key);
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     await fsp.writeFile(abs, p.content, "utf8");
-    this.deps.onFilesChanged(agentId);
+    this.toolChangedFiles(agentId);
     return null;
   }
 
@@ -1245,7 +1249,7 @@ export class AgentManager {
           this.store.emitEvent("agent.output", { agentId, kind: "tool", tool: next, text: `${next.status}: ${next.title}` });
         }
         if (next.status === "completed" && (next.kind === "edit" || next.kind === "delete" || next.kind === "move" || next.kind === "execute")) {
-          this.deps.onFilesChanged(agentId);
+          this.toolChangedFiles(agentId);
         }
         return;
       }
@@ -1292,13 +1296,19 @@ export class AgentManager {
       const w = fs.watch(dir, { recursive: true }, (_ev, filename) => {
         const f = filename ? toPosix(filename.toString()) : "";
         if (f === ".git" || f.startsWith(".git/") || f.includes("node_modules/")) return;
-        this.deps.onFilesChanged(agentId);
+        // Without a name, the system lost track of what changed.
+        this.deps.onFilesChanged(agentId, f ? [f] : undefined);
       });
       w.on("error", () => this.unwatch(agentId));
       this.watchers.set(agentId, w);
     } catch (err) {
       this.deps.log(`file watching unavailable for ${agentId}: ${(err as Error).message}`);
     }
+  }
+
+  /** One of the agent's tools changed files. While its worktree is watched, which ones comes from there. */
+  private toolChangedFiles(agentId: string): void {
+    this.deps.onFilesChanged(agentId, this.watchers.has(agentId) ? [] : undefined);
   }
 
   private unwatch(agentId: string): void {
