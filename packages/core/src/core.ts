@@ -58,6 +58,13 @@ function bundledScript(name: string): string | undefined {
   return undefined;
 }
 
+// How soon an agent's edit shows up as a conflict. Each wait lets a burst of
+// changes end first; the longest wait is for changes that do not pause.
+const OWNERSHIP_REFRESH_MS = 150;
+const OWNERSHIP_REFRESH_MAX_MS = 1000;
+const CONFLICT_CHECK_MS = 100;
+const CONFLICT_CHECK_MAX_MS = 500;
+
 /**
  * synapse-core: owns all collaboration state and logic. UIs are clients of
  * the API it serves (see server.ts); nothing here depends on VS Code.
@@ -84,7 +91,7 @@ export class SynapseCore {
   private config: SynapseConfig;
   private readonly refreshers = new Map<string, ReturnType<typeof debounce>>();
   private readonly conflictSerializer = new KeyedSerializer();
-  private readonly scheduleConflictCheck = debounce(() => void this.checkConflicts().catch((e) => this.log(`conflict check failed: ${e.message}`)), 300);
+  private readonly scheduleConflictCheck = debounce(() => void this.checkConflicts().catch((e) => this.log(`conflict check failed: ${e.message}`)), CONFLICT_CHECK_MS, CONFLICT_CHECK_MAX_MS);
   private closed = false;
   readonly log: (msg: string) => void;
 
@@ -291,6 +298,7 @@ export class SynapseCore {
     if (this.closed) return;
     let r = this.refreshers.get(agentId);
     if (!r) {
+      const ms = this.config.ownershipDebounceMs ?? OWNERSHIP_REFRESH_MS;
       r = debounce(() => {
         void this.ownership
           .refresh(agentId)
@@ -300,7 +308,7 @@ export class SynapseCore {
             return this.comments.relocate(agentId);
           })
           .catch((err: Error) => this.log(`ownership refresh failed for ${agentId}: ${err.message}`));
-      }, this.config.ownershipDebounceMs ?? 750);
+      }, ms, Math.max(ms, OWNERSHIP_REFRESH_MAX_MS));
       this.refreshers.set(agentId, r);
     }
     r();

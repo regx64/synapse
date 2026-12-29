@@ -38,7 +38,11 @@ export interface SynapseConfig {
    * person decide, "off" lets it through (conflicts are still reported). Default "refuse".
    */
   claims?: "refuse" | "ask" | "off";
-  /** Debounce for ownership refreshes after file changes. Default 750 ms. */
+  /**
+   * How long an agent's files must be quiet before its ownership is refreshed.
+   * Default 150 ms. Files that keep changing are refreshed about once a second
+   * (or once per this time, when it is longer).
+   */
   ownershipDebounceMs?: number;
   /**
    * Default permission policy for agents, on top of Synapse's built-in

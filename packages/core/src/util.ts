@@ -41,14 +41,29 @@ export function realpathLoose(p: string): string {
   }
 }
 
-export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): ((...args: A) => void) & { cancel(): void } {
+/**
+ * Runs `fn` once, `ms` after the last call and with that call's arguments.
+ * With `maxMs`, calls that never pause cannot hold it off for longer than that
+ * after the first of them.
+ */
+export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number, maxMs = Infinity): ((...args: A) => void) & { cancel(): void } {
   let timer: NodeJS.Timeout | undefined;
+  let last: A;
+  let deadline = 0;
+  let due = 0;
   const wrapped = (...args: A) => {
+    last = args;
+    const now = performance.now();
+    if (!timer) deadline = now + maxMs;
+    const next = Math.min(now + ms, deadline);
+    // At the deadline the timer stays: setting it again on every call of a fast burst would push it back.
+    if (timer && next === due) return;
     if (timer) clearTimeout(timer);
+    due = next;
     timer = setTimeout(() => {
       timer = undefined;
-      fn(...args);
-    }, ms);
+      fn(...last);
+    }, next - now);
   };
   wrapped.cancel = () => {
     if (timer) clearTimeout(timer);
