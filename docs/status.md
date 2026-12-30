@@ -138,7 +138,10 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
   50 ms, a refresh with no new changes about 15 ms per agent, and a full
   conflict check about 50 ms (2026-11-23, Linux container). Before the caching
   below: 1.8 s and 1.2 s. Snapshots keep a private git index per
-  worktree, so git re-hashes only changed files; unchanged snapshots skip the
+  worktree, so git re-hashes only changed files, and while an agent edits, only
+  the paths file watching reported are looked at; a look at the whole worktree
+  follows 2 s after the last of them, at the latest after 10 s, and before
+  every review and merge; unchanged snapshots skip the
   refresh; file contents are read in one batched `git cat-file` and cached by
   blob id; files whose before and after blobs did not change keep their
   analysis; merge predictions are cached per pair of snapshots.

@@ -64,6 +64,10 @@ const OWNERSHIP_REFRESH_MS = 150;
 const OWNERSHIP_REFRESH_MAX_MS = 1000;
 const CONFLICT_CHECK_MS = 100;
 const CONFLICT_CHECK_MAX_MS = 500;
+// File watching can miss a change (a folder made and filled at once, too many
+// changes at a time), so after refreshes that trusted it, one looks at everything.
+const FULL_REFRESH_MS = 2000;
+const FULL_REFRESH_MAX_MS = 10_000;
 
 /**
  * synapse-core: owns all collaboration state and logic. UIs are clients of
@@ -90,6 +94,7 @@ export class SynapseCore {
   private readonly agentTokens = new Map<string, string>();
   private config: SynapseConfig;
   private readonly refreshers = new Map<string, ReturnType<typeof debounce>>();
+  private readonly fullRefreshers = new Map<string, ReturnType<typeof debounce>>();
   private readonly conflictSerializer = new KeyedSerializer();
   private readonly scheduleConflictCheck = debounce(() => void this.checkConflicts().catch((e) => this.log(`conflict check failed: ${e.message}`)), CONFLICT_CHECK_MS, CONFLICT_CHECK_MAX_MS);
   private closed = false;
@@ -110,7 +115,7 @@ export class SynapseCore {
       store: this.store,
       worktrees: this.worktrees,
       presets: () => listPresets(this.config),
-      onFilesChanged: (id) => this.scheduleRefresh(id),
+      onFilesChanged: (id, paths) => this.scheduleRefresh(id, paths),
       log: this.log,
       defaultPolicy: () => this.defaultPolicy(),
       onTurnEnd: (id, stopReason, error) => {
@@ -294,14 +299,21 @@ export class SynapseCore {
     return this.team.sync();
   }
 
-  scheduleRefresh(agentId: string): void {
+  /** Refreshes the agent's ownership soon; `paths` as in AgentManagerDeps.onFilesChanged. */
+  scheduleRefresh(agentId: string, paths?: string[]): void {
     if (this.closed) return;
+    this.ownership.touch(agentId, paths);
+    if (paths) {
+      let full = this.fullRefreshers.get(agentId);
+      if (!full) this.fullRefreshers.set(agentId, (full = debounce(() => this.scheduleRefresh(agentId), FULL_REFRESH_MS, FULL_REFRESH_MAX_MS)));
+      full();
+    }
     let r = this.refreshers.get(agentId);
     if (!r) {
       const ms = this.config.ownershipDebounceMs ?? OWNERSHIP_REFRESH_MS;
       r = debounce(() => {
         void this.ownership
-          .refresh(agentId)
+          .refreshTouched(agentId)
           .then(() => {
             this.scheduleConflictCheck();
             if (this.team.status().enabled) this.team.syncSoon();
@@ -601,7 +613,7 @@ export class SynapseCore {
     this.closed = true;
     if (this.baseWatch) clearInterval(this.baseWatch);
     this.team.stop();
-    for (const r of this.refreshers.values()) r.cancel();
+    for (const r of [...this.refreshers.values(), ...this.fullRefreshers.values()]) r.cancel();
     this.scheduleConflictCheck.cancel();
     await this.agents.shutdown();
     this.store.close();

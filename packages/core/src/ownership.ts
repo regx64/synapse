@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AgentOwnership, FileChange, FileMarker, OwnedSymbol } from "@synapse/protocol";
-import { diffNumstat, diffRaw, git, readBlobs, snapshotWorktree } from "./git.js";
+import { diffFiles, git, readBlobs, snapshotWorktree } from "./git.js";
 import type { StateStore } from "./store.js";
 import { similarity } from "./linediff.js";
 import { parseSource, type ParsedFile } from "./symbols.js";
@@ -11,6 +11,8 @@ import { KeyedSerializer, isInside, nowIso, realpathLoose, toPosix } from "./uti
 export const MAX_PARSE_BYTES = 1024 * 1024;
 /** Characters findMoves compares at most in one analysis. */
 const MOVE_COMPARE_BUDGET = 32 * 1024 * 1024;
+/** Above this many changed paths, a refresh goes through the whole worktree. */
+const MAX_TOUCHED = 200;
 /** A teammate's snapshot: at most this much content is read, and this many files analyzed. */
 const PEER_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 const PEER_MAX_FILES = 2000;
@@ -100,6 +102,22 @@ export class OwnershipService {
   forget(agentId: string): void {
     this.details.delete(agentId);
     this.baseOf.delete(agentId);
+    this.touched.delete(agentId);
+  }
+
+  /** Per agent, the paths that changed since its last refresh; undefined: any may have. */
+  private readonly touched = new Map<string, Set<string> | undefined>();
+
+  /**
+   * Notes what the next refreshTouched has to look at: `paths`, relative to the
+   * agent's worktree, or without them everything.
+   */
+  touch(agentId: string, paths?: string[]): void {
+    const known = this.touched.has(agentId) ? this.touched.get(agentId) : new Set<string>();
+    if (known && paths) for (const p of paths) known.add(p);
+    // Many paths take longer one by one, and these files decide about others.
+    const all = !paths || !known || known.size > MAX_TOUCHED || paths.some((p) => /(^|\/)\.git(ignore|attributes)$/.test(p));
+    this.touched.set(agentId, all ? undefined : known);
   }
 
   /** Base commit the details were computed against (the agent's worktree can be reset onto a new base). */
@@ -116,7 +134,14 @@ export class OwnershipService {
     return f;
   }
 
-  async refresh(agentId: string): Promise<AgentOwnership | undefined> {
+  /** Brings the agent's ownership up to date with all of its worktree. */
+  refresh(agentId: string): Promise<AgentOwnership | undefined> {
+    this.touch(agentId);
+    return this.refreshTouched(agentId);
+  }
+
+  /** The same, looking only at what was touched since the last refresh. Quicker in a large repository. */
+  async refreshTouched(agentId: string): Promise<AgentOwnership | undefined> {
     await this.serializer.run(agentId, () => this.refreshNow(agentId));
     return this.store.getOwnership(agentId);
   }
@@ -130,7 +155,14 @@ export class OwnershipService {
     } catch {
       return;
     }
-    const snapshot = await snapshotWorktree(wt.path, `Work of ${agent.name} (snapshot by Synapse)`, await this.indexFileFor(wt.path));
+    const touched = this.touched.get(agentId);
+    this.touched.delete(agentId);
+    // The first look at a worktree in this process is at everything.
+    const paths = touched?.size && this.details.has(agentId) ? [...touched] : undefined;
+    const snapshot = await snapshotWorktree(wt.path, `Work of ${agent.name} (snapshot by Synapse)`, await this.indexFileFor(wt.path), paths).catch((err: unknown) => {
+      this.touch(agentId);
+      throw err;
+    });
     // Snapshots are deterministic: the same commit means nothing changed since the last refresh.
     const previous = this.store.getOwnership(agentId);
     if (previous?.snapshot === snapshot && this.details.has(agentId) && this.baseOf.get(agentId) === wt.baseCommit) return;
@@ -216,7 +248,7 @@ export async function analyzeSnapshot(
   previous?: { details: Map<string, FileDetail>; files: FileChange[] },
   opts: { peer?: boolean } = {},
 ): Promise<{ files: FileChange[]; details: Map<string, FileDetail> }> {
-  const [allEntries, numstat] = await Promise.all([diffRaw(cwd, base, snapshot), diffNumstat(cwd, base, snapshot)]);
+  const allEntries = await diffFiles(cwd, base, snapshot);
   // A teammate's snapshot is not ours: how much of it is read is bounded.
   const entries = opts.peer ? allEntries.slice(0, PEER_MAX_FILES) : allEntries;
   const files: FileChange[] = [];
@@ -239,10 +271,9 @@ export async function analyzeSnapshot(
   };
 
   for (const entry of entries) {
-    const stat = numstat.get(entry.path) ?? { added: 0, removed: 0 };
     const same = reusable(entry);
     if (same) {
-      files.push({ ...prevFiles.get(entry.path)!, status: entry.status, linesAdded: stat.added, linesRemoved: stat.removed });
+      files.push({ ...prevFiles.get(entry.path)!, status: entry.status, linesAdded: entry.added, linesRemoved: entry.removed });
       details.set(entry.path, same);
       continue;
     }
@@ -252,7 +283,7 @@ export async function analyzeSnapshot(
     const newParsed = newText !== null ? await parseSafe(entry.path, newText) : null;
     const parsed = (oldText === null || oldParsed !== null) && (newText === null || newParsed !== null);
     const symbols = parsed ? diffSymbols(oldParsed, newParsed) : [];
-    files.push({ path: entry.path, status: entry.status, parsed, symbols, linesAdded: stat.added, linesRemoved: stat.removed });
+    files.push({ path: entry.path, status: entry.status, parsed, symbols, linesAdded: entry.added, linesRemoved: entry.removed });
     details.set(entry.path, {
       path: entry.path,
       status: entry.status,

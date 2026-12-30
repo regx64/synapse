@@ -60,7 +60,9 @@ system event in the worktree, the end of a turn) the core, debounced:
 
 1. writes a **snapshot commit** of the agent's worktree with a temporary index
    (uncommitted and untracked files included, nothing in the worktree touched)
-   and keeps it reachable under `refs/synapse/snapshots/<agent>`;
+   and keeps it reachable under `refs/synapse/snapshots/<agent>`. When file
+   watching said which paths changed, only those are looked at; a look at the
+   whole worktree follows once the edits pause, for changes it missed;
 2. diffs the snapshot against the commit the agent started from;
 3. parses both versions of each changed file with tree-sitter and compares
    symbols by qualified name. A symbol counts as modified when its *own* text

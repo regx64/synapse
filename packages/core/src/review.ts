@@ -4,7 +4,7 @@ import * as path from "node:path";
 import type { Review, ReviewFile, TestRun } from "@synapse/protocol";
 import { ErrorCodes, RpcError } from "@synapse/protocol";
 import type { SynapseConfig } from "./config.js";
-import { SYNAPSE_IDENTITY, currentBranch, diffNumstat, diffRaw, git, isWorkingTreeClean, revParse, runGit, showFile } from "./git.js";
+import { SYNAPSE_IDENTITY, currentBranch, diffFiles, git, isWorkingTreeClean, revParse, runGit, showFile } from "./git.js";
 import type { OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
 import { nowIso, randomId } from "./util.js";
@@ -200,11 +200,9 @@ export class ReviewService {
   }
 
   private async reviewFiles(base: string, merged: string, agents: string[]): Promise<ReviewFile[]> {
-    const [entries, numstat] = await Promise.all([diffRaw(this.repoRoot, base, merged), diffNumstat(this.repoRoot, base, merged)]);
-    return entries.map((e) => {
-      const stat = numstat.get(e.path) ?? { added: 0, removed: 0 };
+    return (await diffFiles(this.repoRoot, base, merged)).map((e) => {
       const owners = agents.filter((a) => this.store.getOwnership(a)?.files.some((f) => f.path === e.path));
-      return { path: e.path, status: e.status, agents: owners, linesAdded: stat.added, linesRemoved: stat.removed };
+      return { path: e.path, status: e.status, agents: owners, linesAdded: e.added, linesRemoved: e.removed };
     });
   }
 }
