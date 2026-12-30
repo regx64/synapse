@@ -180,6 +180,13 @@ async function withinLimits(cwd: string, oids: string[], limits: { maxBlobBytes?
 }
 
 /**
+ * No checksum over a snapshot's private index: it is rebuilt when git cannot
+ * read it, and in a repository of 100,000 files the checksum is about a quarter
+ * of a snapshot's time. Git before 2.40 ignores the setting.
+ */
+const PRIVATE_INDEX = ["-c", "index.skipHash=true"];
+
+/**
  * Writes a commit that captures the worktree at `cwd`, including uncommitted
  * and untracked (but not ignored) files, without touching the worktree, its
  * index, or any branch. Returns HEAD itself when nothing changed.
@@ -199,11 +206,11 @@ export async function snapshotWorktree(cwd: string, message: string, indexFile?:
   try {
     const builtFrom = temporary ? undefined : await fs.readFile(headMark, "utf8").catch(() => undefined);
     if (builtFrom !== head) {
-      await git(cwd, ["read-tree", head], { env });
+      await git(cwd, [...PRIVATE_INDEX, "read-tree", head], { env });
       if (!temporary) await fs.writeFile(headMark, head);
     }
-    await git(cwd, ["add", "-A", "--", "."], { env });
-    const tree = await git(cwd, ["write-tree"], { env });
+    await git(cwd, [...PRIVATE_INDEX, "add", "-A", "--", "."], { env });
+    const tree = await git(cwd, [...PRIVATE_INDEX, "write-tree"], { env });
     if (tree === headTree) return head;
     // Deterministic: the same tree on the same parent always gives the same commit,
     // so "did this agent change anything since?" is a plain comparison.

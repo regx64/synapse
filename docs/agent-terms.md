@@ -54,7 +54,8 @@ Pages: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)
   binary must not be modified, its sign-in methods must not be removed or
   restricted, and "Customers may not pay for, resell, or intermediate Claude
   usage on their end users' behalf." Synapse does not ship it: `npx` fetches
-  the adapter from npm when the user starts the agent.
+  the adapter from npm when the user starts the agent. Later starts run that
+  fetched copy, unmodified, with `node` directly instead of through `npx`.
 - **Names.** Allowed: "Claude Agent" (preferred for dropdown menus), "Claude"
   "when within a menu already labeled 'Agents'", and "{YourAgentName} Powered
   by Claude". Not allowed: "Claude Code" or "Claude Code Agent" as a name, or

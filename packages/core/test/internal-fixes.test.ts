@@ -57,6 +57,20 @@ test("a permission request for a path outside the agent's worktree is denied, re
   }
 });
 
+test("a closed core leaves the state file alone, also when work it had under way ends later", async () => {
+  const repo = makeRepo(SHOP);
+  const file = path.join(repo, ".synapse", "state.json");
+  const core = await SynapseCore.open({ workspace: repo });
+  const task = await core.handlers()["tasks.create"]({ title: "Long task" });
+  await core.close();
+  assert.match(fs.readFileSync(file, "utf8"), /Long task/, "closing saves the state");
+  fs.writeFileSync(file, "the next core's state");
+  // What the end of an agent's turn does, when its git calls outlast the close.
+  core.store.putTask({ ...core.store.getTask(task.id)!, status: "todo" });
+  await new Promise((r) => setTimeout(r, 400)); // changes are saved 200 ms later
+  assert.equal(fs.readFileSync(file, "utf8"), "the next core's state");
+});
+
 test("after a restart no agent is still on a task, and a damaged state file does not keep Synapse from starting", async () => {
   const repo = makeRepo(SHOP);
   let core = await SynapseCore.open({ workspace: repo });
