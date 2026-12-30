@@ -19,7 +19,21 @@ const OPTIONS = [
   { optionId: "reject", name: "Reject", kind: "reject_once" },
 ];
 
-test("a write through a symbolic link to a file that does not exist is refused", { skip: process.platform === "win32" && "symbolic links need extra rights on Windows" }, async () => {
+/** Whether this user may make symbolic links to files: on Windows that takes administrator rights or developer mode. */
+function canLinkFiles(): boolean {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-link-"));
+  try {
+    fs.symlinkSync(path.join(dir, "target"), path.join(dir, "link"));
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EPERM") return false;
+    throw err;
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+}
+
+test("a write through a symbolic link to a file that does not exist is refused", { skip: !canLinkFiles() && "this user may not make symbolic links" }, async () => {
   const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
   try {
     const a = await core.agents.add({ preset: "mock", id: "alpha" });
@@ -27,10 +41,22 @@ test("a write through a symbolic link to a file that does not exist is refused",
     fs.symlinkSync(outside, path.join(a.worktree.path, "link.txt"));
     await assert.rejects(internals(core).writeTextFile("alpha", { path: "link.txt", content: "x" }), /symbolic link to a file that does not exist/);
     assert.ok(!fs.existsSync(outside), "nothing was written outside the worktree");
-    // The same through a linked folder.
-    fs.symlinkSync(path.join(path.dirname(outside), "nodir"), path.join(a.worktree.path, "linkdir"));
-    await assert.rejects(internals(core).writeTextFile("alpha", { path: "linkdir/x.txt", content: "x" }), /symbolic link/);
-    assert.ok(!fs.existsSync(path.join(path.dirname(outside), "nodir")));
+  } finally {
+    await core.close();
+  }
+});
+
+test("a write through a link to a folder outside the worktree is refused, whether the folder exists or not", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    const a = await core.agents.add({ preset: "mock", id: "alpha" });
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-outside-"));
+    // On Windows a junction, which anyone may make; elsewhere the type is ignored.
+    fs.symlinkSync(path.join(outside, "nodir"), path.join(a.worktree.path, "gone"), "junction");
+    await assert.rejects(internals(core).writeTextFile("alpha", { path: "gone/x.txt", content: "x" }), /symbolic link/);
+    fs.symlinkSync(outside, path.join(a.worktree.path, "there"), "junction");
+    await assert.rejects(internals(core).writeTextFile("alpha", { path: "there/x.txt", content: "x" }), /outside this agent's worktree/);
+    assert.deepEqual(fs.readdirSync(outside), [], "nothing was written outside the worktree");
     // Ordinary writes still work.
     await internals(core).writeTextFile("alpha", { path: "src/new.ts", content: "export {};\n" });
     assert.ok(fs.existsSync(path.join(a.worktree.path, "src/new.ts")));
