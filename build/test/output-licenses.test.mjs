@@ -69,8 +69,11 @@ test("fails when any part of the built-in GitHub Copilot is in the app", () => {
   const f = fixture({ withLicense: true });
   write(path.join(f.app, "extensions", "copilot", "package.json"), "{}");
   write(path.join(f.app, "node_modules", "@github", "copilot-sdk", "package.json"), JSON.stringify({ name: "@github/copilot-sdk", version: "1.0.0", license: "MIT" }));
+  // Its name since Code - OSS 1.151.
+  write(path.join(f.app, "node_modules", "@microsoft", "copilot-sdk-linux-x64", "package.json"), JSON.stringify({ name: "@microsoft/copilot-sdk-linux-x64", version: "2.0.0", license: "MIT" }));
   const r = run(f.out, f.checkout);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /node_modules\/@github\/copilot-sdk is in the app/);
+  assert.match(r.stderr, /node_modules\/@microsoft\/copilot-sdk-linux-x64 is in the app/);
   assert.match(r.stderr, /extensions\/copilot is in the app/);
 });

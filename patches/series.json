@@ -11,7 +11,7 @@
     {
       "file": "0002-remove-builtin-copilot.patch",
       "owner": "@regx64",
-      "reason": "Code - OSS 1.147 builds the GitHub Copilot extension, the Copilot CLI runtime and SDK native packages, and a `copilot` CLI shim into every app from its gulp build; an extension cannot stop that. The patch drops them from the desktop build and makes chat.disableAIFeatures default to true, so the Copilot-based chat setup and the agent host (which needs the SDK) stay off.",
+      "reason": "Code - OSS builds the GitHub Copilot extension, the Copilot CLI runtime and SDK native packages, and a `copilot` CLI shim into every app from its gulp build; an extension cannot stop that. The patch drops them from the desktop build and makes chat.disableAIFeatures default to true, so the Copilot-based chat setup and the agent host (which needs the SDK) stay off.",
       "since": "1.147.0"
     },
     {

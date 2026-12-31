@@ -1,4 +1,4 @@
-onnxruntime-node and onnxruntime-common 1.21.0 (MIT), copied into dist/translate/node_modules for the built-in translator
+onnxruntime-node and onnxruntime-common 1.23.2 (MIT), copied into dist/translate/node_modules for the built-in translator
 
 MIT License
 

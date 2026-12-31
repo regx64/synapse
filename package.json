@@ -27,5 +27,12 @@
     "@types/node": "^22.10.0",
     "playwright-core": "1.64.1",
     "typescript": "~5.9.3"
+  },
+  "overrides": {
+    "@huggingface/transformers": {
+      "sharp": "0.35.6",
+      "onnxruntime-node": "1.23.2",
+      "adm-zip": "0.6.3"
+    }
   }
 }

@@ -25,12 +25,11 @@ what happens next, not the calendar. Current state in detail:
 ## Next up
 
 - Measure the phase 2 criterion with real Claude and Codex sessions (needs API keys).
-- First upstream sync, overdue: the pin is 1.147.0, 1.151.1 is out, and patch 0002 no longer applies (`upstream-sync.yml` rehearses it daily).
 - Signed releases and auto-update (needs certificates and an update host).
 - Trademark search on "Synapse" before the public beta.
 - Gemini: Gemini CLI is being replaced by Antigravity CLI; follow with the preset.
 - Type-aware call matching for member calls (`obj.method()`): calls already resolve through imports in every supported language.
-- OS-level sandboxing for agents' own shell tools (policies today cover what goes through Synapse).
+- OS sandbox on Windows (Linux and macOS have it); network limits inside the sandbox.
 - Finish the security scan of the components it did not reach (extension webviews, client and CLI, build and CI, …).
 
 Done since the first roadmap: three-OS IDE builds and unsigned release builds on four platforms; the built-in Copilot removed. Details per version in [CHANGELOG.md](CHANGELOG.md).

@@ -17,7 +17,7 @@ const git = (...a) => execFileSync("git", a, { cwd: repo, stdio: "pipe" });
 const files = {
   "src/pricing.ts": "export function applyDiscount(total: number, percent: number): number {\n  return total - (total * percent) / 100;\n}\n",
   "src/cart.ts": 'import { applyDiscount } from "./pricing";\n\nexport function cartTotal(items: number[], percent: number): number {\n  return applyDiscount(items.reduce((a, b) => a + b, 0), percent);\n}\n',
-  "synapse.config.json": JSON.stringify({ testCommand: "node -e \"console.log('tests passed')\"" }, null, 2),
+  "synapse.config.json": JSON.stringify({ testCommand: "node -e \"console.log('tests passed')\"", claims: "off" }, null, 2),
 };
 git("init", "-q", "-b", "main");
 git("config", "user.email", "demo@synapse.invalid");
@@ -32,6 +32,9 @@ git("commit", "-q", "-m", "initial");
 const say = (s) => console.log(`\n\x1b[1m${s}\x1b[0m`);
 const steps = (...s) => JSON.stringify({ steps: s });
 const client = await SynapseClient.connectOrStart({ workspace: repo, coreMain: require.resolve("@synapse/core/main"), clientName: "demo" });
+// The demo wrote this repository's testCommand itself, so it trusts it, as `synapse trust` would.
+const untrusted = await client.call("config.untrustedCommands");
+if (untrusted) await client.call("config.trustRepoCommands", { fingerprint: untrusted.fingerprint });
 const wait = async (id) => {
   for (;;) {
     const a = (await client.call("agents.list")).find((x) => x.id === id);
@@ -79,7 +82,7 @@ try {
   await client.call("agents.prompt", { id: "codex", text: steps({ edit: { path: "src/checkout.ts", find: "(total, 10)", replace: "(total, 10, 100)" } }) });
   await wait("codex");
   const review = await client.call("review.prepare", {});
-  console.log(`   review ${review.status}; ${review.files.length} files; tests ${review.tests?.passed ? "passed" : "failed"}; conflicts left: ${review.conflicts.filter((c) => c.severity === "error").length}`);
+  console.log(`   review ${review.status}; ${review.files.length} files; tests ${review.tests ? (review.tests.passed ? "passed" : "failed") : "not run"}; conflicts left: ${review.conflicts.filter((c) => c.severity === "error").length}`);
   const merged = await client.call("review.merge", { id: review.id, resetAgents: true });
   console.log(`   ${merged.status} into ${merged.baseRef}:`);
   console.log(execFileSync("git", ["log", "--oneline", "--graph", "-6"], { cwd: repo, encoding: "utf8" }).replace(/^/gm, "   "));

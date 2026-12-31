@@ -28,6 +28,9 @@ import { JsonRpcPeer } from "@synapse/protocol";
  *   {"run": {"command": "npm test", "title": "Run tests"}}   asks permission like a real agent, then reports
  *   {"mcp": {"tool": "synapse_send_message", "args": {...}}}  calls a tool on the session's MCP server
  *   {"meta": true}                        says the session's _meta (what the client sent with session/new)
+ *   {"ownWrite": {"path": "rel or abs", "content": "..."}}  writes the file itself, not through Synapse, as a real
+ *                                         agent's own shell or edit tool does; says "wrote: …" or "could not write …: CODE"
+ *   {"ownRead": {"path": "rel or abs"}}   reads the file itself; says "read N bytes of …" or "could not read …: CODE"
  */
 
 type Step =
@@ -43,7 +46,9 @@ type Step =
   | { usage: { cost?: number; currency?: string; tokens?: number } }
   | { run: { command: string; title?: string; ask?: boolean } }
   | { mcp: { server?: string; tool: string; args?: Record<string, unknown> } }
-  | { meta: true };
+  | { meta: true }
+  | { ownWrite: { path: string; content: string } }
+  | { ownRead: { path: string } };
 
 interface McpServerSpec {
   name: string;
@@ -144,6 +149,29 @@ function mcpClient(spec: McpServerSpec): Promise<JsonRpcPeer> {
 }
 
 async function run(sessionId: string, cwd: string, step: Step, mcpServers: McpServerSpec[] = []): Promise<boolean> {
+  if ("ownRead" in step) {
+    let text: string;
+    try {
+      text = `read ${fs.readFileSync(path.resolve(cwd, step.ownRead.path)).length} bytes of ${step.ownRead.path}`;
+    } catch (err) {
+      text = `could not read ${step.ownRead.path}: ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}`;
+    }
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+    return true;
+  }
+  if ("ownWrite" in step) {
+    const abs = path.resolve(cwd, step.ownWrite.path);
+    let text: string;
+    try {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, step.ownWrite.content);
+      text = `wrote: ${step.ownWrite.path}`;
+    } catch (err) {
+      text = `could not write ${step.ownWrite.path}: ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}`;
+    }
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+    return true;
+  }
   if ("meta" in step) {
     update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `meta: ${JSON.stringify(sessions.get(sessionId)?.meta ?? null)}` } });
     return true;

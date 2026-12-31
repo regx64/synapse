@@ -1,0 +1,819 @@
+{
+  "repos": [
+    {
+      "name": "pallets__flask",
+      "pairs": 300,
+      "sharedFile": 98,
+      "collide": 43,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 98,
+          "needless": 55,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 20,
+          "needless": 8,
+          "missed": 31
+        },
+        "symbol+file": {
+          "refused": 92,
+          "needless": 50,
+          "missed": 1
+        },
+        "line": {
+          "refused": 55,
+          "needless": 12,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 56,
+          "needless": 13,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 44,
+          "needless": 1,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 44,
+          "needless": 1,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "e4e4bf6543",
+            "4cae5d8e41",
+            "eb58d862cc"
+          ],
+          "symbol+file": [
+            "00be8d24ac"
+          ]
+        },
+        "needless": {
+          "file": [
+            "514fc6b3e8",
+            "2ac89889f4",
+            "3a9d54f3da"
+          ],
+          "symbol+file": [
+            "514fc6b3e8",
+            "2ac89889f4",
+            "3a9d54f3da"
+          ],
+          "symbol": [
+            "3a9d54f3da",
+            "22c48a738b",
+            "4f42c64203"
+          ],
+          "line": [
+            "3a9d54f3da",
+            "f61172b8dd",
+            "22c48a738b"
+          ],
+          "line+symbol": [
+            "3a9d54f3da",
+            "f61172b8dd",
+            "22c48a738b"
+          ],
+          "line+merge": [
+            "3a9d54f3da"
+          ],
+          "synapse": [
+            "3a9d54f3da"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 257,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 23
+    },
+    {
+      "name": "psf__black",
+      "pairs": 2,
+      "sharedFile": 0,
+      "collide": 0,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "line": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {}
+      },
+      "semantic": {
+        "clean": 2,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 0
+    },
+    {
+      "name": "axios__axios",
+      "pairs": 163,
+      "sharedFile": 42,
+      "collide": 6,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 42,
+          "needless": 36,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 10,
+          "needless": 5,
+          "missed": 1
+        },
+        "symbol+file": {
+          "refused": 25,
+          "needless": 19,
+          "missed": 0
+        },
+        "line": {
+          "refused": 13,
+          "needless": 7,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 14,
+          "needless": 8,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 6,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 6,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "21a12de13e"
+          ]
+        },
+        "needless": {
+          "file": [
+            "838f53b4bb",
+            "1a74e1d80a",
+            "3f842e034e"
+          ],
+          "symbol": [
+            "838f53b4bb",
+            "db44a8f316",
+            "3f90738f48"
+          ],
+          "symbol+file": [
+            "838f53b4bb",
+            "1a74e1d80a",
+            "9a6abd789f"
+          ],
+          "line": [
+            "838f53b4bb",
+            "3f842e034e",
+            "db44a8f316"
+          ],
+          "line+symbol": [
+            "838f53b4bb",
+            "3f842e034e",
+            "db44a8f316"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 157,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 1,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": [
+          {
+            "merge": "838f53b4bb66",
+            "signature": [
+              "x removed `isArrayBuffer` in dist/axios.js, but y's work calls it (dist/axios.js:1939). The merge may be clean as text and still break.",
+              "x removed `isDate` in dist/axios.js, but y's work calls it (dist/axios.js:1935). The merge may be clean as text and still break."
+            ]
+          }
+        ]
+      },
+      "seconds": 14
+    },
+    {
+      "name": "vuejs__core",
+      "pairs": 31,
+      "sharedFile": 27,
+      "collide": 22,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 27,
+          "needless": 5,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 19,
+          "needless": 2,
+          "missed": 5
+        },
+        "symbol+file": {
+          "refused": 25,
+          "needless": 3,
+          "missed": 0
+        },
+        "line": {
+          "refused": 22,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 24,
+          "needless": 2,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 22,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 22,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "fa6c5d8d32",
+            "5ec937723a",
+            "a817883c26"
+          ]
+        },
+        "needless": {
+          "file": [
+            "0c3a920012",
+            "5f0c6e4a05",
+            "cda74beceb"
+          ],
+          "symbol+file": [
+            "cda74beceb",
+            "cd33714935",
+            "3fafc3b3ac"
+          ],
+          "symbol": [
+            "cd33714935",
+            "3fafc3b3ac"
+          ],
+          "line+symbol": [
+            "cd33714935",
+            "3fafc3b3ac"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 9,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 1,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": [
+          {
+            "merge": "5f0c6e4a05e2",
+            "signature": [
+              "x removed `track` in packages/reactivity/src/reactiveEffect.ts, but y's work calls it (packages/runtime-core/src/componentPublicInstance.ts:371). The merge may be clean as text and still break."
+            ]
+          }
+        ]
+      },
+      "seconds": 23
+    },
+    {
+      "name": "spf13__cobra",
+      "pairs": 114,
+      "sharedFile": 24,
+      "collide": 0,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 24,
+          "needless": 24,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 8,
+          "needless": 8,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 11,
+          "needless": 11,
+          "missed": 0
+        },
+        "line": {
+          "refused": 3,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 10,
+          "needless": 10,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "ec2fe78599",
+            "c21ee9da52",
+            "60267ae24d"
+          ],
+          "symbol": [
+            "60267ae24d",
+            "2e6a428921",
+            "eeec8e3ce3"
+          ],
+          "symbol+file": [
+            "60267ae24d",
+            "2e6a428921",
+            "57c62d3180"
+          ],
+          "line+symbol": [
+            "60267ae24d",
+            "b0d571e7d5",
+            "2e6a428921"
+          ],
+          "line": [
+            "b0d571e7d5",
+            "75d96d75c3",
+            "0ea881ce45"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 114,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 10
+    },
+    {
+      "name": "gin-gonic__gin",
+      "pairs": 64,
+      "sharedFile": 25,
+      "collide": 7,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 25,
+          "needless": 18,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 5,
+          "needless": 2,
+          "missed": 4
+        },
+        "symbol+file": {
+          "refused": 15,
+          "needless": 9,
+          "missed": 1
+        },
+        "line": {
+          "refused": 10,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 11,
+          "needless": 4,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 7,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 7,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "8949247b92",
+            "50d9af710b",
+            "545101811a"
+          ],
+          "symbol+file": [
+            "8949247b92"
+          ]
+        },
+        "needless": {
+          "file": [
+            "e38955615a",
+            "7dc96be477",
+            "e9531e5c76"
+          ],
+          "symbol+file": [
+            "e38955615a",
+            "7dc96be477",
+            "e9531e5c76"
+          ],
+          "symbol": [
+            "7dc96be477",
+            "ee820830d5"
+          ],
+          "line": [
+            "7dc96be477",
+            "4892650ef8",
+            "3253ef5b75"
+          ],
+          "line+symbol": [
+            "7dc96be477",
+            "4892650ef8",
+            "ee820830d5"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 57,
+        "fixedInMerge": 1,
+        "fixedInMergeCode": 1,
+        "signature": 1,
+        "signatureAndFixed": 0,
+        "fixed": [
+          {
+            "merge": "ec1ce34d3285",
+            "files": [
+              "binding/binding.go",
+              "binding/binding_test.go",
+              "binding/form_multipart.go",
+              "context_test.go"
+            ],
+            "signature": []
+          }
+        ],
+        "signatureOnly": [
+          {
+            "merge": "4892650ef8c0",
+            "signature": [
+              "x removed `createTestContext` in context_test.go, but y's work calls it (context_test.go:251, context_test.go:258). The merge may be clean as text and still break."
+            ]
+          }
+        ]
+      },
+      "seconds": 8
+    },
+    {
+      "name": "BurntSushi__ripgrep",
+      "pairs": 62,
+      "sharedFile": 15,
+      "collide": 0,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 15,
+          "needless": 15,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 3,
+          "needless": 3,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 5,
+          "needless": 5,
+          "missed": 0
+        },
+        "line": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 3,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "08514e8e6c",
+            "1e6c2ac8e3",
+            "60d537c43d"
+          ],
+          "symbol+file": [
+            "ca0d8998a2",
+            "cee2f09a6d",
+            "1df3f0b793"
+          ],
+          "symbol": [
+            "cee2f09a6d",
+            "1df3f0b793",
+            "95edcd4d3a"
+          ],
+          "line+symbol": [
+            "cee2f09a6d",
+            "1df3f0b793",
+            "95edcd4d3a"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 62,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 6
+    },
+    {
+      "name": "tokio-rs__axum",
+      "pairs": 13,
+      "sharedFile": 13,
+      "collide": 13,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 13,
+          "needless": 0,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 10,
+          "needless": 0,
+          "missed": 3
+        },
+        "symbol+file": {
+          "refused": 13,
+          "needless": 0,
+          "missed": 0
+        },
+        "line": {
+          "refused": 13,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 13,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 13,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 13,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "cc9f151f3c",
+            "d8cd5cec4b",
+            "b5fa1428e9"
+          ]
+        },
+        "needless": {}
+      },
+      "semantic": {
+        "clean": 0,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 0,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": []
+      },
+      "seconds": 9
+    },
+    {
+      "name": "google__gson",
+      "pairs": 143,
+      "sharedFile": 10,
+      "collide": 0,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 10,
+          "needless": 10,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 1,
+          "needless": 1,
+          "missed": 0
+        },
+        "symbol+file": {
+          "refused": 7,
+          "needless": 7,
+          "missed": 0
+        },
+        "line": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 1,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 0,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {},
+        "needless": {
+          "file": [
+            "81f25c8b45",
+            "df94ccdb48",
+            "80feb232b5"
+          ],
+          "symbol+file": [
+            "81f25c8b45",
+            "df94ccdb48",
+            "80feb232b5"
+          ],
+          "symbol": [
+            "31f80d8659"
+          ],
+          "line+symbol": [
+            "31f80d8659"
+          ]
+        }
+      },
+      "semantic": {
+        "clean": 143,
+        "fixedInMerge": 0,
+        "fixedInMergeCode": 0,
+        "signature": 1,
+        "signatureAndFixed": 0,
+        "fixed": [],
+        "signatureOnly": [
+          {
+            "merge": "2ab776b5f507",
+            "signature": [
+              "y changed the signature of `Gson.Gson~2` from `(final Excluder excluder, final FieldNamingStrategy fieldNamingPolicy, final Map<Type, InstanceCreator<?>> instanceCreators, boolean serializeNulls, boolean complexMapKeySerialization, boolean generateNonExecutableGson, boolean htmlSafe, boolean prettyPrinting, boolean serializeSpecialFloatingPointValues, LongSerializationPolicy longSerializationPolicy, List<TypeAdapterFactory> typeAdapterFactories)` to `(final Excluder excluder, final FieldNamingStrategy fieldNamingPolicy, final Map<Type, InstanceCreator<?>> instanceCreators, boolean serializeNulls, boolean complexMapKeySerialization, boolean generateNonExecutableGson, boolean htmlSafe, boolean prettyPrinting, boolean lenient, boolean serializeSpecialFloatingPointValues, LongSerializationPolicy longSerializationPolicy, List<TypeAdapterFactory> typeAdapterFactories)` in gson/src/main/java/com/google/gson/Gson.java, but x's work calls it (gson/src/test/java/com/google/gson/functional/JsonAdapterAnnotationOnClassesTest.java:137, gson/src/test/java/com/google/gson/functional/JsonAdapterAnnotationOnFieldsTest.java:205). The merge may be clean as text and still break."
+            ]
+          }
+        ]
+      },
+      "seconds": 11
+    }
+  ],
+  "total": {
+    "pairs": 892,
+    "sharedFile": 254,
+    "collide": 91,
+    "skippedLarge": 0,
+    "score": {
+      "file": {
+        "refused": 254,
+        "needless": 163,
+        "missed": 0
+      },
+      "symbol": {
+        "refused": 76,
+        "needless": 29,
+        "missed": 44
+      },
+      "symbol+file": {
+        "refused": 193,
+        "needless": 104,
+        "missed": 2
+      },
+      "line": {
+        "refused": 116,
+        "needless": 25,
+        "missed": 0
+      },
+      "line+symbol": {
+        "refused": 132,
+        "needless": 41,
+        "missed": 0
+      },
+      "line+merge": {
+        "refused": 92,
+        "needless": 1,
+        "missed": 0
+      },
+      "synapse": {
+        "refused": 92,
+        "needless": 1,
+        "missed": 0
+      }
+    }
+  },
+  "rules": [
+    "file",
+    "symbol",
+    "symbol+file",
+    "line",
+    "line+symbol",
+    "line+merge",
+    "synapse"
+  ],
+  "maxPairs": 300
+}

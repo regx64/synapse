@@ -11,7 +11,10 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
   broken calls, moved files), stay-running mode, translation, and the
   security work below. The test suite passes on Linux, macOS and Windows.
 - **Measured:** the edit check against git's merge on 7,742 real commit pairs
-  and merges (0 wrong), its latency on 12 repositories (E6), start-up on three
+  and merges it was tuned on (0 wrong), and on 6,292 from nine repositories it
+  had never seen (E7: 2 needless stops, 3 missed collisions; the signature
+  rule caught one real break git merged cleanly and raised 3 false alarms),
+  its latency on 12 repositories (E6), start-up on three
   OSes (E3), and real Gemini agents on overlapping tasks (E2, E2b: both tasks
   on main in 7 of 10 runs with the refusal-flow fixes). See
   [experiments.md](experiments.md).
@@ -21,26 +24,25 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
   the person trusts them, and the core's token is outside the repository.
   Eleven components were not read by the scan (it was cut short).
 - **No gate passed yet.** G0 needs interviews; G1 has 6 core patches against
-  its draft limit of 5 (the patch budget is now 60), and its upstream sync is
-  overdue: the pin is six releases behind and the patches do not apply to the
-  latest one (see phase 1); G2 needs runs with real Claude and Codex and
-  outside testers; G3 comes after month 6. Besides the sync, what is left is
-  mostly people, credentials and certificates, not code;
+  its draft limit of 5 (the patch budget is now 60), with its first upstream
+  sync done (see phase 1); G2 needs runs with real Claude and Codex and
+  outside testers; G3 comes after month 6. What is left is mostly people,
+  credentials and certificates, not code;
   [ROADMAP.md](../ROADMAP.md) lists the code that is.
 
 ## Phase 1: Fork foundation
 
 | Item | State |
 | --- | --- |
-| Build repo: pinned upstream tag, patch-apply script, `product.json`, telemetry off, Open VSX | Done. Steps fetch → patch → prepare → branding check ran against Code - OSS 1.147.0 |
-| Development builds for Linux, macOS, Windows in CI | Done: full Code - OSS 1.147.0 builds on Linux x64, macOS arm64 and Windows x64 (`dev-build.yml`); unsigned artifacts. Each build is then launched and checked (`build/smoke-app.mjs`): the workbench opens under the Synapse name, the built-in extension starts synapse-core, the agents list, home tab and agent column render, agent status shows in the title bar, the workbench uses Synapse Dark and Pretendard, the Korean language pack ships, no Copilot and no telemetry notice; a screenshot is kept |
-| Built-in extension skeleton: board panel, commands, status bar | Done (beyond skeleton: markers, diagnostics, review panel). Smoke-tested in VS Code 1.147.0 (`npm run test:smoke -w extensions/synapse-collab`): activates, starts the core with the editor's runtime, shows a two-agent conflict in the Problems panel, registers its commands, and applies an agent policy edited as JSON. The board (all five tabs) and the review panel (blocked, clean and merged reviews) were rendered in Chromium from real core state and checked by eye. |
+| Build repo: pinned upstream tag, patch-apply script, `product.json`, telemetry off, Open VSX | Done. Steps fetch → patch → prepare → branding check ran against Code - OSS 1.151.1 |
+| Development builds for Linux, macOS, Windows in CI | Done: full Code - OSS 1.151.1 builds on Linux x64, macOS arm64 and Windows x64 (`dev-build.yml`); unsigned artifacts. Each build is then launched and checked (`build/smoke-app.mjs`): the workbench opens under the Synapse name, the built-in extension starts synapse-core, the agents list, home tab and agent column render, agent status shows in the title bar, the workbench uses Synapse Dark and Pretendard, the Korean language pack ships, no Copilot and no telemetry notice; a screenshot is kept |
+| Built-in extension skeleton: board panel, commands, status bar | Done (beyond skeleton: markers, diagnostics, review panel). Smoke-tested in VS Code 1.151.1 (`npm run test:smoke -w extensions/synapse-collab`): activates, starts the core with the editor's runtime, shows a two-agent conflict in the Problems panel, registers its commands, and applies an agent policy edited as JSON. The board (all five tabs) and the review panel (blocked, clean and merged reviews) were rendered in Chromium from real core state and checked by eye. |
 | synapse-core skeleton: separate process, local JSON-RPC API, state store, event stream | Done |
-| Rehearse one upstream sync and measure it | Not done. `upstream-sync.yml` rehearses it daily and has failed since 2026-11-25, when it first met 1.148.0. On 2026-12-21, against 1.151.1, patch 0002 did not apply (`build/gulpfile.vscode.ts`); the rehearsal stops at the first patch that fails, so whether 0003–0006 apply is not known |
+| Rehearse one upstream sync and measure it | Done 2026-12-31: 1.147.0 → 1.151.1, four minor versions at once and 12 days after its release. Patch 0002 was rewritten for the new build script, patch 0005 applied but had to change to compile, 0001, 0003, 0004 and 0006 applied unchanged; the builds passed on all three OSes. An agent did it in under an hour, builds included and next to other work, so there is still no figure for person-hours |
 
 The license check on the built app (`build/check-output-licenses.mjs`) found that upstream's build left out the Copilot CLI's `LICENSE.md`, which its license requires to ship. The built-in GitHub Copilot is now removed altogether (core patch 0002), and the same check fails the build if any part of it ships.
 
-G1 numbers so far: **6 core patches** (publisher and copyright from `product.json`; no built-in Copilot; the Synapse workbench; built-in language packs; stay running; Linux packages without the tunnel binary), against G1's draft limit of 5 and a patch budget of 60 (raised from 20 for the UI redesign; see `patches/series.json`); dev builds on 3 OSes pass (about 7 minutes on Linux and macOS, 12 on Windows); unsigned release builds run end to end on four platforms (2026-12-15); upstream sync time not yet measured.
+G1 numbers so far: **6 core patches** (publisher and copyright from `product.json`; no built-in Copilot; the Synapse workbench; built-in language packs; stay running; Linux packages without the tunnel binary), against G1's draft limit of 5 and a patch budget of 60 (raised from 20 for the UI redesign; see `patches/series.json`); dev builds on 3 OSes pass (about 7 minutes on Linux and macOS, 12 on Windows); unsigned release builds run end to end on four platforms (2026-12-15); the first upstream sync took under an hour of agent time (person-hours not measured). After it the Korean UI still lacks 2,778 strings, all in the hidden AI features (chat, agent sessions, MCP).
 
 ## Phase 2: MVP
 
@@ -85,7 +87,7 @@ vary from run to run, and with two weeks of internal use.
 | Steering and takeover | Done: guidance for a working agent (after the turn or interrupting it; the task stays in progress) and handing unfinished work, task and context to another agent. Tested with scripted agents (`packages/core/test/steer.test.ts`) |
 | Handoffs and messages in a structured format (C2) | Done: typed messages with files and symbols; automatic handoffs on "done" use ownership facts; delivered as labeled data; flagged messages held for the person |
 | Shared decision log | Done: propose / accept / supersede; accepted decisions in every task prompt; Markdown file. Decisions can be pinned to files and symbols: flagged when that code changes on the base branch, and a `decision` warning when an agent changes it before merge |
-| Permission model with human approval | Done for everything that goes through Synapse: per-agent file, command and network rules, approvals, audit log, warnings for risky commands run unasked. Not an OS sandbox (see Known limits) |
+| Permission model with human approval | Done for everything that goes through Synapse: per-agent file, command and network rules, approvals, audit log, warnings for risky commands run unasked. Agents' own tools confined by an OS sandbox on Linux and macOS (`packages/core/test/sandbox.test.ts`); none on Windows (see Known limits) |
 | Agent-side tools | Synapse MCP server per agent session, with a restricted per-agent-token API |
 
 Tested with scripted agents (`packages/cli/test/phase3.test.ts`, `packages/core/test/policy.test.ts`). The closest evidence on the done criterion so far is E2b: with real Gemini agents on overlapping tasks, both tasks reached main in 7 of 10 runs with Synapse stopping the overlap, and the second agent's work never merged without it (3 of 3, before the fixes). The plan's done criterion (fewer manual merges and fixes on the same tasks) needs real agents and a before/after comparison.
@@ -114,9 +116,11 @@ Done criteria (50 beta users, retention measurement) are outside what code can d
   name, not by `package.json` resolution; Rust `super::` paths are matched by
   module name.
 - **Agents' own tools.** Agents such as Claude Code edit files and run
-  commands with their own tools. Synapse sees those edits (file watching and
-  snapshots) but cannot stop a shell command from writing outside the
-  worktree. That needs the phase 3 permission model and OS sandboxing.
+  commands with their own tools. On Linux (bubblewrap) and macOS (Seatbelt)
+  each agent is confined by the OS: its own tools write only inside its
+  worktree and its CLI's own folders, and cannot read the core's token. The
+  sandbox does not stop reads elsewhere or network use. On Windows, and on
+  Linux without bubblewrap, agents run unconfined, as before.
 - **Upstream branding in the UI.** The build renames "VS Code" to Synapse in UI text (`build/rebrand.mjs`). Left: phrases naming Microsoft's real products, "Microsoft" for its own services, and help links to Microsoft's documentation; see [branding-audit.md](branding-audit.md).
 - **No built-in AI chat.** The built-in GitHub Copilot is removed (patch 0002) and the editor's own AI features (chat, Agents window) are off by default (`chat.disableAIFeatures`). Synapse's agents work through its own views, not that chat.
 - **Same-user processes.** The core's full-access token is kept outside the

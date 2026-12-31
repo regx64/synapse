@@ -1,0 +1,838 @@
+{
+  "repos": [
+    {
+      "name": "pallets__flask",
+      "pairs": 600,
+      "sharedFile": 205,
+      "collide": 107,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 205,
+          "needless": 98,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 71,
+          "needless": 20,
+          "missed": 56
+        },
+        "symbol+file": {
+          "refused": 153,
+          "needless": 60,
+          "missed": 14
+        },
+        "line": {
+          "refused": 115,
+          "needless": 8,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 133,
+          "needless": 26,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 108,
+          "needless": 2,
+          "missed": 1
+        },
+        "synapse": {
+          "refused": 107,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "6748a09341 70602a196a",
+            "db49548d71 111e5bd312",
+            "438edcdf01 3252f2bc54"
+          ],
+          "line+merge": [
+            "db49548d71 111e5bd312"
+          ],
+          "symbol+file": [
+            "46a71071ed 79d3ff9baa",
+            "4137aecca9 2ede0b8ba9",
+            "9641f07d91 a94e767acb"
+          ]
+        },
+        "needless": {
+          "file": [
+            "976459f7cb 663198d7b4",
+            "5e621a2801 976459f7cb",
+            "6b361ce06b 60a11a730e"
+          ],
+          "symbol+file": [
+            "976459f7cb 663198d7b4",
+            "5e621a2801 976459f7cb",
+            "6b361ce06b 60a11a730e"
+          ],
+          "line": [
+            "5e621a2801 976459f7cb",
+            "111e5bd312 2fec0b206c",
+            "b7f6ff4f0b 64ac1b0d36"
+          ],
+          "line+symbol": [
+            "5e621a2801 976459f7cb",
+            "111e5bd312 2fec0b206c",
+            "b7f6ff4f0b 64ac1b0d36"
+          ],
+          "line+merge": [
+            "111e5bd312 2fec0b206c",
+            "213afec771 8a1f3626c5"
+          ],
+          "symbol": [
+            "e059bf311c d2d8e66130",
+            "ff034e42cf bacdd076bd",
+            "1b40b3b573 56d3b74488"
+          ]
+        }
+      },
+      "seconds": 30
+    },
+    {
+      "name": "psf__black",
+      "pairs": 600,
+      "sharedFile": 320,
+      "collide": 66,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 320,
+          "needless": 254,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 14,
+          "needless": 7,
+          "missed": 59
+        },
+        "symbol+file": {
+          "refused": 310,
+          "needless": 244,
+          "missed": 0
+        },
+        "line": {
+          "refused": 69,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 76,
+          "needless": 10,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 66,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 66,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "d90b523343 0981652bfc",
+            "aca9caea43 d90b523343",
+            "2ba9bb4c61 2503de1f48"
+          ]
+        },
+        "needless": {
+          "file": [
+            "57a859cbb0 c518f0f3ee",
+            "8b846e0129 57a859cbb0",
+            "daf6b48722 8b846e0129"
+          ],
+          "symbol": [
+            "57a859cbb0 c518f0f3ee",
+            "c61c1db94a ad56c609f4",
+            "b39ac0c59a 21452349f5"
+          ],
+          "symbol+file": [
+            "57a859cbb0 c518f0f3ee",
+            "8b846e0129 57a859cbb0",
+            "daf6b48722 8b846e0129"
+          ],
+          "line+symbol": [
+            "57a859cbb0 c518f0f3ee",
+            "c61c1db94a ad56c609f4",
+            "b39ac0c59a 21452349f5"
+          ],
+          "line": [
+            "a61e98a2f7 33de187216",
+            "3179c37424 bf446601d9",
+            "2beece7120 deab5d6ce0"
+          ]
+        }
+      },
+      "seconds": 52
+    },
+    {
+      "name": "axios__axios",
+      "pairs": 600,
+      "sharedFile": 176,
+      "collide": 51,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 176,
+          "needless": 125,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 7,
+          "needless": 3,
+          "missed": 47
+        },
+        "symbol+file": {
+          "refused": 155,
+          "needless": 106,
+          "missed": 2
+        },
+        "line": {
+          "refused": 57,
+          "needless": 6,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 59,
+          "needless": 8,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 52,
+          "needless": 1,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 52,
+          "needless": 1,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "4cfaea9071 7a148cf691",
+            "f85feb066f 4cfaea9071",
+            "2df7452a70 f3d3e243a0"
+          ],
+          "symbol+file": [
+            "1c7f6d76e5 e8904af033",
+            "ef3711d1b3 822e3e40b4"
+          ]
+        },
+        "needless": {
+          "file": [
+            "7a148cf691 d0b4227ce7",
+            "d98d06c66c f85feb066f",
+            "489ea6b856 d98d06c66c"
+          ],
+          "symbol+file": [
+            "7a148cf691 d0b4227ce7",
+            "d98d06c66c f85feb066f",
+            "489ea6b856 d98d06c66c"
+          ],
+          "line": [
+            "f3d3e243a0 26fd9fd43a",
+            "7c281d8f7a c3ce6ee3de",
+            "847d89b436 34adfd90ef"
+          ],
+          "line+symbol": [
+            "f3d3e243a0 26fd9fd43a",
+            "7c281d8f7a c3ce6ee3de",
+            "b0771a3c3e 7b3369a9c4"
+          ],
+          "symbol": [
+            "b0771a3c3e 7b3369a9c4",
+            "847d89b436 34adfd90ef",
+            "6feafcff6c 4791514466"
+          ],
+          "line+merge": [
+            "45fcf1297a 89662de0e3"
+          ],
+          "synapse": [
+            "45fcf1297a 89662de0e3"
+          ]
+        }
+      },
+      "seconds": 46
+    },
+    {
+      "name": "vuejs__core",
+      "pairs": 600,
+      "sharedFile": 156,
+      "collide": 44,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 156,
+          "needless": 112,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 22,
+          "needless": 13,
+          "missed": 35
+        },
+        "symbol+file": {
+          "refused": 138,
+          "needless": 101,
+          "missed": 7
+        },
+        "line": {
+          "refused": 45,
+          "needless": 2,
+          "missed": 1
+        },
+        "line+symbol": {
+          "refused": 57,
+          "needless": 13,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 43,
+          "needless": 0,
+          "missed": 1
+        },
+        "synapse": {
+          "refused": 43,
+          "needless": 0,
+          "missed": 1
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "566bc45990 7a9a46adca",
+            "7393cdaee3 566bc45990",
+            "597cc5461a bfec01b9a4"
+          ],
+          "symbol+file": [
+            "597cc5461a bfec01b9a4",
+            "ff0b341687 a47af77014",
+            "b5abf8c23b ff0b341687"
+          ],
+          "line": [
+            "1dc8cdf936 79b80b7a4b"
+          ],
+          "line+merge": [
+            "1dc8cdf936 79b80b7a4b"
+          ],
+          "synapse": [
+            "1dc8cdf936 79b80b7a4b"
+          ]
+        },
+        "needless": {
+          "file": [
+            "7a9a46adca 66fe123e2c",
+            "573b1d0e13 f26ce724ea",
+            "4924d9e97b 573b1d0e13"
+          ],
+          "symbol+file": [
+            "7a9a46adca 66fe123e2c",
+            "573b1d0e13 f26ce724ea",
+            "4924d9e97b 573b1d0e13"
+          ],
+          "symbol": [
+            "7bccac3849 6c916f4fae",
+            "096dc120ae da101a4caf",
+            "f897fa3478 2e2f7c6bef"
+          ],
+          "line+symbol": [
+            "7bccac3849 6c916f4fae",
+            "096dc120ae da101a4caf",
+            "f897fa3478 2e2f7c6bef"
+          ],
+          "line": [
+            "38577161c0 b8543dcf06",
+            "7e554bf897 35c360888b"
+          ]
+        }
+      },
+      "seconds": 53
+    },
+    {
+      "name": "spf13__cobra",
+      "pairs": 600,
+      "sharedFile": 158,
+      "collide": 59,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 158,
+          "needless": 99,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 44,
+          "needless": 18,
+          "missed": 33
+        },
+        "symbol+file": {
+          "refused": 105,
+          "needless": 60,
+          "missed": 14
+        },
+        "line": {
+          "refused": 62,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 79,
+          "needless": 20,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 60,
+          "needless": 2,
+          "missed": 1
+        },
+        "synapse": {
+          "refused": 57,
+          "needless": 0,
+          "missed": 2
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "51d6751967 7da941c354",
+            "8519630750 9f9056765c",
+            "8003b74a10 e94f6d0dd9"
+          ],
+          "symbol+file": [
+            "6b0bd3076c ad6db7f8f6",
+            "f464d6c82e ed7bb9dda4",
+            "e35034f0da b635726081"
+          ],
+          "synapse": [
+            "3741457400 c7ac101cf8",
+            "4c22a20fd4 c3b51f3a2e"
+          ],
+          "line+merge": [
+            "dd577bdf31 bda855a1a0"
+          ]
+        },
+        "needless": {
+          "file": [
+            "f2878bab8c 746ef07158",
+            "117698a604 fc81d20034",
+            "75790e48fb 4af7b64d31"
+          ],
+          "symbol": [
+            "41b26ec8bb 4ba5566f57",
+            "df547f5fc6 a73b9c391a",
+            "3daa4b9c36 567ea8ebc9"
+          ],
+          "symbol+file": [
+            "41b26ec8bb 4ba5566f57",
+            "a30cee5e5a c69ae4c36b",
+            "f34069ccf5 a30cee5e5a"
+          ],
+          "line+symbol": [
+            "41b26ec8bb 4ba5566f57",
+            "df547f5fc6 a73b9c391a",
+            "dcb405a939 c81c46a015"
+          ],
+          "line": [
+            "dcb405a939 c81c46a015",
+            "23a6174c7f ff416ad438",
+            "bda855a1a0 50f385938e"
+          ],
+          "line+merge": [
+            "dcb405a939 c81c46a015",
+            "bda855a1a0 50f385938e"
+          ]
+        }
+      },
+      "seconds": 39
+    },
+    {
+      "name": "gin-gonic__gin",
+      "pairs": 600,
+      "sharedFile": 112,
+      "collide": 18,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 112,
+          "needless": 94,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 8,
+          "needless": 4,
+          "missed": 14
+        },
+        "symbol+file": {
+          "refused": 70,
+          "needless": 52,
+          "missed": 0
+        },
+        "line": {
+          "refused": 21,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 23,
+          "needless": 5,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 18,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 18,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "e292e5caa7 73726dc606",
+            "a9401cd238 19c2d5c0d1",
+            "4dd00f81b1 1bbbec0baf"
+          ]
+        },
+        "needless": {
+          "file": [
+            "e8f24969d5 ea9fab99e0",
+            "43fe48e8a0 e8f24969d5",
+            "1bd0ecf2d3 43fe48e8a0"
+          ],
+          "symbol+file": [
+            "43fe48e8a0 e8f24969d5",
+            "b1f77cf536 8ad9f9cbea",
+            "ae3f524974 e292e5caa7"
+          ],
+          "symbol": [
+            "674522db91 8fb3136664",
+            "02c1144f31 e8d34d053f",
+            "3cb30679b5 28e57f58b1"
+          ],
+          "line": [
+            "674522db91 8fb3136664",
+            "ebe5e2a6bf 90cf460269",
+            "8790d08909 d4e4136488"
+          ],
+          "line+symbol": [
+            "674522db91 8fb3136664",
+            "ebe5e2a6bf 90cf460269",
+            "02c1144f31 e8d34d053f"
+          ]
+        }
+      },
+      "seconds": 43
+    },
+    {
+      "name": "BurntSushi__ripgrep",
+      "pairs": 600,
+      "sharedFile": 175,
+      "collide": 41,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 175,
+          "needless": 134,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 15,
+          "needless": 4,
+          "missed": 30
+        },
+        "symbol+file": {
+          "refused": 145,
+          "needless": 108,
+          "missed": 4
+        },
+        "line": {
+          "refused": 42,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 45,
+          "needless": 4,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 41,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 41,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "68b3c9e0d9 2c23e39e02",
+            "365edbfdd0 f168a87f97",
+            "640ad85eda 365edbfdd0"
+          ],
+          "symbol+file": [
+            "293ef80eaf 924ba101ee",
+            "14f4957b3d bfe2def121",
+            "004370bd16 5fbc4fee64"
+          ]
+        },
+        "needless": {
+          "file": [
+            "c4fc789bed 669cb4c755",
+            "8493ee39ef 574b20493b",
+            "5302ffaeb2 f831189dc5"
+          ],
+          "symbol+file": [
+            "c4fc789bed 669cb4c755",
+            "8493ee39ef 574b20493b",
+            "5302ffaeb2 f831189dc5"
+          ],
+          "symbol": [
+            "5302ffaeb2 f831189dc5",
+            "6892bc2b7e 9d07a92260",
+            "5f5da48307 ab4665a164"
+          ],
+          "line+symbol": [
+            "5302ffaeb2 f831189dc5",
+            "6892bc2b7e 9d07a92260",
+            "5f5da48307 ab4665a164"
+          ],
+          "line": [
+            "4a30819302 e92e2ef813"
+          ]
+        }
+      },
+      "seconds": 52
+    },
+    {
+      "name": "tokio-rs__axum",
+      "pairs": 600,
+      "sharedFile": 101,
+      "collide": 32,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 101,
+          "needless": 69,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 9,
+          "needless": 1,
+          "missed": 24
+        },
+        "symbol+file": {
+          "refused": 85,
+          "needless": 53,
+          "missed": 0
+        },
+        "line": {
+          "refused": 33,
+          "needless": 1,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 34,
+          "needless": 2,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 32,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 32,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "42236ec2c2 fc42041259",
+            "14122eabe0 9e517ad7df",
+            "c2612e2839 c8276951b0"
+          ]
+        },
+        "needless": {
+          "file": [
+            "ff033a165a 8e3a1e68a9",
+            "9d0c417f08 42236ec2c2",
+            "e70ce80de0 bebe175c33"
+          ],
+          "symbol+file": [
+            "ff033a165a 8e3a1e68a9",
+            "9d0c417f08 42236ec2c2",
+            "e70ce80de0 bebe175c33"
+          ],
+          "symbol": [
+            "6bc0717b06 0832de443c"
+          ],
+          "line+symbol": [
+            "6bc0717b06 0832de443c",
+            "62470bd503 ee4727b865"
+          ],
+          "line": [
+            "62470bd503 ee4727b865"
+          ]
+        }
+      },
+      "seconds": 46
+    },
+    {
+      "name": "google__gson",
+      "pairs": 600,
+      "sharedFile": 142,
+      "collide": 47,
+      "skippedLarge": 0,
+      "score": {
+        "file": {
+          "refused": 142,
+          "needless": 95,
+          "missed": 0
+        },
+        "symbol": {
+          "refused": 24,
+          "needless": 7,
+          "missed": 30
+        },
+        "symbol+file": {
+          "refused": 129,
+          "needless": 83,
+          "missed": 1
+        },
+        "line": {
+          "refused": 50,
+          "needless": 3,
+          "missed": 0
+        },
+        "line+symbol": {
+          "refused": 57,
+          "needless": 10,
+          "missed": 0
+        },
+        "line+merge": {
+          "refused": 47,
+          "needless": 0,
+          "missed": 0
+        },
+        "synapse": {
+          "refused": 47,
+          "needless": 0,
+          "missed": 0
+        }
+      },
+      "examples": {
+        "missed": {
+          "symbol": [
+            "630771b770 d938a10f75",
+            "3ff35d6269 e9a0f401b6",
+            "d139ba9df9 ff724a9860"
+          ],
+          "symbol+file": [
+            "0864a02e86 2591ede59b"
+          ]
+        },
+        "needless": {
+          "file": [
+            "d938a10f75 e241218aa2",
+            "a961b0fe08 630771b770",
+            "881d2b55de 094f5003ce"
+          ],
+          "symbol+file": [
+            "d938a10f75 e241218aa2",
+            "a961b0fe08 630771b770",
+            "881d2b55de 094f5003ce"
+          ],
+          "symbol": [
+            "881d2b55de 094f5003ce",
+            "b3f4ca2008 8b4b550514",
+            "61f2c64606 b3f4ca2008"
+          ],
+          "line+symbol": [
+            "881d2b55de 094f5003ce",
+            "b3f4ca2008 8b4b550514",
+            "61f2c64606 b3f4ca2008"
+          ],
+          "line": [
+            "97d33f4a49 db4a58a417",
+            "a80bc24e04 44217b9100",
+            "dd92e49b27 763e69a331"
+          ]
+        }
+      },
+      "seconds": 52
+    }
+  ],
+  "total": {
+    "pairs": 5400,
+    "sharedFile": 1545,
+    "collide": 465,
+    "skippedLarge": 0,
+    "score": {
+      "file": {
+        "refused": 1545,
+        "needless": 1080,
+        "missed": 0
+      },
+      "symbol": {
+        "refused": 214,
+        "needless": 77,
+        "missed": 328
+      },
+      "symbol+file": {
+        "refused": 1290,
+        "needless": 867,
+        "missed": 42
+      },
+      "line": {
+        "refused": 494,
+        "needless": 30,
+        "missed": 1
+      },
+      "line+symbol": {
+        "refused": 563,
+        "needless": 98,
+        "missed": 0
+      },
+      "line+merge": {
+        "refused": 467,
+        "needless": 5,
+        "missed": 3
+      },
+      "synapse": {
+        "refused": 463,
+        "needless": 1,
+        "missed": 3
+      }
+    }
+  },
+  "rules": [
+    "file",
+    "symbol",
+    "symbol+file",
+    "line",
+    "line+symbol",
+    "line+merge",
+    "synapse"
+  ],
+  "maxPairs": 600
+}

@@ -213,8 +213,11 @@ test("terminal mode: the CLI's own sign-in, turns and approvals from its hooks, 
     const fake = fakeClaude();
     await core.agents.add({ preset: "claude-cli", id: "cc", command: process.execPath, args: [fake.script], env: { ANTHROPIC_API_KEY: "sk-secret" } });
     const launch = await core.handlers()["agents.openTerminal"]({ id: "cc", typesPrompts: true });
-    assert.ok(!launch.args.includes("-p"), "interactive");
-    assert.ok(launch.args.includes("--session-id"));
+    // The CLI's own arguments: on macOS the launch runs it inside `sandbox-exec -p <profile>`.
+    assert.ok(launch.args.includes(fake.script), "the CLI is launched");
+    const cliArgs = launch.args.slice(launch.args.indexOf(fake.script));
+    assert.ok(!cliArgs.includes("-p"), "interactive");
+    assert.ok(cliArgs.includes("--session-id"));
     assert.deepEqual(launch.env, { SYNAPSE_AGENT_ID: "cc" }, "no stored credentials are passed");
     assert.equal(launch.cwd, state(core, "cc").worktree.path);
     assert.equal(state(core, "cc").mode, "terminal");

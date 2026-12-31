@@ -76,12 +76,13 @@ for (const [name, dir] of [["onnxruntime-common", ortCommon], ["onnxruntime-node
   fs.copyFileSync(path.join(dir, "package.json"), path.join(dst, "package.json"));
   fs.cpSync(path.join(dir, "dist"), path.join(dst, "dist"), { recursive: true, filter: (f) => !f.endsWith(".map") && !f.endsWith(".d.ts") });
 }
-const binSrc = path.join(ortNode, "bin", "napi-v3", platform, arch);
-const binDst = path.join(ortOut, "onnxruntime-node", "bin", "napi-v3", platform, arch);
+const napi = fs.readdirSync(path.join(ortNode, "bin")).find((d) => d.startsWith("napi-v"));
+const binSrc = path.join(ortNode, "bin", napi, platform, arch);
+const binDst = path.join(ortOut, "onnxruntime-node", "bin", napi, platform, arch);
 fs.mkdirSync(binDst, { recursive: true });
-// GPU providers (CUDA, TensorRT) are left out: the translator runs on the CPU.
+// GPU parts (CUDA, TensorRT, the DirectX shader compiler) are left out: the translator runs on the CPU.
 // On Linux the binding loads libonnxruntime.so.1; the identical versioned copy is left out.
-for (const f of fs.readdirSync(binSrc)) if (!/providers_(cuda|tensorrt|shared)|\.so\.\d+\.\d+\.\d+$/.test(f)) fs.copyFileSync(path.join(binSrc, f), path.join(binDst, f));
+for (const f of fs.readdirSync(binSrc)) if (!/providers_(cuda|tensorrt|shared)|^(dxcompiler|dxil)\.dll$|\.so\.\d+\.\d+\.\d+$/.test(f)) fs.copyFileSync(path.join(binSrc, f), path.join(binDst, f));
 
 // tree-sitter runtime and the grammars synapse-core parses.
 const wasmDir = path.join(out, "core", "wasm");
