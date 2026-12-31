@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import * as os from "node:os";
 import * as path from "node:path";
 import * as fs from "node:fs";
 
@@ -88,10 +89,16 @@ export class KeyedSerializer {
     }
     const p = (async () => {
       try {
-        do {
+        for (;;) {
           this.dirty.delete(key);
-          await task();
-        } while (this.dirty.has(key));
+          try {
+            await task();
+          } catch (err) {
+            // Something changed meanwhile: that still has to be looked at, and may go well.
+            if (!this.dirty.has(key)) throw err;
+          }
+          if (!this.dirty.has(key)) return;
+        }
       } finally {
         this.running.delete(key);
       }
@@ -99,6 +106,28 @@ export class KeyedSerializer {
     this.running.set(key, p);
     return p;
   }
+}
+
+/** Work done at once for things that each run a few processes. */
+export const CONCURRENCY = Math.min(8, Math.max(2, os.availableParallelism()));
+
+/** `fn` over all items, at most `limit` at once; results in the order of the items. After a failure no more are started. */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        out[i] = await fn(items[i]!);
+      } catch (err) {
+        next = items.length;
+        throw err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 /** Agent colors: the Synapse icon's coral, mint and blue first, then violet, pink and four more. */

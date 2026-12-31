@@ -101,10 +101,14 @@ export function validatePolicy(p: AgentPolicy): void {
 
 const globCache = new Map<string, RegExp>();
 
-/** Glob to RegExp: `**` (any depth, including none), `*`, `?`, `{a,b}`. Paths use `/`. */
+/** Glob to RegExp: `**` (any depth, including none), `*`, `?`, `{a,b}` (each a glob itself). Paths use `/`. */
 export function globToRegExp(glob: string): RegExp {
-  const hit = globCache.get(glob);
-  if (hit) return hit;
+  let r = globCache.get(glob);
+  if (!r) globCache.set(glob, (r = new RegExp(`^${globSource(glob)}$`)));
+  return r;
+}
+
+function globSource(glob: string): string {
   let re = "";
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i]!;
@@ -116,20 +120,36 @@ export function globToRegExp(glob: string): RegExp {
       } else re += "[^/]*";
     } else if (c === "?") re += "[^/]";
     else if (c === "{") {
-      const end = glob.indexOf("}", i);
-      if (end < 0) re += "\\{";
+      const braces = bracesAt(glob, i);
+      if (!braces) re += "\\{";
       else {
-        re += `(?:${glob.slice(i + 1, end).split(",").map(escapeRe).join("|")})`;
-        i = end;
+        re += `(?:${braces.parts.map(globSource).join("|")})`;
+        i = braces.end;
       }
     } else re += escapeRe(c);
   }
-  const r = new RegExp(`^${re}$`);
-  globCache.set(glob, r);
-  return r;
+  return re;
 }
 
-const escapeRe = (s: string) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+/** The alternatives of the `{` at `start` and where its `}` is; undefined when it is not closed. */
+function bracesAt(glob: string, start: number): { parts: string[]; end: number } | undefined {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = start + 1;
+  for (let i = start; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "{") depth++;
+    else if (c === "}") depth--;
+    if (depth === 0 || (depth === 1 && c === ",")) {
+      parts.push(glob.slice(from, i));
+      from = i + 1;
+    }
+    if (depth === 0) return { parts, end: i };
+  }
+  return undefined;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function matchesAny(globs: string[], relPath: string): string | undefined {
   const p = relPath.replace(/\\/g, "/").replace(/^\.\//, "");

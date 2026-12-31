@@ -4,12 +4,19 @@ import * as path from "node:path";
 import type { Review, ReviewFile, TestRun } from "@synapse/protocol";
 import { ErrorCodes, RpcError } from "@synapse/protocol";
 import type { SynapseConfig } from "./config.js";
-import { SYNAPSE_IDENTITY, currentBranch, diffFiles, git, isWorkingTreeClean, revParse, runGit, showFile } from "./git.js";
+import { PATCH_FORMAT, SYNAPSE_IDENTITY, currentBranch, diffFiles, git, isWorkingTreeClean, revParse, runGit, showFile } from "./git.js";
 import type { OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
-import { nowIso, randomId } from "./util.js";
+import { CONCURRENCY, mapLimit, nowIso, randomId } from "./util.js";
 
 const OUTPUT_LIMIT = 64 * 1024;
+
+/**
+ * Synapse's own merge commits are not the person's: their hooks (a commit
+ * message rule, a linter) and signing do not apply, and would fail the merge.
+ * A folder git does not find has no hooks; --no-verify leaves some running.
+ */
+const MERGE = ["-c", "core.hooksPath=/dev/null", "merge", "--no-ff", "--no-edit", "--no-gpg-sign"];
 
 export interface ReviewDeps {
   store: StateStore;
@@ -53,7 +60,7 @@ export class ReviewService {
     if (agents.length === 0) throw new RpcError(ErrorCodes.InvalidParams, "No agents to review");
 
     // Fresh snapshots of every agent's worktree.
-    for (const id of agents) await this.deps.ownership.refresh(id);
+    await mapLimit(agents, CONCURRENCY, (id) => this.deps.ownership.refresh(id));
     const conflicts = await this.deps.checkConflicts();
 
     const baseRef = this.store.baseRef;
@@ -83,15 +90,17 @@ export class ReviewService {
         const snap = this.store.getOwnership(agentId)?.snapshot;
         if (!snap) continue;
         const agentName = this.store.getAgent(agentId)?.name ?? agentId;
-        const r = await runGit(worktreePath, ["merge", "--no-ff", "--no-edit", "-m", `Synapse: merge work of ${agentName}`, snap], { env: SYNAPSE_IDENTITY });
+        const r = await runGit(worktreePath, [...MERGE, "-m", `Synapse: merge work of ${agentName}`, snap], { env: SYNAPSE_IDENTITY });
         if (r.code !== 0) {
-          const unmerged = await git(worktreePath, ["diff", "--name-only", "--diff-filter=U"]).catch(() => "");
-          review.mergeConflicts = unmerged.split("\n").filter(Boolean);
+          const unmerged = await git(worktreePath, ["diff", "--name-only", "-z", "--diff-filter=U"]).catch(() => "");
+          review.mergeConflicts = unmerged.split("\0").filter(Boolean);
           await runGit(worktreePath, ["merge", "--abort"]);
+          if (!review.mergeConflicts.length) throw new Error(`The work of ${agentName} could not be merged: ${r.stderr.trim() || r.stdout.trim() || `git ended with code ${r.code}`}`);
           review.status = "conflicted";
           review.error = `The work of ${agentName} does not merge cleanly with the agents merged before it.`;
           break;
         }
+        (review.snapshots ??= {})[agentId] = snap;
       }
 
       review.integrationCommit = await revParse(worktreePath, "HEAD");
@@ -121,7 +130,7 @@ export class ReviewService {
   async diff(id: string, filePath?: string): Promise<string> {
     const r = this.require(id);
     if (!r.integrationCommit) return "";
-    const args = ["diff", "--no-color", "--no-renames", r.baseCommit, r.integrationCommit];
+    const args = [...PATCH_FORMAT, r.baseCommit, r.integrationCommit];
     if (filePath) args.push("--", filePath);
     return git(this.repoRoot, args);
   }
@@ -167,11 +176,11 @@ export class ReviewService {
 
     if (opts.resetAgents) {
       for (const agentId of r.agents) {
-        const own = this.store.getOwnership(agentId);
-        const before = own?.snapshot;
-        const after = await this.deps.ownership.refresh(agentId);
-        if (before && after?.snapshot && before !== after.snapshot) {
-          this.deps.log(`not resetting ${agentId}: it changed files after the review was prepared`);
+        // Compared with what this review merged, not with the last refresh: that one
+        // already has what the agent did since, and a reset would throw it away.
+        const now = await this.deps.ownership.refresh(agentId);
+        if (now?.snapshot && now.snapshot !== r.snapshots?.[agentId]) {
+          this.deps.log(`not resetting ${agentId}: it has work that is not in review ${id}`);
           continue;
         }
         try {

@@ -91,6 +91,11 @@ export class AgentTestService {
     }
   }
 
+  /** Forgets an agent (removed): one added under its id has a worktree of its own to set up. */
+  forget(agentId: string): void {
+    this.setUp.delete(agentId);
+  }
+
   private set(agentId: string, tests: AgentTests): void {
     this.deps.store.updateAgent(agentId, { tests: Object.fromEntries(Object.entries(tests).filter(([, v]) => v !== undefined)) as unknown as AgentTests });
   }

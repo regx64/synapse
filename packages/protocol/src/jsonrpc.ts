@@ -79,7 +79,9 @@ export interface PeerOptions {
 
 export class JsonRpcPeer extends EventEmitter {
   private nextId = 1;
-  private buffer = "";
+  /** The line under way: its parts so far, joined only when it is whole (a large message comes in many). */
+  private parts: string[] = [];
+  private partsLength = 0;
   private closed = false;
   private readonly pending = new Map<JsonRpcId, Pending>();
   private readonly requestHandlers = new Map<string, RequestHandler>();
@@ -174,16 +176,23 @@ export class JsonRpcPeer extends EventEmitter {
   }
 
   private onData(chunk: string): void {
-    this.buffer += chunk;
+    let from = 0;
     let idx: number;
-    while ((idx = this.buffer.indexOf("\n")) >= 0) {
-      const line = this.buffer.slice(0, idx).trim();
-      this.buffer = this.buffer.slice(idx + 1);
+    while ((idx = chunk.indexOf("\n", from)) >= 0) {
+      this.parts.push(chunk.slice(from, idx));
+      from = idx + 1;
+      const line = this.parts.join("").trim();
+      this.parts = [];
+      this.partsLength = 0;
       if (line) this.onLine(line);
     }
-    if (this.buffer.length > this.maxLineBytes) {
+    if (from === chunk.length) return;
+    this.parts.push(chunk.slice(from));
+    this.partsLength += chunk.length - from;
+    if (this.partsLength > this.maxLineBytes) {
       this.emit("protocolError", new Error(`${this.name}: line exceeds ${this.maxLineBytes} bytes, dropped`));
-      this.buffer = "";
+      this.parts = [];
+      this.partsLength = 0;
     }
   }
 

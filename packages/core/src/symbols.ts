@@ -243,6 +243,8 @@ function findFirst(node: TsNode, type: string): TsNode | undefined {
 const OPTIONAL_PARAMS = new Set(["optional_parameter", "assignment_pattern", "default_parameter", "typed_default_parameter"]);
 const REST_PARAMS = new Set(["rest_pattern", "list_splat_pattern", "dictionary_splat_pattern", "variadic_parameter_declaration", "spread_parameter", "variadic_parameter"]);
 const SKIP_PARAMS = new Set(["comment", "self_parameter", "keyword_separator", "positional_separator", "this"]);
+/** One parameter whatever is in it: the rest in `{ a, ...rest }` takes properties, not arguments. */
+const DESTRUCTURED = new Set(["object_pattern", "array_pattern"]);
 const SPREAD_ARGS = new Set(["spread_element", "list_splat", "dictionary_splat", "variadic_argument"]);
 
 function paramsNode(n: TsNode): TsNode | null {
@@ -258,13 +260,14 @@ function arityOf(n: TsNode, kind: SymbolKind, lang: LangId): { min: number; max:
   let max = 0;
   let first = true;
   for (const p of list.namedChildren) {
-    if (!p || SKIP_PARAMS.has(p.type)) continue;
+    // TypeScript's `this` parameter declares a type; callers pass nothing for it.
+    if (!p || SKIP_PARAMS.has(p.type) || p.childForFieldName("pattern")?.type === "this") continue;
     if (lang === "python" && first && kind === "method" && p.type === "identifier" && (p.text === "self" || p.text === "cls")) {
       first = false;
       continue;
     }
     first = false;
-    if (REST_PARAMS.has(p.type) || (p.namedChildren.some((c) => c && REST_PARAMS.has(c.type)))) {
+    if (REST_PARAMS.has(p.type) || (!DESTRUCTURED.has(p.type) && p.namedChildren.some((c) => c && REST_PARAMS.has(c.type)))) {
       max = Infinity;
       continue;
     }

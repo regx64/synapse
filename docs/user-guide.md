@@ -454,6 +454,10 @@ shows files, owners, conflicts and test output. Merging fast-forwards your
 branch; it requires a clean checkout, an unmoved base, passing tests and no
 open conflicts (or `--force`).
 
+The merge commits in a review are Synapse's own: your commit hooks do not run
+on them and they are not signed. An agent that kept working after the review
+was prepared is not reset when you merge, so its newer work stays.
+
 ## Team mode
 
 Several people, each with their own Synapse and agents, on one repository.
