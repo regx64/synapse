@@ -76,3 +76,38 @@ test('"sandbox": "off" in the repository\'s config does not turn it off', async 
   write(repo, ".synapse/config.json", JSON.stringify({ sandbox: "off" }));
   assert.equal((await loadConfig(repo)).sandbox, "off", "the person's own config can");
 });
+
+test("an agent cannot point its worktree at another .git folder, whose settings git would run outside the sandbox", { skip }, async () => {
+  assert.ok(kind, "the OS sandbox must work here");
+  const repo = makeRepo(SHOP);
+  const core = await SynapseCore.open({ workspace: repo, ephemeral: true });
+  try {
+    const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    const wt = a.worktree.path;
+    const admin = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: wt, encoding: "utf8" }).trim();
+    const spec = { repoRoot: repo, worktree: wt, agentHome: fs.mkdtempSync(path.join(os.tmpdir(), "synapse-home-")) };
+    for (const file of [path.join(wt, ".git"), path.join(admin, "commondir"), path.join(admin, "gitdir"), path.join(admin, "config.worktree")]) {
+      const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+      const run = sandboxCommand("sh", ["-c", 'echo tampered > "$1" || (rm -f "$1" && echo tampered > "$1")', "sh", file], spec)!;
+      assert.notEqual(spawnSync(run.command, run.args, { cwd: wt }).status, 0, file);
+      assert.equal(fs.readFileSync(file, "utf8"), before, file);
+    }
+  } finally {
+    await core.close();
+  }
+});
+
+test("on macOS, agent CLI settings that are not there yet cannot be written either", () => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "synapse-home-")));
+  const old = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  process.env.HOME = process.env.USERPROFILE = home;
+  try {
+    fs.mkdirSync(path.join(home, ".claude"));
+    const repo = makeRepo(SHOP);
+    const run = sandboxCommand("true", [], { repoRoot: repo, worktree: repo, agentHome: path.join(home, "agent") }, "seatbelt")!;
+    const deny = `(deny file-write* (subpath ${JSON.stringify(path.join(home, ".claude", "settings.json"))}))`;
+    assert.ok(run.args[1]!.includes(deny), run.args[1]);
+  } finally {
+    for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});

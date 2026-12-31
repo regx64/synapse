@@ -69,6 +69,8 @@ const real = (p: string): string => {
     return path.resolve(p);
   }
 };
+/** Like `real` for a file that may not be there yet: its folder decides. */
+const realEvenIfMissing = (p: string): string => (fs.existsSync(p) ? real(p) : path.join(real(path.dirname(p)), path.basename(p)));
 const exists = (p: string): boolean => fs.existsSync(p);
 
 /** The paths an agent may write, those inside them that stay read-only, and those it cannot read. */
@@ -80,7 +82,14 @@ export function sandboxPaths(spec: SandboxSpec): { writable: string[]; readOnly:
   if (exists(gitDir) && fs.statSync(gitDir).isDirectory()) {
     writable.push(path.join(gitDir, "objects"));
     const admin = worktreeAdminDir(spec.worktree);
-    if (admin) writable.push(admin);
+    if (admin) {
+      writable.push(admin);
+      // Which .git the worktree belongs to: Synapse and the person's editor run git
+      // here unconfined, and git runs programs its config names (core.fsmonitor).
+      const own = path.join(admin, "config.worktree"); // read when extensions.worktreeConfig is on
+      if (!exists(own)) fs.writeFileSync(own, "");
+      readOnly.push(path.join(spec.worktree, ".git"), path.join(admin, "commondir"), path.join(admin, "gitdir"), own);
+    }
     const branch = currentBranchRef(admin);
     if (branch) {
       writable.push(path.join(gitDir, path.dirname(branch)));
@@ -100,7 +109,7 @@ export function sandboxPaths(spec: SandboxSpec): { writable: string[]; readOnly:
   // even when the repository is under a writable folder such as /tmp.
   readOnly.push(spec.repoRoot);
   const hidden = [path.join(home, ".synapse")];
-  return { writable: [...new Set(writable.filter(exists).map(real))], readOnly: [...new Set(readOnly.filter(exists).map(real))], hidden: hidden.filter(exists).map(real) };
+  return { writable: [...new Set(writable.filter(exists).map(real))], readOnly: [...new Set(readOnly.map(realEvenIfMissing))], hidden: hidden.filter(exists).map(real) };
 }
 
 /** The worktree's folder in the repository's .git (from its `.git` file). */
@@ -142,7 +151,9 @@ export function sandboxCommand(command: string, args: string[], spec: SandboxSpe
     for (const p of outside) a.push("--bind", p, p);
     a.push("--ro-bind", repo, repo);
     for (const p of inside) a.push("--bind", p, p);
-    for (const p of protectedFiles) a.push("--ro-bind", p, p);
+    // Only what is there can be mounted read-only: a settings file the person does
+    // not have yet can still be made (SECURITY.md).
+    for (const p of protectedFiles.filter(exists)) a.push("--ro-bind", p, p);
     a.push("--", command, ...args);
     return { command: "bwrap", args: a };
   }

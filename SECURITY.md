@@ -33,10 +33,23 @@ where the core's full-access token and the other agents' connection files
 are, except its own home there. It can still read the rest of what your
 user can, and it keeps the network: the sandbox stops writes, not reads or
 exfiltration. A repository's own config can turn the sandbox on but not
-off. Without bubblewrap on Linux, and on Windows, agents run unconfined (a
-warning says so; `"on"` refuses to start them): their own tools can then
-write anything your user can, and Synapse can only log and warn. Run agents
-you do not trust in a container or VM.
+off.
+
+What the sandbox does not cover:
+
+- **Code an agent wrote, once something else runs it.** Synapse runs your
+  `testCommand` and `setupCommand` on agents' work outside the sandbox, and so
+  do you when you try the work. A git repository an agent makes inside its
+  worktree counts too: git reads that repository's settings, which can name a
+  program to run.
+- **On Linux, settings files that do not exist yet.** An agent can create
+  `~/.claude/settings.json` if you have none; files and folders that exist
+  when it starts are protected. macOS protects both.
+- **No bubblewrap on Linux, and Windows.** Agents run unconfined (a warning
+  says so; `"on"` refuses to start them): their own tools can then write
+  anything your user can, and Synapse can only log and warn.
+
+Run agents you do not trust in a container or VM.
 
 The core API listens on a local socket (mode 0600 on Unix; a named pipe on
 Windows) and requires the token in the core's discovery file
