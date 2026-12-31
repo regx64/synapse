@@ -24,11 +24,10 @@ not yet run end to end. What changed in each version: [CHANGELOG.md](../CHANGELO
   the person trusts them, and the core's token is outside the repository.
   Eleven components were not read by the scan (it was cut short).
 - **No gate passed yet.** G0 needs interviews; G1 has 6 core patches against
-  its draft limit of 5 (the patch budget is now 60), and its upstream sync is
-  overdue: the pin is six releases behind and the patches do not apply to the
-  latest one (see phase 1); G2 needs runs with real Claude and Codex and
-  outside testers; G3 comes after month 6. Besides the sync, what is left is
-  mostly people, credentials and certificates, not code;
+  its draft limit of 5 (the patch budget is now 60), with its first upstream
+  sync done (see phase 1); G2 needs runs with real Claude and Codex and
+  outside testers; G3 comes after month 6. What is left is mostly people,
+  credentials and certificates, not code;
   [ROADMAP.md](../ROADMAP.md) lists the code that is.
 
 ## Phase 1: Fork foundation
