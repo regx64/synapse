@@ -2414,8 +2414,8 @@
     "text": "끔"
    },
    "thisComputer.sharingName": {
-    "en": "Sharing name:",
-    "text": "공유 이름:"
+    "en": "Sharing name: {0}",
+    "text": "공유 이름: {0}"
    },
    "thisComputer.statusOff": {
     "en": "Remote connections are off.",
@@ -2444,6 +2444,1468 @@
    "stayRunning": {
     "en": "Keep the app running after its last window is closed, with that window hidden, so opening the app again shows it at once with agents still working. Uses memory while the window is closed (about as much as an open window). Quit the app to stop it.",
     "text": "마지막 창을 닫아도 앱을 끄지 않고 창만 숨겨 둡니다. 앱을 다시 열면 그 창이 바로 나타나고, 에이전트는 그동안에도 계속 일합니다. 창을 닫아 둔 동안에도 메모리를 씁니다(창을 열어 둘 때와 비슷한 양). 완전히 끄려면 앱을 종료하세요."
+   }
+  },
+  "vs/base/parts/ipc/node/ipc.net": {
+   "portableIPCHandleTooLong": {
+    "en": "Both the portable socket path '{0}' and the XDG_RUNTIME_DIR fallback '{1}' exceed the Linux limit of {2} bytes.",
+    "text": "이식 가능한 소켓 경로 '{0}'과(와) XDG_RUNTIME_DIR 대체 경로 '{1}'이(가) 모두 Linux 제한인 {2}바이트를 초과합니다."
+   }
+  },
+  "vs/editor/browser/viewParts/editorViewGpu/editorViewGpu": {
+   "editorView.bracketGuidesUnsupported": {
+    "en": "The installed @vscode/editor-view package does not support bracket-pair guides. Update the package to use GPU rendering with bracket-pair guides. Using DOM rendering instead.",
+    "text": "설치된 @vscode/editor-view 패키지가 대괄호 쌍 안내선을 지원하지 않습니다. 대괄호 쌍 안내선과 함께 GPU 렌더링을 사용하려면 패키지를 업데이트하세요. 대신 DOM 렌더링을 사용합니다."
+   },
+   "editorView.verticalLayoutUnsupported": {
+    "en": "The installed @vscode/editor-view package does not support view zones or editor padding. Update the package to use GPU rendering with them. Using DOM rendering instead.",
+    "text": "설치된 @vscode/editor-view 패키지가 보기 영역이나 편집기 안쪽 여백을 지원하지 않습니다. 이 기능과 함께 GPU 렌더링을 사용하려면 패키지를 업데이트하세요. 대신 DOM 렌더링을 사용합니다."
+   }
+  },
+  "vs/editor/common/config/editorConfigurationSchema": {
+   "editor.dirtyDiff.useDiffPackage": {
+    "en": "Controls whether Format Modified Lines finds the modified lines with the @vscode/diff package instead of the legacy diff algorithm.",
+    "text": "'수정된 줄 서식 지정'이 수정된 줄을 찾을 때 이전 diff 알고리즘 대신 @vscode/diff 패키지를 사용할지 여부를 제어합니다."
+   },
+   "editor.experimental.editorViewGlyphCache": {
+    "en": "Controls how the renderer of `#editor.experimentalGpuAcceleration#` `editorView` caches text.",
+    "text": "`#editor.experimentalGpuAcceleration#` `editorView`의 렌더러가 텍스트를 캐시하는 방식을 제어합니다."
+   },
+   "editor.experimental.editorViewGlyphCache.characters": {
+    "en": "Rasterize each character of ASCII text in a monospace font once per subpixel position, and place it in its cell.",
+    "text": "고정 폭 글꼴의 ASCII 텍스트는 각 문자를 하위 픽셀 위치마다 한 번만 래스터화하여 해당 셀에 배치합니다."
+   },
+   "editor.experimental.editorViewGlyphCache.runs": {
+    "en": "Rasterize each token's text as one image.",
+    "text": "각 토큰의 텍스트를 하나의 이미지로 래스터화합니다."
+   },
+   "editor.experimental.editorViewIncrementalRendering": {
+    "en": "Controls whether the renderer of `#editor.experimentalGpuAcceleration#` `editorView` keeps its pixels between frames and redraws only what changed. When off, it redraws every frame in full.",
+    "text": "`#editor.experimentalGpuAcceleration#` `editorView`의 렌더러가 프레임 사이에 픽셀을 유지하고 변경된 부분만 다시 그릴지 여부를 제어합니다. 끄면 매 프레임을 전부 다시 그립니다."
+   },
+   "editor.experimental.editorViewOverscan": {
+    "en": "Controls whether the renderer of `#editor.experimentalGpuAcceleration#` `editorView` draws beyond the visible part of the editor, so that scrolling moves its picture instead of drawing it again. It applies at whole-number display scales, with `#editor.experimental.editorViewIncrementalRendering#`.",
+    "text": "`#editor.experimentalGpuAcceleration#` `editorView`의 렌더러가 편집기의 보이는 부분 너머까지 그려서, 스크롤할 때 다시 그리지 않고 그림을 옮길지 여부를 제어합니다. 디스플레이 배율이 정수일 때 `#editor.experimental.editorViewIncrementalRendering#`과(와) 함께 적용됩니다."
+   },
+   "editor.minimalEdits.useDiffPackage": {
+    "en": "Controls whether formatting and other edits are reduced to minimal changes with the @vscode/diff package instead of the legacy character diff.",
+    "text": "서식 지정 및 기타 편집을 최소 변경으로 줄일 때 이전 문자 diff 대신 @vscode/diff 패키지를 사용할지 여부를 제어합니다."
+   },
+   "editor.textMateWebAssembly": {
+    "en": "Controls whether TextMate grammars are tokenized by the WebAssembly build of the Rust port of vscode-textmate instead of its JavaScript implementation. Requires a window reload.",
+    "text": "TextMate 문법을 토큰화할 때 vscode-textmate의 JavaScript 구현 대신 Rust 이식판의 WebAssembly 빌드를 사용할지 여부를 제어합니다. 창을 다시 로드해야 합니다."
+   },
+   "multiDiffEditor.syncSplitView": {
+    "en": "Controls whether resizing the split between the original and modified side of one file in a multi diff editor resizes all files.",
+    "text": "다중 diff 편집기에서 한 파일의 원본과 수정본 사이 분할 크기를 조정하면 모든 파일의 크기가 조정되는지 여부를 제어합니다."
+   }
+  },
+  "vs/editor/common/config/editorOptions": {
+   "experimentalGpuAcceleration.editorView": {
+    "en": "Use the experimental @vscode/editor-view (Rust/WASM) GPU renderer when the application includes it, and DOM-based rendering otherwise.",
+    "text": "애플리케이션에 포함되어 있으면 실험적인 @vscode/editor-view(Rust/WASM) GPU 렌더러를 사용하고, 그렇지 않으면 DOM 기반 렌더링을 사용합니다."
+   },
+   "hover.enabled.onKeyboardModifiers": {
+    "en": "Hover is shown when holding `{0}` or `{1}` (the opposite modifier of `#editor.multiCursorModifier#`)",
+    "text": "`{0}` 또는 `{1}`(`#editor.multiCursorModifier#`의 반대 보조 키)을(를) 누르고 있으면 호버가 표시됩니다."
+   },
+   "suggest.reopenOnDelete": {
+    "en": "Controls whether Backspace shows suggestions again after they closed because nothing matched what was typed, and keeps them open when it deletes back to a trigger character.",
+    "text": "입력한 내용과 일치하는 항목이 없어 제안이 닫힌 뒤 Backspace를 누르면 제안을 다시 표시하고, 트리거 문자까지 지울 때 제안을 열어 둘지 여부를 제어합니다."
+   }
+  },
+  "vs/editor/common/core/editorColorRegistry": {
+   "editorGutter.foldingControlForeground": {
+    "en": "Color of the folding control in the editor gutter.",
+    "text": "편집기 여백에 있는 접기 컨트롤의 색입니다."
+   }
+  },
+  "vs/platform/extensionManagement/common/extensionManagement": {
+   "extensions.marketplaceDeprecation": {
+    "en": "Use deprecation details from the extension Marketplace, with existing deprecation details as a fallback.",
+    "text": "확장 마켓플레이스의 사용 중단 정보를 사용하고, 없으면 기존 사용 중단 정보를 사용합니다."
+   }
+  },
+  "vs/platform/keyboardLayout/common/keyboardConfig": {
+   "waylandKeymap": {
+    "en": "Controls whether the keyboard layout is read from the Wayland compositor, when one is available, instead of from the X server. When the keymap has several layouts, the active one is told from the keys you press. Changes take effect after a restart.",
+    "text": "키보드 레이아웃을 X 서버 대신 Wayland 컴포지터(사용 가능한 경우)에서 읽을지 여부를 제어합니다. 키맵에 레이아웃이 여러 개 있으면 누르는 키로 활성 레이아웃을 알아냅니다. 변경 내용은 다시 시작한 후 적용됩니다."
+   }
+  },
+  "vs/platform/theme/common/colors/editorColors": {
+   "hoverLinkForeground": {
+    "en": "Foreground color of links in hovers. When not set, the text link colors are used.",
+    "text": "호버에 있는 링크의 전경색입니다. 설정하지 않으면 텍스트 링크 색을 사용합니다."
+   }
+  },
+  "vs/workbench/api/browser/mainThreadWebviewPanels": {
+   "webviewPanel.extensionUnavailable": {
+    "en": "This view can't be restored because the extension that created it ('{0}') is not installed or enabled.",
+    "text": "이 보기를 만든 확장('{0}')이 설치되어 있지 않거나 사용하도록 설정되지 않아 보기를 복원할 수 없습니다."
+   }
+  },
+  "vs/workbench/api/browser/mainThreadWorkspace": {
+   "folderUpdateRefusedInAgentsMode": {
+    "en": "Workspace folders can't be changed while the active session owns them",
+    "text": "활성 세션이 작업 영역 폴더를 소유하는 동안에는 폴더를 변경할 수 없습니다."
+   }
+  },
+  "vs/workbench/api/common/configurationExtensionPoint": {
+   "config.property.layoutOverridable.unsupported": {
+    "en": "Extension '{0}' CANNOT use the 'layoutOverridable' property on configuration '{1}'.",
+    "text": "확장 '{0}'은(는) '{1}' 구성에서 'layoutOverridable' 속성을 사용할 수 없습니다."
+   },
+   "workspaceConfig.color.description": {
+    "en": "The color of the workspace's icon: a theme color id, or a color in the `#RRGGBB` format.",
+    "text": "작업 영역 아이콘의 색입니다. 테마 색 ID 또는 `#RRGGBB` 형식의 색입니다."
+   },
+   "workspaceConfig.color.format": {
+    "en": "A theme color id, or a color in the #RRGGBB format.",
+    "text": "테마 색 ID 또는 #RRGGBB 형식의 색입니다."
+   },
+   "workspaceConfig.icon.description": {
+    "en": "The icon of the workspace, as a product icon id, for example `rocket`.",
+    "text": "작업 영역의 아이콘입니다. `rocket`과 같은 제품 아이콘 ID를 사용합니다."
+   },
+   "workspaceConfig.workspaceName.description": {
+    "en": "The display name of the workspace.",
+    "text": "작업 영역의 표시 이름입니다."
+   }
+  },
+  "vs/workbench/browser/appearanceCustomization/appearanceCustomization": {
+   "appearance": {
+    "en": "Appearance",
+    "text": "모양"
+   },
+   "appearanceEllipsis": {
+    "en": "Appearance...",
+    "text": "모양..."
+   }
+  },
+  "vs/workbench/browser/appearanceCustomization/appearanceCustomizationWidget": {
+   "appearance": {
+    "en": "Appearance",
+    "text": "모양"
+   },
+   "appearanceColorValue": {
+    "en": "Color: {0}",
+    "text": "색: {0}"
+   },
+   "appearanceCombinedHelpColor": {
+    "en": "More Colors shows the hex color and the color picker below the rows; press Down or Tab to reach them. Press Enter or F2 on the hex color to type a hex color, then Enter to apply it or Escape to cancel.",
+    "text": "'기타 색'은 행 아래에 16진수 색과 색 선택기를 표시합니다. 아래쪽 화살표 또는 Tab 키로 이동합니다. 16진수 색에서 Enter 또는 F2 키를 눌러 색을 입력한 다음, Enter 키로 적용하거나 Escape 키로 취소합니다."
+   },
+   "appearanceCombinedHelpIcons": {
+    "en": "More Icons shows an icon search below the rows: search icons and choose one from the grid, or type or paste one emoji to use it right away. With an emoji icon, the color applies to the label.",
+    "text": "'기타 아이콘'은 행 아래에 아이콘 검색을 표시합니다. 아이콘을 검색해 그리드에서 선택하거나, 이모지 하나를 입력하거나 붙여 넣어 바로 사용합니다. 이모지 아이콘을 사용하면 색은 레이블에 적용됩니다."
+   },
+   "appearanceCombinedHelpIconsOnly": {
+    "en": "More Icons shows an icon search below the rows: search icons and choose one from the grid.",
+    "text": "'기타 아이콘'은 행 아래에 아이콘 검색을 표시합니다. 아이콘을 검색해 그리드에서 선택합니다."
+   },
+   "appearanceCombinedHelpMenu": {
+    "en": "In a menu, Appearance opens its choices beside the menu. Press Right, Enter or Space on the item, or hover it. Escape, or Left on the first choice of a row, returns to the menu. Commands and native menus open the choices on their own, and Escape closes them.",
+    "text": "메뉴에서 '모양'은 메뉴 옆에 선택 항목을 엽니다. 항목에서 오른쪽 화살표, Enter 또는 스페이스바를 누르거나 마우스로 가리키세요. Escape 키를 누르거나 행의 첫 번째 항목에서 왼쪽 화살표를 누르면 메뉴로 돌아갑니다. 명령과 기본 메뉴는 선택 항목을 단독으로 열며, Escape 키로 닫습니다."
+   },
+   "appearanceCombinedHelpRows": {
+    "en": "The first row offers preset colors and the second preset icons. Use the Left and Right arrow keys to move within a row and the Up and Down arrow keys to move between rows. Choices apply immediately and stay open. Each row ends with Reset to Default, which clears only that property, and More where there are more choices.",
+    "text": "첫 번째 행에는 기본 제공 색이, 두 번째 행에는 기본 제공 아이콘이 있습니다. 왼쪽 및 오른쪽 화살표 키로 행 안에서 이동하고, 위쪽 및 아래쪽 화살표 키로 행 사이를 이동합니다. 선택 항목은 바로 적용되며 열린 상태로 유지됩니다. 각 행의 끝에는 해당 속성만 지우는 '기본값으로 재설정'이 있고, 선택 항목이 더 있으면 '기타'가 있습니다."
+   },
+   "appearanceFormColorHelp": {
+    "en": "More Colors expands the color picker. Press Enter or F2 on the hex color to edit it, then Enter to apply or Escape to cancel. Tab reaches the color field: Left and Right change saturation, Up and Down change brightness. The next Tab stop adjusts hue with the arrow keys.",
+    "text": "'기타 색'은 색 선택기를 펼칩니다. 16진수 색에서 Enter 또는 F2 키를 눌러 편집한 다음, Enter 키로 적용하거나 Escape 키로 취소합니다. Tab 키를 누르면 색 필드로 이동합니다. 왼쪽 및 오른쪽 화살표는 채도를, 위쪽 및 아래쪽 화살표는 밝기를 바꿉니다. 다음 탭 정지에서는 화살표 키로 색조를 조정합니다."
+   },
+   "appearanceFormHelp": {
+    "en": "Use Tab to move through the form, and the arrow keys within a preset row or icon grid. Moving focus selects a choice in the draft; Save or Create applies it. More Icons expands the icon search. Reset to Default clears both color and icon.",
+    "text": "Tab 키로 양식 안을 이동하고, 화살표 키로 기본 제공 행이나 아이콘 그리드 안을 이동합니다. 포커스를 옮기면 초안에서 항목이 선택되고, '저장' 또는 '만들기'를 누르면 적용됩니다. '기타 아이콘'은 아이콘 검색을 펼칩니다. '기본값으로 재설정'은 색과 아이콘을 모두 지웁니다."
+   },
+   "appearanceFormIconHelp": {
+    "en": "Enter one emoji in the icon search to use it immediately. With an emoji, the color applies to the label.",
+    "text": "아이콘 검색에 이모지 하나를 입력하면 바로 사용됩니다. 이모지를 사용하면 색은 레이블에 적용됩니다."
+   },
+   "appearanceHelp": {
+    "en": "Change the color and icon of this item.",
+    "text": "이 항목의 색과 아이콘을 변경합니다."
+   },
+   "appearanceIconValue": {
+    "en": "Icon: {0}",
+    "text": "아이콘: {0}"
+   },
+   "color": {
+    "en": "Color",
+    "text": "색"
+   },
+   "defaultColor": {
+    "en": "Default",
+    "text": "기본값"
+   },
+   "defaultIcon": {
+    "en": "Default",
+    "text": "기본값"
+   },
+   "emojiApplied": {
+    "en": "Icon set to {0}",
+    "text": "아이콘을 {0}(으)로 설정함"
+   },
+   "emojiOption": {
+    "en": "Emoji: {0}",
+    "text": "이모지: {0}"
+   },
+   "emojiPickerHint": {
+    "en": "Emoji picker: {0}",
+    "text": "이모지 선택기: {0}"
+   },
+   "hexColor": {
+    "en": "Hex color",
+    "text": "16진수 색"
+   },
+   "hexColorEditHint": {
+    "en": "Press Enter or F2 to edit.",
+    "text": "편집하려면 Enter 또는 F2 키를 누르세요."
+   },
+   "hexColorMixed": {
+    "en": "Hex color, mixed",
+    "text": "16진수 색, 혼합됨"
+   },
+   "hexColorNotSet": {
+    "en": "Hex color, not set",
+    "text": "16진수 색, 설정되지 않음"
+   },
+   "hexColorPlaceholder": {
+    "en": "Hex Color",
+    "text": "16진수 색"
+   },
+   "hexColorValue": {
+    "en": "Hex color {0}",
+    "text": "16진수 색 {0}"
+   },
+   "hue": {
+    "en": "Hue",
+    "text": "색조"
+   },
+   "hueValue": {
+    "en": "{0} degrees",
+    "text": "{0}도"
+   },
+   "icon": {
+    "en": "Icon",
+    "text": "아이콘"
+   },
+   "invalidHexColor": {
+    "en": "Enter a color as # followed by six hexadecimal digits.",
+    "text": "# 뒤에 16진수 6자리를 붙여 색을 입력하세요."
+   },
+   "mixed": {
+    "en": "Mixed",
+    "text": "혼합됨"
+   },
+   "mixedColors": {
+    "en": "The selected items use different colors.",
+    "text": "선택한 항목들의 색이 서로 다릅니다."
+   },
+   "mixedIcons": {
+    "en": "The selected items use different icons.",
+    "text": "선택한 항목들의 아이콘이 서로 다릅니다."
+   },
+   "more": {
+    "en": "More",
+    "text": "기타"
+   },
+   "moreColors": {
+    "en": "More Colors",
+    "text": "기타 색"
+   },
+   "moreIcons": {
+    "en": "More Icons",
+    "text": "기타 아이콘"
+   },
+   "resetColor": {
+    "en": "Reset Color to Default",
+    "text": "색을 기본값으로 재설정"
+   },
+   "resetIcon": {
+    "en": "Reset Icon to Default",
+    "text": "아이콘을 기본값으로 재설정"
+   },
+   "resetToDefault": {
+    "en": "Reset to Default",
+    "text": "기본값으로 재설정"
+   },
+   "saturationBrightness": {
+    "en": "Saturation and brightness",
+    "text": "채도 및 밝기"
+   },
+   "saturationBrightnessKeys": {
+    "en": "Left and Right change saturation; Up and Down change brightness. Hold Shift for larger steps.",
+    "text": "왼쪽 및 오른쪽 화살표는 채도를, 위쪽 및 아래쪽 화살표는 밝기를 바꿉니다. Shift 키를 누르고 있으면 더 크게 바뀝니다."
+   },
+   "saturationBrightnessValue": {
+    "en": "{0}% saturation, {1}% brightness",
+    "text": "채도 {0}%, 밝기 {1}%"
+   },
+   "searchIcons": {
+    "en": "Search icons",
+    "text": "아이콘 검색"
+   },
+   "searchIconsOrEmoji": {
+    "en": "Search icons or enter an emoji",
+    "text": "아이콘을 검색하거나 이모지 입력"
+   }
+  },
+  "vs/workbench/browser/appearanceCustomization/appearanceEditor": {
+   "appearanceEditor.nameAriaWithHelp": {
+    "en": "{0}, use {1} for accessibility help",
+    "text": "{0}, 접근성 도움말을 보려면 {1} 사용"
+   },
+   "appearanceEditor.save": {
+    "en": "Save",
+    "text": "저장"
+   }
+  },
+  "vs/workbench/browser/appearanceCustomization/appearanceEditorWidget": {
+   "cancel": {
+    "en": "Cancel",
+    "text": "취소"
+   },
+   "name": {
+    "en": "Name",
+    "text": "이름"
+   },
+   "resetToDefault": {
+    "en": "Reset to Default",
+    "text": "기본값으로 재설정"
+   }
+  },
+  "vs/workbench/browser/managementModal/managementModal": {
+   "managementModal.actionsColumn": {
+    "en": "Actions",
+    "text": "작업"
+   },
+   "managementModal.closeDetails": {
+    "en": "Close Details",
+    "text": "세부 정보 닫기"
+   },
+   "managementModal.closePanel": {
+    "en": "Close Details",
+    "text": "세부 정보 닫기"
+   },
+   "managementModal.detailsContent": {
+    "en": "{0} content",
+    "text": "{0} 콘텐츠"
+   },
+   "managementModal.facetFilter": {
+    "en": "Filter: {0}",
+    "text": "필터: {0}"
+   },
+   "managementModal.help.details": {
+    "en": "Enter opens the focused row's details beside the table, and Shift+F10 opens its context menu, which offers the same actions as the row's buttons. {0} closes a form first, then the details, then the modal.",
+    "text": "Enter 키는 포커스가 있는 행의 세부 정보를 표 옆에 열고, Shift+F10은 행의 단추와 같은 작업이 있는 상황에 맞는 메뉴를 엽니다. {0}은(는) 양식, 세부 정보, 모달 순으로 닫습니다."
+   },
+   "managementModal.help.keyboard": {
+    "en": "Use Tab and Shift+Tab to move between the navigation, the filters, search, the page actions, the column headers and the table. In the column headers, use Left and Right Arrow to move between columns, and Enter or Space to sort by one; choose it again to reverse the order. Use Down Arrow from search or a column header to enter the table, then Up and Down Arrow to move between rows.",
+    "text": "Tab 및 Shift+Tab 키로 탐색, 필터, 검색, 페이지 작업, 열 머리글, 표 사이를 이동합니다. 열 머리글에서는 왼쪽 및 오른쪽 화살표로 열 사이를 이동하고, Enter 또는 스페이스바로 해당 열을 기준으로 정렬합니다. 다시 선택하면 순서가 반대로 바뀝니다. 검색이나 열 머리글에서 아래쪽 화살표를 누르면 표로 들어가고, 위쪽 및 아래쪽 화살표로 행 사이를 이동합니다."
+   },
+   "managementModal.sortBy": {
+    "en": "Sort by {0}, {1}",
+    "text": "{0} 기준 정렬, {1}"
+   },
+   "managementModal.sortChanged": {
+    "en": "Sorted by {0}, {1}.",
+    "text": "{0} 기준으로 정렬됨, {1}."
+   },
+   "managementModal.sortedBy": {
+    "en": "Sorted by {0}, {1}. Select to sort {2}.",
+    "text": "{0} 기준으로 정렬됨, {1}. 선택하면 {2} 정렬합니다."
+   }
+  },
+  "vs/workbench/browser/parts/editor/modalEditorPart": {
+   "modalEditorTabActions": {
+    "en": "Tab actions",
+    "text": "탭 작업"
+   },
+   "modalEditorTabs": {
+    "en": "Editors",
+    "text": "편집기"
+   }
+  },
+  "vs/workbench/browser/parts/paneCompositePart": {
+   "titleWithBadge": {
+    "en": "{0}, {1}",
+    "text": "{0}, {1}"
+   }
+  },
+  "vs/workbench/browser/parts/titlebar/commandCenterLabel": {
+   "label.folderLocationTooltip": {
+    "en": "{0} (alternate location of '{1}')",
+    "text": "{0}('{1}'의 대체 위치)"
+   },
+   "label.folderLocationTooltipWithDescription": {
+    "en": "{0} (alternate location of '{1}')\n{2}",
+    "text": "{0}('{1}'의 대체 위치)\n{2}"
+   },
+   "label.withFolderLocation": {
+    "en": "{0}, Folder Location, {1}",
+    "text": "{0}, 폴더 위치, {1}"
+   }
+  },
+  "vs/workbench/browser/parts/titlebar/windowTitle": {
+   "commandCenterWorkspace": {
+    "en": "{0} (Workspace)",
+    "text": "{0}(작업 영역)"
+   }
+  },
+  "vs/workbench/browser/parts/views/viewNotification": {
+   "dismissViewNotification": {
+    "en": "Dismiss",
+    "text": "해제"
+   }
+  },
+  "vs/workbench/browser/parts/views/viewPane": {
+   "viewTitleWithBadge": {
+    "en": "{0}, {1}",
+    "text": "{0}, {1}"
+   }
+  },
+  "vs/workbench/browser/workbench.contribution": {
+   "appearanceCustomization.enabled": {
+    "en": "Controls whether session groups and terminals use combined color and icon customization controls, in place of their separate color and icon pickers.",
+    "text": "세션 그룹과 터미널에서 별도의 색 선택기와 아이콘 선택기 대신 색과 아이콘을 함께 사용자 지정하는 컨트롤을 사용할지 여부를 제어합니다."
+   },
+   "dragToOpenWindowModifier": {
+    "en": "Controls if editors can be dragged out of the window to open them in a new window. Press and hold the `{0}` key while dragging to toggle this dynamically.",
+    "text": "편집기를 창 밖으로 끌어 새 창에서 열 수 있는지 여부를 제어합니다. 끄는 동안 `{0}` 키를 누르고 있으면 동적으로 전환됩니다."
+   },
+   "enablePreviewFromQuickOpenMac": {
+    "en": "Controls whether editors opened from Quick Open show as preview editors. Preview editors do not stay open, and are reused until explicitly set to be kept open (via double-click or editing). When enabled, hold Cmd before selection to open an editor as a non-preview. This value is ignored when {0} is not set to {1}.",
+    "text": "빠른 열기에서 연 편집기를 미리 보기 편집기로 표시할지 여부를 제어합니다. 미리 보기 편집기는 계속 열려 있지 않으며, 명시적으로 열어 두도록 설정할 때까지(두 번 클릭 또는 편집) 다시 사용됩니다. 사용하도록 설정한 경우 선택하기 전에 Cmd 키를 누르고 있으면 미리 보기가 아닌 편집기로 열립니다. {0}이(가) {1}(으)로 설정되지 않은 경우 이 값은 무시됩니다."
+   },
+   "openLinksInModalOnMiddleClick": {
+    "en": "Controls whether middle-clicking a link in chat or the Markdown editor opens the target in a modal editor overlay.",
+    "text": "채팅이나 Markdown 편집기에서 링크를 가운데 단추로 클릭하면 대상을 모달 편집기 오버레이에서 열지 여부를 제어합니다."
+   }
+  },
+  "vs/workbench/common/appearanceCustomization/appearanceValue": {
+   "appearanceColor.black": {
+    "en": "Black",
+    "text": "검정"
+   },
+   "appearanceColor.blue": {
+    "en": "Blue",
+    "text": "파랑"
+   },
+   "appearanceColor.cyan": {
+    "en": "Cyan",
+    "text": "청록"
+   },
+   "appearanceColor.darkBlue": {
+    "en": "Dark Blue",
+    "text": "진한 파랑"
+   },
+   "appearanceColor.darkCyan": {
+    "en": "Dark Cyan",
+    "text": "진한 청록"
+   },
+   "appearanceColor.darkGreen": {
+    "en": "Dark Green",
+    "text": "진한 녹색"
+   },
+   "appearanceColor.darkMagenta": {
+    "en": "Dark Magenta",
+    "text": "진한 자홍"
+   },
+   "appearanceColor.darkRed": {
+    "en": "Dark Red",
+    "text": "진한 빨강"
+   },
+   "appearanceColor.darkYellow": {
+    "en": "Dark Yellow",
+    "text": "진한 노랑"
+   },
+   "appearanceColor.gray": {
+    "en": "Gray",
+    "text": "회색"
+   },
+   "appearanceColor.green": {
+    "en": "Green",
+    "text": "녹색"
+   },
+   "appearanceColor.lightGray": {
+    "en": "Light Gray",
+    "text": "연한 회색"
+   },
+   "appearanceColor.magenta": {
+    "en": "Magenta",
+    "text": "자홍"
+   },
+   "appearanceColor.red": {
+    "en": "Red",
+    "text": "빨강"
+   },
+   "appearanceColor.white": {
+    "en": "White",
+    "text": "흰색"
+   },
+   "appearanceColor.yellow": {
+    "en": "Yellow",
+    "text": "노랑"
+   }
+  },
+  "vs/workbench/common/contextkeys": {
+   "editorPartModalCanMaximize": {
+    "en": "Whether the modal editor can be maximized",
+    "text": "모달 편집기를 최대화할 수 있는지 여부"
+   },
+   "editorTitleContextEditorId": {
+    "en": "The identifier of the editor whose tab context menu is being shown",
+    "text": "탭 상황에 맞는 메뉴가 표시된 편집기의 식별자"
+   },
+   "isEditContextSupported": {
+    "en": "Whether the browser supports the EditContext API",
+    "text": "브라우저가 EditContext API를 지원하는지 여부"
+   },
+   "workbenchMode": {
+    "en": "The mode of the window, either 'editor' (the editor experience) or 'agents' (the agents experience)",
+    "text": "창의 모드로, 'editor'(편집기 환경) 또는 'agents'(에이전트 환경)입니다."
+   },
+   "workbenchScope": {
+    "en": "The scope of the window, either 'workspace' (its own folders and their sessions) or 'all' (all sessions, with folders following the focused session)",
+    "text": "창의 범위로, 'workspace'(창 자체의 폴더와 해당 세션) 또는 'all'(모든 세션, 폴더는 포커스가 있는 세션을 따름)입니다."
+   }
+  },
+  "vs/workbench/common/dialogs": {
+   "aboutRemoteConnectionAttachedContainer": {
+    "en": "Attached Container",
+    "text": "연결된 컨테이너"
+   },
+   "aboutRemoteConnectionCodespaces": {
+    "en": "Codespaces",
+    "text": "Codespaces"
+   },
+   "aboutRemoteConnectionDevContainer": {
+    "en": "Dev Container",
+    "text": "개발 컨테이너"
+   },
+   "aboutRemoteConnectionOther": {
+    "en": "Other",
+    "text": "기타"
+   },
+   "aboutRemoteConnectionSSH": {
+    "en": "SSH",
+    "text": "SSH"
+   },
+   "aboutRemoteConnectionTunnel": {
+    "en": "Tunnel",
+    "text": "터널"
+   },
+   "aboutRemoteConnectionType": {
+    "en": "Remote connection: {0}",
+    "text": "원격 연결: {0}"
+   },
+   "aboutRemoteConnectionWSL": {
+    "en": "WSL",
+    "text": "WSL"
+   },
+   "aboutRemoteOS": {
+    "en": "Remote OS: {0}",
+    "text": "원격 OS: {0}"
+   }
+  },
+  "vs/workbench/common/theme": {
+   "modernSideBarBackground": {
+    "en": "Background color of the primary and secondary side bar surfaces when the modern UI is enabled.",
+    "text": "최신 UI를 사용하도록 설정한 경우 기본 및 보조 사이드바 표면의 배경색입니다."
+   },
+   "modernSideBarBorder": {
+    "en": "Border color of the primary and secondary side bar surfaces when the modern UI is enabled.",
+    "text": "최신 UI를 사용하도록 설정한 경우 기본 및 보조 사이드바 표면의 테두리 색입니다."
+   },
+   "modernSideBarForeground": {
+    "en": "Foreground color of the primary and secondary side bar surfaces when the modern UI is enabled.",
+    "text": "최신 UI를 사용하도록 설정한 경우 기본 및 보조 사이드바 표면의 전경색입니다."
+   },
+   "panelTitleConnectedTabsBorder": {
+    "en": "Border color of connected panel tabs when the modern UI is enabled.",
+    "text": "최신 UI를 사용하도록 설정한 경우 연결된 패널 탭의 테두리 색입니다."
+   },
+   "sideBarTitleConnectedTabsBorder": {
+    "en": "Border color of connected tabs in the primary and secondary side bars when the modern UI is enabled.",
+    "text": "최신 UI를 사용하도록 설정한 경우 기본 및 보조 사이드바에 있는 연결된 탭의 테두리 색입니다."
+   }
+  },
+  "vs/workbench/contrib/accessibility/browser/accessibilityConfiguration": {
+   "verbosity.appearanceCustomization.description": {
+    "en": "Provide information about how to access accessibility help when the appearance customization flyout is focused.",
+    "text": "모양 사용자 지정 플라이아웃에 포커스가 있을 때 접근성 도움말에 액세스하는 방법을 알려 줍니다."
+   },
+   "verbosity.chatLevelUp": {
+    "en": "Provide information about how to access the Level Up with Copilot accessibility help menu when it is focused.",
+    "text": "Level Up with Copilot에 포커스가 있을 때 접근성 도움말 메뉴에 액세스하는 방법을 알려 줍니다."
+   },
+   "verbosity.chatPlanNudge": {
+    "en": "Provide information about how to access the Copilot plan suggestion accessibility help menu when a suggestion is focused.",
+    "text": "제안에 포커스가 있을 때 Copilot 플랜 제안의 접근성 도움말 메뉴에 액세스하는 방법을 알려 줍니다."
+   },
+   "verbosity.customizationsPanel": {
+    "en": "Provide information about how to access accessibility help when the MCP Servers panel of the Agents window is focused.",
+    "text": "에이전트 창의 MCP 서버 패널에 포커스가 있을 때 접근성 도움말에 액세스하는 방법을 알려 줍니다."
+   },
+   "verbosity.sessionDesktop": {
+    "en": "Provide information about how to access the accessibility help of the Desktop editor of a session when it is focused.",
+    "text": "세션의 데스크톱 편집기에 포커스가 있을 때 접근성 도움말에 액세스하는 방법을 알려 줍니다."
+   },
+   "verbosity.sessionPorts": {
+    "en": "Provide information about how to access the accessibility help of the forwarded ports of a session when they are focused.",
+    "text": "세션의 전달된 포트에 포커스가 있을 때 접근성 도움말에 액세스하는 방법을 알려 줍니다."
+   },
+   "verbosity.sessionWorkspaceEditor": {
+    "en": "Provide information about how to use the Workspace editor when it is focused.",
+    "text": "작업 영역 편집기에 포커스가 있을 때 사용 방법을 알려 줍니다."
+   }
+  },
+  "vs/workbench/contrib/accessibility/browser/editorAccessibilityHelp": {
+   "editor.groupKeyRepeat": {
+    "en": "For a second after the default shortcut Ctrl+K Ctrl+arrow (Cmd+K Cmd+arrow on macOS) focuses an editor group, or Ctrl+K arrow (Cmd+K arrow on macOS) moves one, Ctrl+arrow (Cmd+arrow on macOS) or an arrow alone, respectively, does so again in that arrow's direction, and each repeat restarts the second; a remapped shortcut does not start this.",
+    "text": "기본 바로 가기 키인 Ctrl+K Ctrl+화살표(macOS에서는 Cmd+K Cmd+화살표)로 편집기 그룹에 포커스를 두거나 Ctrl+K 화살표(macOS에서는 Cmd+K 화살표)로 그룹을 이동한 후 1초 동안, 각각 Ctrl+화살표(macOS에서는 Cmd+화살표) 또는 화살표만 누르면 해당 화살표 방향으로 같은 동작을 다시 하며, 반복할 때마다 1초가 다시 시작됩니다. 다시 매핑한 바로 가기 키에서는 시작되지 않습니다."
+   },
+   "editor.hideEmptyEditorHint": {
+    "en": "In an empty editor, hide the empty editor hint for this file{0}.",
+    "text": "빈 편집기에서 이 파일의 빈 편집기 힌트를 숨깁니다{0}."
+   }
+  },
+  "vs/workbench/contrib/aiToolUsage/browser/aiToolUsage.contribution": {
+   "showAiToolUsageProfile": {
+    "en": "Show AI Tool Usage Profile",
+    "text": "AI 도구 사용 프로필 표시"
+   }
+  },
+  "vs/workbench/contrib/aiToolUsage/browser/aiToolUsageService": {
+   "join.aiToolUsage": {
+    "en": "Saving AI tool usage",
+    "text": "AI 도구 사용량 저장 중"
+   }
+  },
+  "vs/workbench/contrib/browserView/electron-browser/features/browserTabManagementFeatures": {
+   "browser.duplicateTab": {
+    "en": "Duplicate Tab",
+    "text": "탭 복제"
+   }
+  },
+  "vs/workbench/contrib/codeEditor/browser/emptyTextEditorHint/emptyEditorHintActions": {
+   "emptyEditorHintActions.dismiss": {
+    "en": "dismiss",
+    "text": "해제"
+   },
+   "emptyEditorHintActions.dismissHover": {
+    "en": "Hide for this editor",
+    "text": "이 편집기에서 숨기기"
+   },
+   "emptyEditorHintActions.startTypingToDismiss": {
+    "en": "Start typing to {0}",
+    "text": "입력을 시작하여 {0}"
+   }
+  },
+  "vs/workbench/contrib/codeEditor/browser/emptyTextEditorHint/emptyTextEditorHintController": {
+   "emptyEditorHintVisible": {
+    "en": "Whether the empty editor hint is shown",
+    "text": "빈 편집기 힌트가 표시되는지 여부"
+   }
+  },
+  "vs/workbench/contrib/comments/browser/commentNode": {
+   "commentAvatarIcon": {
+    "en": "Icon for a comment author without an avatar.",
+    "text": "아바타가 없는 댓글 작성자의 아이콘입니다."
+   },
+   "commentBody.showLess": {
+    "en": "Show Less",
+    "text": "간단히 표시"
+   },
+   "commentBody.showMore": {
+    "en": "Show More",
+    "text": "자세히 표시"
+   }
+  },
+  "vs/workbench/contrib/comments/browser/commentThreadFloatingWidget": {
+   "commentThreadDefaultTitle": {
+    "en": "Discussion",
+    "text": "토론"
+   }
+  },
+  "vs/workbench/contrib/comments/browser/commentThreadHeader": {
+   "threadIcon": {
+    "en": "Icon for a comment thread.",
+    "text": "댓글 스레드의 아이콘입니다."
+   }
+  },
+  "vs/workbench/contrib/customEditor/browser/customEditorOutline": {
+   "customEditorOutline": {
+    "en": "Outline",
+    "text": "개요"
+   },
+   "symbolAriaLabel": {
+    "en": "{0}, {1}",
+    "text": "{0}, {1}"
+   }
+  },
+  "vs/workbench/contrib/customEditor/common/extensionPoint": {
+   "contributes.accessibilityHelpContent": {
+    "en": "When the accessibility help dialog is invoked in the custom editor, this content will be presented to the user as a markdown string. Keybindings will be resolved when provided in the format of <keybinding:commandId>. Requires the `contribAccessibilityHelpContent` API proposal.",
+    "text": "사용자 지정 편집기에서 접근성 도움말 대화 상자를 호출하면 이 콘텐츠가 Markdown 문자열로 사용자에게 표시됩니다. 키 바인딩은 <keybinding:commandId> 형식으로 제공하면 확인됩니다. `contribAccessibilityHelpContent` API 제안이 필요합니다."
+   },
+   "contributes.maxFileSize": {
+    "en": "Maximum size in bytes of files the custom editor is used for automatically. Larger files open in the text editor unless the user explicitly picks the custom editor with `Reopen Editor With`.",
+    "text": "사용자 지정 편집기를 자동으로 사용하는 파일의 최대 크기(바이트)입니다. 더 큰 파일은 사용자가 `Reopen Editor With`(으)로 사용자 지정 편집기를 직접 선택하지 않는 한 텍스트 편집기에서 열립니다."
+   },
+   "contributes.when": {
+    "en": "Condition which must be true to enable the custom editor. When it is false, the custom editor is not offered, and resources associated with it open in the text editor.",
+    "text": "사용자 지정 편집기를 사용하도록 설정하려면 참이어야 하는 조건입니다. 거짓이면 사용자 지정 편집기가 제공되지 않으며, 연결된 리소스는 텍스트 편집기에서 열립니다."
+   }
+  },
+  "vs/workbench/contrib/extensions/browser/extensionsViewlet": {
+   "click show notification": {
+    "en": "{0}. Click to Show",
+    "text": "{0}. 클릭하여 표시"
+   }
+  },
+  "vs/workbench/contrib/imageCarousel/browser/imageCarouselCommand": {
+   "imageCarousel.title": {
+    "en": "Images Preview",
+    "text": "이미지 미리 보기"
+   }
+  },
+  "vs/workbench/contrib/imageCarousel/common/imageCarouselConfiguration": {
+   "imageCarousel.chat.enabled": {
+    "en": "Controls whether clicking an image attachment in chat opens the Images Preview viewer.",
+    "text": "채팅에서 이미지 첨부 파일을 클릭하면 이미지 미리 보기 뷰어를 열지 여부를 제어합니다."
+   },
+   "imageCarousel.explorerContextMenu.enabled": {
+    "en": "Controls whether the **Open in Images Preview** option appears in the Explorer context menu.",
+    "text": "탐색기 상황에 맞는 메뉴에 **이미지 미리 보기에서 열기** 옵션을 표시할지 여부를 제어합니다."
+   },
+   "imageCarouselConfigurationTitle": {
+    "en": "Images Preview",
+    "text": "이미지 미리 보기"
+   }
+  },
+  "vs/workbench/contrib/multiDiffEditor/browser/actions": {
+   "resizeAllDiffsTogether": {
+    "en": "Resize All Diffs Together",
+    "text": "모든 Diff 크기 함께 조정"
+   }
+  },
+  "vs/workbench/contrib/multiDiffEditor/browser/multiDiffEditorAccessibilityHelp": {
+   "multiDiffEditor.fileListHelp.structuralChanges": {
+    "en": "Use the Right Arrow key to expand a file and list the symbols that changed in it, and press Enter on a symbol to reveal it in the diff.",
+    "text": "오른쪽 화살표 키로 파일을 펼쳐 변경된 기호를 나열하고, 기호에서 Enter 키를 누르면 diff에서 해당 기호가 표시됩니다."
+   }
+  },
+  "vs/workbench/contrib/namedLayouts/browser/layoutSettingsFileSystemProvider": {
+   "layoutSettingsDelete": {
+    "en": "The settings of a layout are deleted with the layout.",
+    "text": "레이아웃의 설정은 레이아웃과 함께 삭제됩니다."
+   },
+   "layoutSettingsFolder": {
+    "en": "The resource is a folder.",
+    "text": "리소스가 폴더입니다."
+   },
+   "layoutSettingsNotFound": {
+    "en": "The layout does not exist.",
+    "text": "레이아웃이 없습니다."
+   },
+   "layoutSettingsRename": {
+    "en": "The settings of a layout cannot be moved.",
+    "text": "레이아웃의 설정은 이동할 수 없습니다."
+   }
+  },
+  "vs/workbench/contrib/namedLayouts/browser/namedLayouts": {
+   "activeNamedLayout": {
+    "en": "The identifier of the active layout.",
+    "text": "활성 레이아웃의 식별자입니다."
+   },
+   "hasNamedLayouts": {
+    "en": "Whether there are named layouts besides the default layout.",
+    "text": "기본 레이아웃 외에 명명된 레이아웃이 있는지 여부입니다."
+   }
+  },
+  "vs/workbench/contrib/namedLayouts/browser/namedLayouts.contribution": {
+   "activeLayout": {
+    "en": "Active",
+    "text": "활성"
+   },
+   "activeLayoutControl": {
+    "en": "Layout: {0}",
+    "text": "레이아웃: {0}"
+   },
+   "createdLayout": {
+    "en": "Created layout {0} and switched to it.",
+    "text": "레이아웃 {0}을(를) 만들고 전환했습니다."
+   },
+   "customizeLayout": {
+    "en": "Customize Layout...",
+    "text": "레이아웃 사용자 지정..."
+   },
+   "deleteActiveLayoutDetail": {
+    "en": "It is the active layout, so the window switches to the default layout.",
+    "text": "활성 레이아웃이므로 창이 기본 레이아웃으로 전환됩니다."
+   },
+   "deletedLayout": {
+    "en": "Deleted layout {0}.",
+    "text": "레이아웃 {0}을(를) 삭제했습니다."
+   },
+   "deleteLayout": {
+    "en": "Delete Layout...",
+    "text": "레이아웃 삭제..."
+   },
+   "deleteLayoutButton": {
+    "en": "&&Delete",
+    "text": "삭제(&&D)"
+   },
+   "deleteLayoutConfirmation": {
+    "en": "Do you want to delete the layout {0}?",
+    "text": "레이아웃 {0}을(를) 삭제하시겠습니까?"
+   },
+   "deleteLayoutPlaceholder": {
+    "en": "Select the layout to delete",
+    "text": "삭제할 레이아웃 선택"
+   },
+   "layoutControl": {
+    "en": "Layout",
+    "text": "레이아웃"
+   },
+   "layoutDensity": {
+    "en": "Layout Density",
+    "text": "레이아웃 밀도"
+   },
+   "layoutName": {
+    "en": "Layout name",
+    "text": "레이아웃 이름"
+   },
+   "layoutNameEmpty": {
+    "en": "Provide a name for the layout.",
+    "text": "레이아웃 이름을 입력하세요."
+   },
+   "layoutNameExists": {
+    "en": "A layout with the name {0} already exists.",
+    "text": "이름이 {0}인 레이아웃이 이미 있습니다."
+   },
+   "layoutNameIcon": {
+    "en": "A layout name can't contain icon syntax such as {0}.",
+    "text": "레이아웃 이름에는 {0} 같은 아이콘 구문을 사용할 수 없습니다."
+   },
+   "layoutNoLongerExists": {
+    "en": "The layout {0} no longer exists.",
+    "text": "레이아웃 {0}이(가) 더 이상 없습니다."
+   },
+   "namedLayouts.enabled": {
+    "en": "Controls whether the layout of a window can be saved as a named layout, and whether a window can switch between named layouts. A named layout contains the arrangement of the side bars, the panel and the editor groups, the views pinned to them, and the layout settings that it changes, such as whether editors show tabs. Changes made while a named layout is active are saved into that layout. While enabled, the layout control in the title bar is a single button with a menu of the layouts, in place of what `#workbench.layoutControl.type#` configures.",
+    "text": "창의 레이아웃을 명명된 레이아웃으로 저장하고 창에서 명명된 레이아웃 사이를 전환할 수 있는지 여부를 제어합니다. 명명된 레이아웃에는 사이드바, 패널 및 편집기 그룹의 배치, 여기에 고정된 보기, 그리고 편집기의 탭 표시 여부처럼 레이아웃이 변경하는 레이아웃 설정이 포함됩니다. 명명된 레이아웃이 활성 상태일 때 변경한 내용은 해당 레이아웃에 저장됩니다. 사용하도록 설정하면 제목 표시줄의 레이아웃 컨트롤이 `#workbench.layoutControl.type#`(으)로 구성한 항목 대신 레이아웃 메뉴가 있는 단추 하나로 바뀝니다."
+   },
+   "namedLayoutsIcon": {
+    "en": "Icon of the layout control in the title bar while named layouts are enabled.",
+    "text": "명명된 레이아웃을 사용하도록 설정한 동안 제목 표시줄에 있는 레이아웃 컨트롤의 아이콘입니다."
+   },
+   "newLayout": {
+    "en": "New Layout...",
+    "text": "새 레이아웃..."
+   },
+   "newLayout.description": {
+    "en": "Creates a named layout from the current layout of the window and makes it the active layout.",
+    "text": "창의 현재 레이아웃으로 명명된 레이아웃을 만들고 활성 레이아웃으로 설정합니다."
+   },
+   "newLayoutPrompt": {
+    "en": "Name of the new layout, created from the current layout of the window",
+    "text": "창의 현재 레이아웃으로 만드는 새 레이아웃의 이름"
+   },
+   "panel": {
+    "en": "Panel",
+    "text": "패널"
+   },
+   "primarySideBar": {
+    "en": "Primary Side Bar",
+    "text": "기본 사이드바"
+   },
+   "renamedLayout": {
+    "en": "Renamed layout {0} to {1}.",
+    "text": "레이아웃 {0}의 이름을 {1}(으)로 바꿨습니다."
+   },
+   "renameLayout": {
+    "en": "Rename Layout...",
+    "text": "레이아웃 이름 바꾸기..."
+   },
+   "renameLayoutPlaceholder": {
+    "en": "Select the layout to rename",
+    "text": "이름을 바꿀 레이아웃 선택"
+   },
+   "renameLayoutPrompt": {
+    "en": "New name of the layout {0}",
+    "text": "레이아웃 {0}의 새 이름"
+   },
+   "savedLayout": {
+    "en": "Saved layout {0}.",
+    "text": "레이아웃 {0}을(를) 저장했습니다."
+   },
+   "saveLayout": {
+    "en": "Save Layout",
+    "text": "레이아웃 저장"
+   },
+   "saveLayout.description": {
+    "en": "Saves the changes of the active layout right away. They are also saved periodically, and when the window switches to another layout or closes.",
+    "text": "활성 레이아웃의 변경 내용을 바로 저장합니다. 변경 내용은 주기적으로, 그리고 창이 다른 레이아웃으로 전환되거나 닫힐 때도 저장됩니다."
+   },
+   "secondarySideBar": {
+    "en": "Secondary Side Bar",
+    "text": "보조 사이드바"
+   },
+   "switchedLayout": {
+    "en": "Switched to layout {0}.",
+    "text": "레이아웃 {0}(으)로 전환했습니다."
+   },
+   "switchedToDefaultLayout": {
+    "en": "Switched to layout {0}.",
+    "text": "레이아웃 {0}(으)로 전환했습니다."
+   },
+   "switchLayout": {
+    "en": "Switch Layout...",
+    "text": "레이아웃 전환..."
+   },
+   "switchLayoutPlaceholder": {
+    "en": "Select the layout to switch to",
+    "text": "전환할 레이아웃 선택"
+   },
+   "switchToDefaultLayout": {
+    "en": "Switch to Default Layout",
+    "text": "기본 레이아웃으로 전환"
+   }
+  },
+  "vs/workbench/contrib/namedLayouts/browser/namedLayoutsService": {
+   "defaultLayout": {
+    "en": "Default",
+    "text": "기본값"
+   },
+   "unknownLayoutSettings": {
+    "en": "The layout does not exist.",
+    "text": "레이아웃이 없습니다."
+   }
+  },
+  "vs/workbench/contrib/notebook/browser/notebookAccessibleView": {
+   "notebook.accessibleView.cellOutputHeader": {
+    "en": "Cell {0} of {1}",
+    "text": "셀 {0}/{1}"
+   }
+  },
+  "vs/workbench/contrib/preferences/browser/preferencesRenderers": {
+   "layoutNotActive": {
+    "en": "The layout of this settings file is not active. Switch to the layout to change its settings here.",
+    "text": "이 설정 파일의 레이아웃이 활성 상태가 아닙니다. 여기에서 설정을 변경하려면 해당 레이아웃으로 전환하세요."
+   },
+   "unsupportedLayoutLanguageOverrideSetting": {
+    "en": "This setting cannot be applied because a layout cannot define language specific values.",
+    "text": "레이아웃은 언어별 값을 정의할 수 없으므로 이 설정을 적용할 수 없습니다."
+   },
+   "unsupportedLayoutSetting": {
+    "en": "This setting cannot be applied because a layout cannot define it.",
+    "text": "레이아웃이 정의할 수 없는 설정이므로 적용할 수 없습니다."
+   }
+  },
+  "vs/workbench/contrib/preferences/browser/preferencesWidgets": {
+   "layoutSettings": {
+    "en": "Layout",
+    "text": "레이아웃"
+   },
+   "layoutSettingsTooltip": {
+    "en": "Settings of the active layout {0}. They take precedence over user and workspace settings in this window.",
+    "text": "활성 레이아웃 {0}의 설정입니다. 이 창에서 사용자 및 작업 영역 설정보다 우선합니다."
+   },
+   "layoutSettingsWithName": {
+    "en": "Layout [{0}]",
+    "text": "레이아웃 [{0}]"
+   }
+  },
+  "vs/workbench/contrib/preferences/browser/settingsEditorSettingIndicators": {
+   "layout": {
+    "en": "Layout",
+    "text": "레이아웃"
+   },
+   "managedDefaultLabel": {
+    "en": "Organization default",
+    "text": "조직 기본값"
+   }
+  },
+  "vs/workbench/contrib/preferences/common/preferences": {
+   "hasWorkspaceSettings": {
+    "en": "Whether the window has workspace settings to open: those of its folder, or of its workspace, or in Agents mode of a folder mounted in it",
+    "text": "창에 열 수 있는 작업 영역 설정(폴더, 작업 영역 또는 에이전트 모드에서 탑재된 폴더의 설정)이 있는지 여부"
+   },
+   "openSettings2": {
+    "en": "Open Settings (UI)",
+    "text": "설정 열기(UI)"
+   }
+  },
+  "vs/workbench/contrib/remote/browser/portsTable": {
+   "portsLink.followLinkAlt": {
+    "en": "alt + click",
+    "text": "Alt+클릭"
+   },
+   "portsLink.followLinkAlt.mac": {
+    "en": "option + click",
+    "text": "Option+클릭"
+   },
+   "portsLink.followLinkCmd": {
+    "en": "cmd + click",
+    "text": "Cmd+클릭"
+   },
+   "portsLink.followLinkCtrl": {
+    "en": "ctrl + click",
+    "text": "Ctrl+클릭"
+   }
+  },
+  "vs/workbench/contrib/remoteTunnel/electron-browser/remoteTunnel.contribution": {
+   "signIn.github.button": {
+    "en": "&&Sign In",
+    "text": "로그인(&&S)"
+   },
+   "signIn.github.message": {
+    "en": "Sign in with GitHub to share this computer?",
+    "text": "이 컴퓨터를 공유하기 위해 GitHub로 로그인하시겠습니까?"
+   },
+   "signIn.github.otherAccount": {
+    "en": "Remote Tunnel Access wasn't turned on because you signed in with {0}. Sign in with the GitHub account that this computer is shared with as a GitHub environment.",
+    "text": "{0}(으)로 로그인했기 때문에 원격 터널 액세스가 켜지지 않았습니다. 이 컴퓨터를 GitHub 환경으로 공유하는 데 사용한 GitHub 계정으로 로그인하세요."
+   },
+   "signIn.github.permissions": {
+    "en": "Dev tunnels use your GitHub account so that only you can connect to this computer. You're signed in, but dev tunnels also need permission to read your email address and organizations. Your browser will open for you to allow this.",
+    "text": "개발 터널은 본인만 이 컴퓨터에 연결할 수 있도록 GitHub 계정을 사용합니다. 로그인되어 있지만 개발 터널에는 이메일 주소와 조직을 읽을 권한도 필요합니다. 이를 허용할 수 있도록 브라우저가 열립니다."
+   },
+   "signIn.github.rejected": {
+    "en": "Dev tunnels use your GitHub account so that only you can connect to this computer. Your current sign-in no longer works for dev tunnels, so your browser will open for you to sign in again.",
+    "text": "개발 터널은 본인만 이 컴퓨터에 연결할 수 있도록 GitHub 계정을 사용합니다. 현재 로그인은 더 이상 개발 터널에서 작동하지 않으므로, 다시 로그인할 수 있도록 브라우저가 열립니다."
+   },
+   "signIn.github.signIn": {
+    "en": "Dev tunnels use your GitHub account so that only you can connect to this computer. Your browser will open for you to sign in.",
+    "text": "개발 터널은 본인만 이 컴퓨터에 연결할 수 있도록 GitHub 계정을 사용합니다. 로그인할 수 있도록 브라우저가 열립니다."
+   },
+   "startTunnel.sharingChanged": {
+    "en": "Remote Tunnel Access wasn't turned on because the way this computer is shared changed in the meantime. Try again.",
+    "text": "그동안 이 컴퓨터의 공유 방식이 변경되어 원격 터널 액세스가 켜지지 않았습니다. 다시 시도하세요."
+   },
+   "turnOn.gitHubEnvironmentPending": {
+    "en": "Remote Tunnel Access wasn't turned on because sharing this computer as a GitHub environment hasn't finished. Try again once it is shared.",
+    "text": "이 컴퓨터를 GitHub 환경으로 공유하는 작업이 끝나지 않아 원격 터널 액세스가 켜지지 않았습니다. 공유된 후 다시 시도하세요."
+   }
+  },
+  "vs/workbench/contrib/scm/browser/scmAccessibilityHelp": {
+   "scm-graph-structural": {
+    "en": " - When \"Show Structural Diff\" is enabled in the Source Control view, files of a history item with a structural diff provider can be expanded with the right arrow key to show changed symbols. Press Enter on a changed symbol to open the file diff of the history item at that symbol.",
+    "text": " - 소스 제어 보기에서 \"구조적 Diff 표시\"를 사용하도록 설정하면 구조적 diff 공급자가 있는 기록 항목의 파일을 오른쪽 화살표 키로 펼쳐 변경된 기호를 볼 수 있습니다. 변경된 기호에서 Enter 키를 누르면 기록 항목의 파일 diff가 해당 기호 위치에서 열립니다."
+   }
+  },
+  "vs/workbench/contrib/search/browser/anythingQuickAccess": {
+   "anythingNoResultsAction": {
+    "en": "{0}: {1}",
+    "text": "{0}: {1}"
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/changesBaseBranchPicker": {
+   "changesBaseBranchPicker.currentBaseGroup": {
+    "en": "Current Base",
+    "text": "현재 기준"
+   },
+   "changesBaseBranchPicker.defaultBranchGroup": {
+    "en": "Default Branch",
+    "text": "기본 분기"
+   },
+   "changesBaseBranchPicker.filter": {
+    "en": "Filter branches...",
+    "text": "분기 필터링..."
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/changesEditorActions": {
+   "agentSessions.changes.collapseUnchangedRegions": {
+    "en": "Collapse Unchanged Regions",
+    "text": "변경되지 않은 영역 축소"
+   },
+   "agentSessions.changes.expandFullFile": {
+    "en": "Expand Full File",
+    "text": "전체 파일 펼치기"
+   },
+   "agentSessions.changes.openFile": {
+    "en": "Open File",
+    "text": "파일 열기"
+   },
+   "agentSessions.collapseAllDiffs": {
+    "en": "Collapse All Diffs",
+    "text": "모든 Diff 축소"
+   },
+   "agentSessions.diffEditorWordWrap": {
+    "en": "Word Wrap",
+    "text": "자동 줄 바꿈"
+   },
+   "agentSessions.expandAllDiffs": {
+    "en": "Expand All Diffs",
+    "text": "모든 Diff 펼치기"
+   },
+   "changes": {
+    "en": "Changes",
+    "text": "변경 내용"
+   },
+   "changeset.viewed": {
+    "en": "Viewed",
+    "text": "확인함"
+   },
+   "diffView": {
+    "en": "Diff View",
+    "text": "Diff 보기"
+   },
+   "diffView.automaticInline": {
+    "en": "Automatic (Currently Inline)",
+    "text": "자동(현재 인라인)"
+   },
+   "diffView.automaticSideBySide": {
+    "en": "Automatic (Currently Side by Side)",
+    "text": "자동(현재 나란히)"
+   },
+   "diffView.inline": {
+    "en": "Inline",
+    "text": "인라인"
+   },
+   "diffView.inlineTemporary": {
+    "en": "Inline (Temporary)",
+    "text": "인라인(임시)"
+   },
+   "diffView.sideBySide": {
+    "en": "Side by Side",
+    "text": "나란히"
+   },
+   "fileListPositionLeft": {
+    "en": "Left",
+    "text": "왼쪽"
+   },
+   "fileListPositionRight": {
+    "en": "Right",
+    "text": "오른쪽"
+   },
+   "fileListViewAsList": {
+    "en": "View as List",
+    "text": "목록으로 보기"
+   },
+   "fileListViewAsTree": {
+    "en": "View as Tree",
+    "text": "트리로 보기"
+   },
+   "filesViewAndPosition": {
+    "en": "Files View & Position",
+    "text": "파일 보기 및 위치"
+   },
+   "sessionChangesetOperations": {
+    "en": "The changeset operations that the changes of the session show.",
+    "text": "세션의 변경 내용에 표시되는 변경 집합 작업입니다."
+   },
+   "sessionEnabledChangesetOperations": {
+    "en": "The changeset operations that the changes of the session show and that are enabled.",
+    "text": "세션의 변경 내용에 표시되며 사용하도록 설정된 변경 집합 작업입니다."
+   },
+   "sessions.diffEditor.wordWrap": {
+    "en": "Controls how diff editors in the Agents window and the Changes editor of sessions wrap lines.",
+    "text": "에이전트 창의 diff 편집기와 세션의 변경 내용 편집기에서 줄을 바꾸는 방식을 제어합니다."
+   },
+   "sessions.diffEditor.wordWrap.inherit": {
+    "en": "Lines will wrap according to the {0} setting.",
+    "text": "{0} 설정에 따라 줄이 바뀝니다."
+   },
+   "sessions.diffEditor.wordWrap.off": {
+    "en": "Lines will never wrap.",
+    "text": "줄이 바뀌지 않습니다."
+   },
+   "sessions.diffEditor.wordWrap.on": {
+    "en": "Lines will wrap at the viewport width.",
+    "text": "뷰포트 너비에서 줄이 바뀝니다."
+   },
+   "toggleFileList": {
+    "en": "Toggle Files",
+    "text": "파일 표시/숨기기"
+   },
+   "togglePreferredDiffView": {
+    "en": "Toggle Preferred Diff View",
+    "text": "기본 설정 Diff 보기 전환"
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/changesRepositoryPicker": {
+   "changesRepositoryPicker": {
+    "en": "Repository",
+    "text": "리포지토리"
+   },
+   "changesRepositoryPicker.all": {
+    "en": "All Repositories",
+    "text": "모든 리포지토리"
+   },
+   "changesRepositoryPicker.ariaLabel": {
+    "en": "Repository: {0}",
+    "text": "리포지토리: {0}"
+   },
+   "changesRepositoryPicker.failure": {
+    "en": "Its changes could not be loaded: {0}",
+    "text": "변경 내용을 로드할 수 없습니다. {0}"
+   },
+   "changesRepositoryPicker.failureDetail": {
+    "en": "{0} · {1}",
+    "text": "{0} · {1}"
+   },
+   "changesRepositoryPicker.tooltip": {
+    "en": "Showing the changes of {0}",
+    "text": "{0}의 변경 내용 표시 중"
+   },
+   "changesRepositoryPicker.tooltipAll": {
+    "en": "Showing the changes of all repositories",
+    "text": "모든 리포지토리의 변경 내용 표시 중"
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/changesView": {
+   "changesFileInFolderAria": {
+    "en": "{0}, {1}",
+    "text": "{0}, {1}"
+   },
+   "changesOutsideRepositories": {
+    "en": "Other Changes",
+    "text": "기타 변경 내용"
+   },
+   "changesRepositoryFailedAria": {
+    "en": "{0}, its changes could not be loaded: {1}",
+    "text": "{0}, 변경 내용을 로드할 수 없음: {1}"
+   },
+   "changesView.picker.changeBaseBranch": {
+    "en": "Change Base Branch...",
+    "text": "기준 분기 변경..."
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/changesViewRenderer": {
+   "changesSection.files": {
+    "en": "{0}, {1} files",
+    "text": "{0}, 파일 {1}개"
+   },
+   "changesSection.oneFile": {
+    "en": "{0}, 1 file",
+    "text": "{0}, 파일 1개"
+   },
+   "changesTestFilesSection": {
+    "en": "Test Files",
+    "text": "테스트 파일"
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/changesViewService": {
+   "changesHasRepositories": {
+    "en": "Whether the changes of the chat are in several repositories",
+    "text": "채팅의 변경 내용이 여러 리포지토리에 있는지 여부"
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/createPullRequestContextView": {
+   "createPR.signIn": {
+    "en": "Sign In",
+    "text": "로그인"
+   }
+  },
+  "vs/workbench/contrib/sessionChanges/browser/createPullRequestWidget": {
+   "createPR.signIn": {
+    "en": "Sign In",
+    "text": "로그인"
+   },
+   "createPR.signInFailed": {
+    "en": "Could not sign in: {0}",
+    "text": "로그인할 수 없음: {0}"
+   }
+  },
+  "vs/workbench/contrib/terminal/browser/terminal.contribution": {
+   "appearanceEditor": {
+    "en": "Appearance Editor",
+    "text": "모양 편집기"
+   }
+  },
+  "vs/workbench/contrib/terminal/browser/terminalActions": {
+   "editTerminalTab": {
+    "en": "Edit Tab...",
+    "text": "탭 편집..."
+   },
+   "editTerminalTabTitle": {
+    "en": "Edit Terminal Tab",
+    "text": "터미널 탭 편집"
+   },
+   "terminalMixedNames": {
+    "en": "Multiple names",
+    "text": "여러 이름"
+   },
+   "terminalNameAria": {
+    "en": "Terminal Name",
+    "text": "터미널 이름"
+   },
+   "terminalNamePlaceholder": {
+    "en": "Terminal name",
+    "text": "터미널 이름"
+   }
+  },
+  "vs/workbench/contrib/terminalContrib/accessibility/browser/terminalAccessibilityHelp": {
+   "customizeCombined": {
+    "en": "A terminal tab's Synapse context menu has an Appearance item. Right Arrow or Enter on it opens a Color row and an Icon row beside the menu; Up and Down Arrow move between the rows and Left and Right Arrow within a row. Choices apply immediately. Each row ends with Reset to Default, which clears only that property, and the Icon row with More Icons, which shows a searchable icon grid. Escape returns to the menu. Use Rename... on a focused tab<keybinding:{0}> to change the name. Native menu items and the Terminal: Change Color and Terminal: Change Icon commands open the same choices on their own, and Escape closes them.",
+    "text": "터미널 탭의 Synapse 상황에 맞는 메뉴에는 '모양' 항목이 있습니다. 이 항목에서 오른쪽 화살표 또는 Enter 키를 누르면 메뉴 옆에 색 행과 아이콘 행이 열립니다. 위쪽 및 아래쪽 화살표로 행 사이를, 왼쪽 및 오른쪽 화살표로 행 안을 이동합니다. 선택 항목은 바로 적용됩니다. 각 행의 끝에는 해당 속성만 지우는 '기본값으로 재설정'이 있고, 아이콘 행의 끝에는 검색 가능한 아이콘 그리드를 표시하는 '기타 아이콘'이 있습니다. Escape 키를 누르면 메뉴로 돌아갑니다. 이름을 변경하려면 포커스가 있는 탭에서 '이름 바꾸기...'<keybinding:{0}>을(를) 사용합니다. 기본 메뉴 항목과 '터미널: 색 변경' 및 '터미널: 아이콘 변경' 명령은 같은 선택 항목을 단독으로 열며, Escape 키로 닫습니다."
+   }
+  },
+  "vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent": {
+   "getting-started-copilot-icon": {
+    "en": "Icon used for the Copilot category of welcome page",
+    "text": "시작 페이지의 Copilot 범주에 사용되는 아이콘"
+   },
+   "gettingStarted.copilotLevelUp.advanced": {
+    "en": "Advanced",
+    "text": "고급"
+   },
+   "gettingStarted.copilotLevelUp.beginner": {
+    "en": "Beginner",
+    "text": "초급"
+   },
+   "gettingStarted.copilotLevelUp.description": {
+    "en": "Techniques for working with agents",
+    "text": "에이전트와 함께 작업하는 방법"
+   },
+   "gettingStarted.copilotLevelUp.intermediate": {
+    "en": "Intermediate",
+    "text": "중급"
+   },
+   "gettingStarted.copilotLevelUp.title": {
+    "en": "Get More Out of Copilot",
+    "text": "Copilot 더 잘 활용하기"
+   }
+  },
+  "vs/workbench/contrib/welcomeOnboarding/browser/onboardingVariationA": {
+   "onboarding.signIn.copilotService.subtitle": {
+    "en": "Your Microsoft account can use more than one Copilot service.",
+    "text": "Microsoft 계정으로 둘 이상의 Copilot 서비스를 사용할 수 있습니다."
+   }
+  },
+  "vs/workbench/contrib/workspace/browser/workspace.contribution": {
+   "resourcesTrustFoldersDetails": {
+    "en": "You are trying to open untrusted folders. Do you trust the authors of this content?",
+    "text": "신뢰할 수 없는 폴더를 열려고 합니다. 이 콘텐츠의 작성자를 신뢰하시나요?"
+   },
+   "resourcesTrustFoldersMessage": {
+    "en": "Do you trust the authors of the files in these folders?",
+    "text": "이 폴더에 있는 파일의 작성자를 신뢰하시나요?"
+   },
+   "resourcesTrustFoldersRemoteEnvironment": {
+    "en": "These folders are hosted on the remote agent environment {0}.",
+    "text": "이 폴더는 원격 에이전트 환경 {0}에서 호스트됩니다."
+   },
+   "resourcesTrustFoldersRemoteScope": {
+    "en": "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in these folders on {1}. It does not change any trust settings on the remote environment.",
+    "text": "결정은 이 컴퓨터의 {0}에 저장되며, 에이전트 세션이 {1}에 있는 이 폴더에서 읽기, 수정 및 명령 실행을 할 수 있게 합니다. 원격 환경의 신뢰 설정은 변경되지 않습니다."
+   },
+   "resourcesTrustFoldersUnnamedRemoteEnvironment": {
+    "en": "These folders are hosted on a remote agent environment.",
+    "text": "이 폴더는 원격 에이전트 환경에서 호스트됩니다."
+   },
+   "resourcesTrustFoldersUnnamedRemoteScope": {
+    "en": "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in these folders. It does not change any trust settings on the remote environment.",
+    "text": "결정은 이 컴퓨터의 {0}에 저장되며, 에이전트 세션이 이 폴더에서 읽기, 수정 및 명령 실행을 할 수 있게 합니다. 원격 환경의 신뢰 설정은 변경되지 않습니다."
+   },
+   "resourcesTrustWorkspaceDetails": {
+    "en": "You are trying to open an untrusted workspace. Do you trust the authors of this content?",
+    "text": "신뢰할 수 없는 작업 영역을 열려고 합니다. 이 콘텐츠의 작성자를 신뢰하시나요?"
+   },
+   "resourcesTrustWorkspaceMessage": {
+    "en": "Do you trust the authors of the files in this workspace?",
+    "text": "이 작업 영역에 있는 파일의 작성자를 신뢰하시나요?"
+   },
+   "resourcesTrustWorkspaceRemoteEnvironment": {
+    "en": "This workspace is hosted on the remote agent environment {0}.",
+    "text": "이 작업 영역은 원격 에이전트 환경 {0}에서 호스트됩니다."
+   },
+   "resourcesTrustWorkspaceRemoteScope": {
+    "en": "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in this workspace on {1}. It does not change any trust settings on the remote environment.",
+    "text": "결정은 이 컴퓨터의 {0}에 저장되며, 에이전트 세션이 {1}에 있는 이 작업 영역에서 읽기, 수정 및 명령 실행을 할 수 있게 합니다. 원격 환경의 신뢰 설정은 변경되지 않습니다."
+   },
+   "resourcesTrustWorkspaceUnnamedRemoteEnvironment": {
+    "en": "This workspace is hosted on a remote agent environment.",
+    "text": "이 작업 영역은 원격 에이전트 환경에서 호스트됩니다."
+   },
+   "resourcesTrustWorkspaceUnnamedRemoteScope": {
+    "en": "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in this workspace. It does not change any trust settings on the remote environment.",
+    "text": "결정은 이 컴퓨터의 {0}에 저장되며, 에이전트 세션이 이 작업 영역에서 읽기, 수정 및 명령 실행을 할 수 있게 합니다. 원격 환경의 신뢰 설정은 변경되지 않습니다."
+   },
+   "sessionsWindowFoldersTrustNote": {
+    "en": "Trusting these folders will also mark them as trusted in {0}.",
+    "text": "이 폴더를 신뢰하면 {0}에서도 신뢰할 수 있는 폴더로 표시됩니다."
+   },
+   "trustFoldersResources": {
+    "en": "&&Trust Folders & Continue",
+    "text": "폴더 신뢰 및 계속(&&T)"
+   },
+   "trustWorkspaceResources": {
+    "en": "&&Trust Workspace & Continue",
+    "text": "작업 영역 신뢰 및 계속(&&T)"
+   }
+  },
+  "vs/workbench/contrib/workspaces/browser/folderLocationTitleBadge": {
+   "folderLocationTitleBadgeAria": {
+    "en": "Folder Location, {0}",
+    "text": "폴더 위치, {0}"
+   },
+   "folderLocationTitleBadgeTooltip": {
+    "en": "{0} (alternate location of '{1}')",
+    "text": "{0}('{1}'의 대체 위치)"
+   }
+  },
+  "vs/workbench/services/configuration/common/configurationEditing": {
+   "errorInvalidLayoutConfiguration": {
+    "en": "Unable to write {0} to Layout Settings because a layout cannot define it.",
+    "text": "레이아웃이 정의할 수 없으므로 레이아웃 설정에 {0}을(를) 쓸 수 없습니다."
+   },
+   "errorInvalidLayoutLanguageConfiguration": {
+    "en": "Unable to write to Layout Settings because a layout cannot define language specific values.",
+    "text": "레이아웃은 언어별 값을 정의할 수 없으므로 레이아웃 설정에 쓸 수 없습니다."
+   },
+   "errorInvalidLayoutSettings": {
+    "en": "Unable to write into layout settings. Please open the layout settings to correct errors/warnings in it and try again.",
+    "text": "레이아웃 설정에 쓸 수 없습니다. 레이아웃 설정을 열어 오류/경고를 수정한 후 다시 시도하세요."
+   },
+   "errorLayoutNotActive": {
+    "en": "Unable to write {0} to Layout Settings because the layout it was changed in is no longer active.",
+    "text": "{0}을(를) 변경한 레이아웃이 더 이상 활성 상태가 아니므로 레이아웃 설정에 쓸 수 없습니다."
+   },
+   "errorLayoutSettingsFileDirty": {
+    "en": "Unable to write into layout settings because the file has unsaved changes. Please save the layout settings file first and then try again.",
+    "text": "파일에 저장하지 않은 변경 내용이 있어 레이아웃 설정에 쓸 수 없습니다. 먼저 레이아웃 설정 파일을 저장한 후 다시 시도하세요."
+   },
+   "errorLayoutSettingsFileModifiedSince": {
+    "en": "Unable to write into layout settings because the content of the file is newer.",
+    "text": "파일의 콘텐츠가 더 최신이므로 레이아웃 설정에 쓸 수 없습니다."
+   },
+   "errorNoLayoutActive": {
+    "en": "Unable to write {0} to Layout Settings because no named layout is active.",
+    "text": "활성화된 명명된 레이아웃이 없으므로 레이아웃 설정에 {0}을(를) 쓸 수 없습니다."
+   },
+   "layoutTarget": {
+    "en": "Layout Settings",
+    "text": "레이아웃 설정"
+   }
+  },
+  "vs/workbench/services/editor/browser/editorResolverService": {
+   "editorResolver.largeFileFallback": {
+    "en": "Opened this file in the Text Editor because it is larger than {0}, the limit for the {1}. Use Reopen Editor With to open it in the {1} anyway.",
+    "text": "이 파일은 {1}의 제한인 {0}보다 커서 텍스트 편집기에서 열었습니다. 그래도 {1}에서 열려면 '다음으로 편집기 다시 열기'를 사용하세요."
+   }
+  },
+  "vs/workbench/services/extensions/common/abstractExtensionService": {
+   "drainExtensionLocks": {
+    "en": "Waiting for extensions to finish their work",
+    "text": "확장이 작업을 마칠 때까지 기다리는 중"
+   }
+  },
+  "vs/workbench/services/preferences/browser/preferencesService": {
+   "switchToNamedLayoutFirst": {
+    "en": "Switch to a named layout first to change layout settings.",
+    "text": "레이아웃 설정을 변경하려면 먼저 명명된 레이아웃으로 전환하세요."
+   }
+  },
+  "vs/workbench/services/themes/common/fileIconThemeSchema": {
+   "schema.iconMaskPath": {
+    "en": "The path to an image whose alpha channel is drawn over iconPath in the current text color. The path is relative to the icon set file. Can also be used without iconPath for a foreground-colored icon. When usesCurrentColor is enabled, iconPath is used as the full icon mask instead.",
+    "text": "알파 채널을 현재 텍스트 색으로 iconPath 위에 그리는 이미지의 경로입니다. 경로는 아이콘 세트 파일을 기준으로 합니다. iconPath 없이 사용하여 전경색 아이콘을 만들 수도 있습니다. usesCurrentColor를 사용하도록 설정하면 iconPath가 대신 전체 아이콘 마스크로 사용됩니다."
    }
   }
  }
