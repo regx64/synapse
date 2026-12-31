@@ -43,11 +43,12 @@ Current count: **6**:
   version info and the Windows installer take the publisher, copyright and
   URL from `product.json` instead of Microsoft's.
 - `0002-remove-builtin-copilot.patch` keeps the GitHub Copilot extension, the
-  Copilot CLI runtime and SDK packages (`@github/copilot*`, `@microsoft/copilot*` since
-  1.151) and the `copilot` CLI shim out of the desktop build, and makes `chat.disableAIFeatures` default to `true`, so the
-  Copilot chat setup and the agent host (which needs the SDK) stay off. The
-  server (`reh`) build still contains Copilot; Synapse does not ship a server
-  yet.
+  Copilot CLI runtime and SDK packages (`@github/copilot*`, and
+  `@microsoft/copilot*` in newer releases) and the `copilot` CLI shim out of
+  the desktop build, and makes `chat.disableAIFeatures` default to `true`, so
+  the Copilot chat setup and the agent host (which needs the SDK) stay off.
+  The server (`reh`) build still contains Copilot; Synapse does not ship a
+  server yet.
 - `0003-synapse-workbench.patch` adds what the redesigned UI needs from the
   workbench itself: agent status in the title bar, desktop notifications, the
   Synapse fonts, and hiding the agent column in a narrow window.
