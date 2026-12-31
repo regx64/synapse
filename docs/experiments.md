@@ -581,3 +581,121 @@ Run it again:
 npm run build
 node bench/edit-latency/run.mjs <clone>... --pairs 150 --edits 20 --out results.json
 ```
+
+## E7: held-out repositories (plan written before the runs)
+
+**Question.** E1 and E4 shaped the edit-time check: misses found there were
+fixed and the same pairs measured again, so their "0 needless, 0 missed" is
+measured on the data the check was tuned on. Does the check hold on
+repositories it has never seen?
+
+**Plan, fixed before any run.**
+
+- **Code frozen** at commit `0001afe` (synapse-core's `claims.ts`,
+  `conflicts.ts`, `symbols.ts` and `linediff.ts` as they are there). Whatever
+  E7 finds is reported as found; a fix made afterwards is measured on new
+  repositories, not on these.
+- **Repositories**, none in E1 or E4, cloned on 2026-12-20, two per language
+  the parser supports (one for Java): pallets/flask (`49943b5a9441`),
+  psf/black (`c518f0f3ee40`), axios/axios (`d0b4227ce75f`), vuejs/core
+  (`f6d7e14af7f5`), spf13/cobra (`7e347144575b`), gin-gonic/gin
+  (`fb80bbdcf8d2`), BurntSushi/ripgrep (`3e85c6c148fd`), tokio-rs/axum
+  (`b04b2988591c`), google/gson (`e44a74aa3147`).
+- **Method**: `bench/conflict-replay/replay.mjs` as in E1 (the latest 600
+  consecutive pairs each) and E4 (`--merges`, the latest 300 merges each,
+  `--max-files 1000`).
+- **Reported**: the same table as E1 and E4 for each mode, and every pair the
+  app's own check (*synapse*) gets wrong, with the reason.
+- **Pass**: the *synapse* check stops no more than 1% of the pairs git merges
+  cleanly needlessly, and misses no more than 1% of the collisions. Above
+  that, the E1/E4 numbers are not to be quoted without E7's next to them.
+
+**Results, consecutive commits** (run 2026-12-20, code at `0001afe`). 5,400
+pairs; 1,545 change a common file; 465 collide. Raw results:
+`bench/conflict-replay/results-e7-pairs.json`.
+
+| Rule | Stopped | Needless | Missed |
+| --- | ---: | ---: | ---: |
+| file | 1,545 | 1,080 | 0 |
+| symbol | 214 | 77 | 328 |
+| symbol+file | 1,290 | 867 | 42 |
+| line | 494 | 30 | 1 |
+| line+symbol | 563 | 98 | 0 |
+| line+merge | 467 | 5 | 3 |
+| **synapse** (the app's own check) | **463** | **1** | **3** |
+
+**Results, merges.** 892 merges (black and axum merge little by hand: 2 and
+13); 254 change a common file; 91 collide. Raw results:
+`bench/conflict-replay/results-e7-merges.json`.
+
+| Rule | Stopped | Needless | Missed |
+| --- | ---: | ---: | ---: |
+| file | 254 | 163 | 0 |
+| symbol | 76 | 29 | 44 |
+| symbol+file | 193 | 104 | 2 |
+| line | 116 | 25 | 0 |
+| line+symbol | 132 | 41 | 0 |
+| line+merge | 92 | 1 | 0 |
+| **synapse** (the app's own check) | **92** | **1** | **0** |
+
+- **Pass, but not zero.** Over both modes the app's check stopped 2 of 5,736
+  clean pairs needlessly (0.03%) and missed 3 of 556 collisions (0.5%), inside
+  the 1% the plan allowed. E1 and E4's "0 needless, 0 missed" did not carry
+  over exactly to code the check had not seen; quote them with these.
+- **The 3 misses** (vuejs/core 1, spf13/cobra 2) are all one shape: the
+  second commit changes lines the first commit *added* (it removes struct
+  fields the first added, adds the final newline to the last line the first
+  wrote, inserts into a block the first added). The check compares changed
+  lines in the base version, where those lines do not exist. Two agents that
+  start from the same base cannot edit lines only the other has written, so
+  this is mostly how consecutive-commit replay works rather than something
+  agents in separate worktrees do; it can happen after one agent takes over
+  or merges another's work.
+- **The 2 needless stops**: axios `package-lock.json`, where both sides delete
+  blocks of neighbouring lines and git still merges them; and a flask merge
+  across two Python files and two docs pages.
+- **The signature rule** fired on 4 of the 889 merges git made cleanly. One
+  is a real break git did not see: in gin-gonic/gin `4892650ef8c0`, one side
+  removed `createTestContext` and the other added calls to it
+  (`context_test.go:242`, `:249`); the merged code does not compile until a
+  later commit, "Fix exported test function" (`fe49f0b`). The other 3 are
+  false alarms: a function moved to another file (vuejs/core `track`, to
+  `dep.ts`), a generated bundle (axios `dist/axios.js`, where `isDate` is
+  still defined), and an overloaded constructor matched against a call with
+  no arguments (gson `new Gson()`). E4's "0 alarms" after its fixes was
+  measured on its own data; on new data the rule is right 1 time in 4.
+- Nothing was changed after these runs; fixes for the misses and the false
+  alarms are to be measured on further repositories.
+
+## E8: real Claude agents on overlapping tasks (plan written before the runs)
+
+**Question.** The core hypothesis: with two agents working on overlapping
+tasks at the same time, does Synapse get both agents' work onto main more
+often than the same agents without it? E2b asked this with free-tier Gemini
+agents and was cut short by their quota. E8 asks it with Claude.
+
+**Plan, fixed before any run.**
+
+- **Agents**: two Claude agents, both `claude-sonnet-5-5`, on the person's
+  own `ANTHROPIC_API_KEY` (a paid key, so no per-minute quota cuts runs short).
+  In the Synapse arms, the Claude preset (its ACP adapter); in `none`, the
+  Claude CLI (`claude -p --dangerously-skip-permissions`), both in one folder.
+- **Tasks, checks and arms**: as E2b (`bench/live-claims/run.mjs`,
+  `checks.mjs`), with `--agent claude`: `refuse`, `off` and `none`, **10 runs
+  each**. The merge queue runs the tests before it merges (the bench now
+  trusts the repository it wrote; until 2026-12-20 its `testCommand` could go
+  untrusted and the queue then merged without running it).
+- **Outcome that counts**: runs where both tasks pass the hidden checks on
+  main. Also: each task alone, `node test.js` on main, edits stopped, time,
+  tokens.
+- **Hypothesis holds** if `refuse` has both tasks on main in at least 7 of 10
+  runs, and in at least 3 more runs than `off` and than `none`. A run that
+  ends in an API error is run once more; if it fails again it is reported as
+  failed, not dropped.
+
+Run it:
+
+```
+npm run build
+ANTHROPIC_API_KEY=… node bench/live-claims/run.mjs --agent claude --runs 10 --modes refuse,off,none --out bench/live-claims/results-e8.json --resume
+```

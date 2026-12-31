@@ -22,14 +22,21 @@ limited to the agent's worktree and its policy, permission requests are
 decided by policy or by you, and agent-to-agent messages are screened and
 delivered as data.
 
-Synapse is **not an OS sandbox**. Agents run as your user. An agent's own
-shell tools can read and write anything your user can, including other
-worktrees. Synapse keeps the core's token out of the repository (in
-`~/.synapse/run`, mode 0700) and refuses agent commands that name that
-folder, but an agent's own code, run without asking, could still find it.
-Synapse logs commands agents report and warns about risky ones they ran
-without asking, but cannot prevent them. Run agents you do not trust in a
-container or VM.
+**OS sandbox.** On Linux (bubblewrap) and macOS (Seatbelt), Synapse starts
+each agent confined by the OS (`"sandbox"` in the config: `"auto"` by
+default, `"on"`, `"off"`). The agent's own tools can then write only to its
+worktree, its own part of `.git` (objects, its worktree folder, its branch),
+its Synapse home, temp folders, `~/.npm`, `~/.cache`, and the agent CLIs'
+state (`~/.claude`, `~/.claude.json`, `~/.gemini`, `~/.codex`), not to their
+settings, hooks, commands, skills or plugins. It cannot read `~/.synapse`,
+where the core's full-access token and the other agents' connection files
+are, except its own home there. It can still read the rest of what your
+user can, and it keeps the network: the sandbox stops writes, not reads or
+exfiltration. A repository's own config can turn the sandbox on but not
+off. Without bubblewrap on Linux, and on Windows, agents run unconfined (a
+warning says so; `"on"` refuses to start them): their own tools can then
+write anything your user can, and Synapse can only log and warn. Run agents
+you do not trust in a container or VM.
 
 The core API listens on a local socket (mode 0600 on Unix; a named pipe on
 Windows) and requires the token in the core's discovery file

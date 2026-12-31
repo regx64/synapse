@@ -73,6 +73,8 @@ replaces only the UI. See [the plan](docs/plan.md).
   changes on your branch, so you can check the decision still holds.
 - **Permission policies.** Per-agent rules for files, commands and network;
   everything else comes to you; everything is audited.
+- **OS sandbox.** On Linux (bubblewrap) and macOS (Seatbelt), an agent's own
+  tools can write only inside its worktree and cannot read the core's token.
 - **No telemetry.** Synapse collects nothing about you; crash reports are
   redacted and stay on your machine. The built-in GitHub Copilot is removed.
 - **UIs:** a built-in extension (agents, home tab and agent detail in three columns, editor markers in each agent's

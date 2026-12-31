@@ -25,9 +25,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: git config --global user.email ci@synapse.invalid && git config --global user.name "Synapse CI"
+      - name: Agent sandbox (bubblewrap) on Linux
+        if: runner.os == 'Linux'
+        # Ubuntu 24.04's AppArmor stops unprivileged user namespaces, which bwrap needs.
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: npm ci
       - run: npm run build
       - run: npm test
+        env:
+          # The sandbox test fails instead of skipping where the sandbox must work.
+          SYNAPSE_REQUIRE_SANDBOX: ${{ runner.os != 'Windows' && '1' || '' }}
       - run: npm run typecheck -w extensions/synapse-collab
       - run: npm run check
       - name: Extension smoke test in VS Code

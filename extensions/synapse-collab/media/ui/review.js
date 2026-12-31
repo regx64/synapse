@@ -15,7 +15,7 @@
     const agent = (id) => agents.find((a) => a.id === id) || { id, name: id, color: "var(--sy-idle)" };
     const chip = (id) => h("span", { class: "row tiny fg2", style: { gap: "5px" } }, [dot(agent(id), "sm"), agent(id).name]);
     const blocking = r.conflicts.filter((c) => c.severity === "error");
-    const testsOk = !r.tests || r.tests.passed;
+    const testsOk = !r.testsUntrusted && (!r.tests || r.tests.passed);
     const canMerge = r.status === "ready";
     const clean = canMerge && testsOk && blocking.length === 0;
     const page = h("div", { class: "page col" }, []);
@@ -34,7 +34,7 @@
 
     // What blocks the merge, then the buttons.
     if (canMerge && !clean) {
-      const why = [testsOk ? "" : t("rev.whyTests"), blocking.length ? t("rev.whyConflicts", blocking.length) : ""].filter(Boolean).join(" · ");
+      const why = [testsOk ? "" : t(r.testsUntrusted ? "rev.whyUntrusted" : "rev.whyTests"), blocking.length ? t("rev.whyConflicts", blocking.length) : ""].filter(Boolean).join(" · ");
       page.append(h("div", { class: "card card-pad row blocked" }, [h("span", { class: "tile error", "aria-hidden": "true" }, [icon("alert")]), h("div", { class: "grow small" }, [h("div", { class: "strong" }, [t("rev.blocked")]), why])]));
     }
     page.append(
@@ -79,7 +79,7 @@
 
     // Tests on the combined result.
     page.append(h("h2", {}, [t("rev.tests")]));
-    if (!r.tests) page.append(h("p", { class: "small muted" }, [t("rev.noTests")]));
+    if (!r.tests) page.append(h("p", { class: "small muted" }, [t(r.testsUntrusted ? "rev.untrustedTests" : "rev.noTests")]));
     else {
       const tr = r.tests;
       page.append(

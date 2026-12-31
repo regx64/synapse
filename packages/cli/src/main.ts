@@ -703,6 +703,7 @@ function renderReview(r: Review): string {
   if (r.mergeConflicts.length) lines.push(`  text conflicts: ${r.mergeConflicts.join(", ")}`);
   if (r.conflicts.length) lines.push("  conflicts:", renderConflicts(r.conflicts));
   if (r.tests) lines.push(`  tests: ${r.tests.passed ? "passed" : "FAILED"} (${r.tests.command}, ${r.tests.durationMs} ms)`);
+  else if (r.testsUntrusted) lines.push("  tests: NOT RUN (the repository's testCommand is not trusted yet: synapse trust)");
   if (r.status === "ready") lines.push(`  next: synapse review diff ${r.id}   then   synapse merge ${r.id}`);
   return lines.join("\n");
 }
