@@ -363,6 +363,8 @@ export interface Review {
   baseCommit: string;
   /** Commit in the integration worktree containing all agents' work merged. */
   integrationCommit?: string;
+  /** Per agent, the snapshot of its work that was merged here. */
+  snapshots?: Record<string, string>;
   worktreePath?: string;
   files: ReviewFile[];
   /** Paths with textual merge conflicts (status "conflicted"). */

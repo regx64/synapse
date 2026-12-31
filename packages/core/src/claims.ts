@@ -401,6 +401,7 @@ export class ClaimService {
 
   /** Forgets an agent (removed): it neither waits nor holds anything. */
   forget(agentId: string): void {
+    this.readTold.delete(agentId);
     this.waits.delete(agentId);
     this.waitTasks.delete(agentId);
     this.told.delete(agentId);
@@ -452,9 +453,9 @@ export async function proposedEdit(
   content: { type?: string; path?: string; oldText?: string | null; newText?: string }[] | undefined,
   raw: unknown,
 ): Promise<ProposedEdit | undefined> {
-  const diff = content?.find((c) => c.type === "diff" && typeof c.newText === "string");
+  const diffs = (content ?? []).filter((c) => c.type === "diff" && typeof c.newText === "string");
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const target = diff?.path ?? filePath ?? (typeof r.file_path === "string" ? r.file_path : typeof r.path === "string" ? r.path : undefined);
+  const target = diffs[0]?.path ?? filePath ?? (typeof r.file_path === "string" ? r.file_path : typeof r.path === "string" ? r.path : undefined);
   if (!target) return undefined;
   const abs = path.isAbsolute(target) ? target : path.join(worktree, target);
   const rel = toPosix(path.relative(worktree, abs));
@@ -465,16 +466,30 @@ export async function proposedEdit(
   } catch {
     before = null;
   }
-  const replace = (oldText: string, newText: string): string | undefined => {
-    if (before === null) return oldText ? undefined : newText;
-    if (oldText === before) return newText;
-    if (oldText && before.includes(oldText)) return before.replace(oldText, newText);
-    return undefined;
+  const text = (x: unknown): x is string => typeof x === "string";
+  const everywhere = r.replace_all === true;
+  // Several changes to one file (several diffs, a tool's `edits`) are made one after the other.
+  type Step = { old: string; new: string; everywhere: boolean };
+  let steps: Step[] = [];
+  if (diffs.length) steps = diffs.filter((d) => !d.path || path.resolve(worktree, d.path) === path.resolve(abs)).map((d) => ({ old: d.oldText ?? "", new: d.newText!, everywhere }));
+  else if (text(r.new_string)) steps = [{ old: text(r.old_string) ? r.old_string : "", new: r.new_string, everywhere }];
+  else if (Array.isArray(r.edits)) {
+    steps = (r.edits as Record<string, unknown>[]).filter((e) => text(e?.new_string)).map((e) => ({ old: text(e.old_string) ? e.old_string : "", new: e.new_string as string, everywhere: e.replace_all === true }));
+  }
+  // Agents give plain line ends, also for a file that has Windows ones (git's autocrlf).
+  if (before?.includes("\r\n")) {
+    const crlf = (t: string) => t.replace(/\r?\n/g, "\r\n");
+    steps = steps.map((s) => ({ ...s, old: crlf(s.old), new: crlf(s.new) }));
+  }
+  const apply = (now: string | null, s: Step): string | undefined => {
+    if (s.old === (now ?? "")) return s.new;
+    if (!s.old || !now?.includes(s.old)) return undefined;
+    // A function: in a string, `$&` and `$$` in the new code would be replaced too.
+    return s.everywhere ? now.split(s.old).join(s.new) : now.replace(s.old, () => s.new);
   };
   let after: string | undefined;
-  if (diff) after = diff.oldText == null || diff.oldText === "" ? (before === null || before === "" ? diff.newText! : replace(diff.oldText ?? "", diff.newText!)) : replace(diff.oldText, diff.newText!);
-  else if (typeof r.new_string === "string") after = replace(typeof r.old_string === "string" ? r.old_string : "", r.new_string);
-  else if (typeof r.content === "string") after = r.content;
+  for (const s of steps) after = apply(after ?? before, s) ?? after;
+  if (!steps.length && text(r.content)) after = r.content;
   if (after === undefined) return undefined;
   return { path: rel, before, after };
 }

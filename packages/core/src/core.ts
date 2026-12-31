@@ -28,7 +28,7 @@ import { AgentTestService } from "./agent-tests.js";
 import { GoalService } from "./goals.js";
 import { MergeQueue } from "./merge-queue.js";
 import { AgentReviewService } from "./agent-review.js";
-import { debounce, KeyedSerializer } from "./util.js";
+import { CONCURRENCY, debounce, KeyedSerializer, mapLimit } from "./util.js";
 import { WorktreeManager } from "./worktrees.js";
 
 export interface CoreOptions {
@@ -206,6 +206,20 @@ export class SynapseCore {
   agentForToken(token: string): string | undefined {
     for (const [agentId, t] of this.agentTokens) if (t === token && this.store.getAgent(agentId)) return agentId;
     return undefined;
+  }
+
+  /** Drops all that is kept by an agent's id: one added later under the same id is another agent. */
+  private forgetAgent(id: string): void {
+    this.agentTokens.delete(id);
+    for (const refreshers of [this.refreshers, this.fullRefreshers]) {
+      refreshers.get(id)?.cancel();
+      refreshers.delete(id);
+    }
+    this.toMove.delete(id);
+    this.ownership.forget(id);
+    this.claims.forget(id);
+    this.combinedTests.forget(id);
+    this.agentTests.forget(id);
   }
 
   /** How the Claude CLI's hook script reaches this core as the agent (claude-hook.ts). */
@@ -394,11 +408,11 @@ export class SynapseCore {
 
   async refreshOwnership(agentId?: string) {
     const ids = agentId ? [agentId] : this.store.listAgents().map((a) => a.id);
-    for (const id of ids) {
-      if (!this.store.getAgent(id)) throw new RpcError(ErrorCodes.NotFound, `No agent "${id}"`);
+    for (const id of ids) if (!this.store.getAgent(id)) throw new RpcError(ErrorCodes.NotFound, `No agent "${id}"`);
+    await mapLimit(ids, CONCURRENCY, async (id) => {
       await this.ownership.refresh(id);
       await this.comments.relocate(id);
-    }
+    });
     await this.checkConflicts();
     return this.store.allOwnership().filter((o) => ids.includes(o.agentId));
   }
@@ -446,7 +460,7 @@ export class SynapseCore {
       "agents.add": (p) => this.agents.add(p ?? {}),
       "agents.remove": async (p) => {
         await this.agents.remove(req(p, "id"), p.keepWorktree);
-        this.ownership.forget(p.id);
+        this.forgetAgent(p.id);
         this.scheduleConflictCheck();
         return null;
       },

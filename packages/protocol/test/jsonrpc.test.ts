@@ -66,3 +66,33 @@ test("timeouts", async () => {
   const a = silent();
   await assert.rejects(a.request("slow", undefined, { timeoutMs: 20 }), /timed out/);
 });
+
+test("lines are put together from any split: many in one chunk, one in many, a line end on its own", async () => {
+  const input = new PassThrough();
+  const peer = new JsonRpcPeer(input, new PassThrough());
+  const seen: unknown[] = [];
+  peer.onNotification("n", (p) => seen.push(p));
+  const line = (p: unknown) => `${JSON.stringify({ jsonrpc: "2.0", method: "n", params: p })}\n`;
+  const all = line(1) + line("한글 é") + "\r\n\n" + line("x".repeat(500)) + line(4);
+  const bytes = Buffer.from(all);
+  for (const size of [1, 7, 64, bytes.length]) {
+    seen.length = 0;
+    for (let i = 0; i < bytes.length; i += size) input.write(bytes.subarray(i, i + size));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(seen, [1, "한글 é", "x".repeat(500), 4], `chunks of ${size} bytes`);
+  }
+});
+
+test("a line over the limit is dropped, and the ones after it are read", async () => {
+  const input = new PassThrough();
+  const peer = new JsonRpcPeer(input, new PassThrough(), { maxLineBytes: 100 });
+  const errors: string[] = [];
+  peer.on("protocolError", (e: Error) => errors.push(e.message));
+  const seen: unknown[] = [];
+  peer.onNotification("n", (p) => seen.push(p));
+  for (let i = 0; i < 5; i++) input.write("y".repeat(30));
+  input.write("\n" + JSON.stringify({ jsonrpc: "2.0", method: "n", params: "after" }) + "\n");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(seen, ["after"]);
+  assert.match(errors[0]!, /exceeds 100 bytes/);
+});

@@ -1,9 +1,9 @@
 import type { AgentOwnership, AgentState, CallSite, Conflict } from "@synapse/protocol";
-import { predictMergeConflicts, runGit } from "./git.js";
+import { GitError, predictMergeConflicts, runGit } from "./git.js";
 import type { FileDetail } from "./ownership.js";
 import { posix } from "node:path";
 import { languageFor, type CallRef, type ImportBinding, type ParsedFile } from "./symbols.js";
-import { nowIso, shortHash } from "./util.js";
+import { CONCURRENCY, mapLimit, nowIso, shortHash } from "./util.js";
 
 /**
  * Finds conflicts between agents before anything is merged:
@@ -437,8 +437,11 @@ async function predictCached(repoRoot: string, a: string, b: string): Promise<{ 
   let r: { clean: boolean; paths: string[] } | null;
   try {
     r = await predictMergeConflicts(repoRoot, a, b);
-  } catch {
-    r = null; // unrelated histories or old git: skip
+  } catch (err) {
+    // Unrelated histories, or a git without merge-tree --write-tree (exit code 129): always so.
+    // Anything else (no process to be had, a damaged object) may go well at the next check.
+    if (!(err instanceof GitError) || !(err.code === 129 || /unrelated histories/.test(err.stderr))) return null;
+    r = null;
   }
   mergeCache.set(key, r);
   if (mergeCache.size > MERGE_CACHE_LIMIT) mergeCache.delete(mergeCache.keys().next().value!);
@@ -448,16 +451,16 @@ async function predictCached(repoRoot: string, a: string, b: string): Promise<{ 
 /** Predicts textual merge conflicts for every pair of agents that touch a common file. */
 export async function computeTextConflicts(repoRoot: string, ownership: AgentOwnership[]): Promise<Map<string, string[]>> {
   const result = new Map<string, string[]>();
-  for (let i = 0; i < ownership.length; i++) {
-    for (let j = i + 1; j < ownership.length; j++) {
-      const a = ownership[i]!;
-      const b = ownership[j]!;
-      if (!a.snapshot || !b.snapshot) continue;
-      const aPaths = new Set(a.files.map((f) => f.path));
-      if (!b.files.some((f) => aPaths.has(f.path))) continue;
-      const r = await predictCached(repoRoot, a.snapshot, b.snapshot);
-      if (r && !r.clean) result.set(pairKey(a.agentId, b.agentId), r.paths);
-    }
+  const pairs: [AgentOwnership, AgentOwnership][] = [];
+  for (const [i, a] of ownership.entries()) {
+    if (!a.snapshot) continue;
+    const aPaths = new Set(a.files.map((f) => f.path));
+    for (const b of ownership.slice(i + 1)) if (b.snapshot && b.files.some((f) => aPaths.has(f.path))) pairs.push([a, b]);
+  }
+  const merges = await mapLimit(pairs, CONCURRENCY, ([a, b]) => predictCached(repoRoot, a.snapshot!, b.snapshot!));
+  for (const [i, [a, b]] of pairs.entries()) {
+    const r = merges[i];
+    if (r && !r.clean) result.set(pairKey(a.agentId, b.agentId), r.paths);
   }
   return result;
 }

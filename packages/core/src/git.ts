@@ -56,6 +56,7 @@ function runGitRaw(cwd: string, args: string[], opts: GitOptions = {}): Promise<
     const err: Buffer[] = [];
     child.stdout.on("data", (d: Buffer) => out.push(d));
     child.stderr.on("data", (d: Buffer) => err.push(d));
+    child.stdin.on("error", () => {}); // git ended before it read all of its input: its exit code tells
     child.on("error", reject);
     child.on("close", (code) => {
       resolve({ stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString("utf8"), code });
@@ -64,6 +65,13 @@ function runGitRaw(cwd: string, args: string[], opts: GitOptions = {}): Promise<
     else child.stdin.end();
   });
 }
+
+/**
+ * `git diff` as a patch in one fixed form, whatever the person's own diff
+ * settings are (no prefixes, other prefixes, an external tool), and with
+ * names such as "한글.txt" as they are, not as "\355\225…".
+ */
+export const PATCH_FORMAT = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-renames", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
 
 /** Runs git and returns trimmed stdout; throws GitError on a non-zero exit. */
 export async function git(cwd: string, args: string[], opts: GitOptions = {}): Promise<string> {
@@ -337,11 +345,11 @@ export async function diffFiles(cwd: string, from: string, to: string): Promise<
  * (`git merge-tree --write-tree`, git >= 2.38). Returns conflicted paths.
  */
 export async function predictMergeConflicts(cwd: string, a: string, b: string): Promise<{ clean: boolean; paths: string[] }> {
-  const r = await runGit(cwd, ["merge-tree", "--write-tree", "--name-only", "--no-messages", a, b]);
+  const r = await runGit(cwd, ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", a, b]);
   if (r.code === 0) return { clean: true, paths: [] };
   if (r.code === 1) {
-    const lines = r.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
-    return { clean: false, paths: [...new Set(lines.slice(1))] };
+    // The merged tree, then the conflicted paths.
+    return { clean: false, paths: [...new Set(r.stdout.split("\0").filter(Boolean).slice(1))] };
   }
   throw new GitError(`git merge-tree failed: ${r.stderr.trim()}`, ["merge-tree"], r.code, r.stderr);
 }

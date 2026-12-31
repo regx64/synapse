@@ -2,7 +2,7 @@ import type { AgentDiff, CodeComment, DiffHunk, DiffLine, FileDiff } from "@syna
 import { ErrorCodes, RpcError } from "@synapse/protocol";
 import type { AgentManager } from "./agents.js";
 import type { CollabService } from "./collab.js";
-import { git, showFile } from "./git.js";
+import { PATCH_FORMAT, git, showFile } from "./git.js";
 import type { OwnershipService } from "./ownership.js";
 import type { StateStore } from "./store.js";
 import { nowIso, randomId, toPosix } from "./util.js";
@@ -27,7 +27,26 @@ export interface CommentDeps {
   ownership: OwnershipService;
 }
 
-/** Parses `git diff` output (unified, no renames) into files and hunks. */
+const ESCAPES: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
+
+/** A path as git prints it: in quotes with C escapes (octal ones are bytes) when it has a quote, a control character... */
+function unquotePath(p: string): string {
+  if (!p.startsWith('"') || !p.endsWith('"')) return p;
+  const bytes: Buffer[] = [];
+  for (const m of p.slice(1, -1).matchAll(/\\([0-7]{3}|.)|[^\\]+/gs)) {
+    const esc = m[1];
+    bytes.push(esc === undefined ? Buffer.from(m[0]) : Buffer.from([ESCAPES[esc] ?? parseInt(esc, 8)]));
+  }
+  return Buffer.concat(bytes).toString("utf8");
+}
+
+/** The path in "diff --git a/<path> b/<path>": without renames, both halves name the same file. */
+function headerPath(line: string): string {
+  const names = line.slice("diff --git ".length);
+  return unquotePath(names.slice((names.length + 1) / 2)).slice(2);
+}
+
+/** Parses `git diff` output (PATCH_FORMAT) into files and hunks. */
 export function parseUnifiedDiff(text: string): FileDiff[] {
   const files: FileDiff[] = [];
   let file: FileDiff | undefined;
@@ -37,8 +56,7 @@ export function parseUnifiedDiff(text: string): FileDiff[] {
   let lines = 0;
   for (const raw of text.split("\n")) {
     if (raw.startsWith("diff --git ")) {
-      const m = / b\/(.*)$/.exec(raw);
-      file = { path: m ? m[1]! : raw.slice(11), status: "modified", binary: false, hunks: [] };
+      file = { path: headerPath(raw), status: "modified", binary: false, hunks: [] };
       files.push(file);
       hunk = undefined;
       lines = 0;
@@ -49,7 +67,6 @@ export function parseUnifiedDiff(text: string): FileDiff[] {
       if (raw.startsWith("new file mode")) file.status = "added";
       else if (raw.startsWith("deleted file mode")) file.status = "deleted";
       else if (raw.startsWith("Binary files ")) file.binary = true;
-      else if (raw.startsWith("+++ b/")) file.path = raw.slice(6);
     }
     const h = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(raw);
     if (h) {
@@ -105,7 +122,7 @@ export class CommentService {
     const base = agent.worktree.baseCommit;
     const snapshot = own?.snapshot;
     if (!snapshot || snapshot === base) return { agentId, baseCommit: base, snapshot, files: [], updatedAt: nowIso() };
-    const args = ["diff", "--no-color", "--no-renames", "--no-ext-diff", "-U3", base, snapshot];
+    const args = [...PATCH_FORMAT, "-U3", base, snapshot];
     if (filePath) args.push("--", toPosix(filePath));
     let text = await git(agent.worktree.path, args);
     let truncated = false;
