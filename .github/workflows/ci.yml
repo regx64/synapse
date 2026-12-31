@@ -43,7 +43,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: xvfb-run -a npm run test:smoke -w extensions/synapse-collab
         env:
-          VSCODE_TEST_VERSION: "1.147.0"
+          VSCODE_TEST_VERSION: "1.151.1"
       - uses: actions/upload-artifact@v6
         if: matrix.os == 'ubuntu-latest'
         with:

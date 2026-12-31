@@ -101,7 +101,7 @@ for (const dir of packages(appRoot)) {
 // Synapse does not ship the built-in GitHub Copilot (patch 0002).
 for (const dir of packages(appRoot)) {
   const rel = path.relative(appRoot, dir).split(path.sep).join("/");
-  if (/(^|\/)node_modules\/@github\/copilot/.test(rel)) problems.push(`${rel} is in the app, but Synapse does not ship GitHub Copilot`);
+  if (/(^|\/)node_modules\/@(github|microsoft)\/copilot/.test(rel)) problems.push(`${rel} is in the app, but Synapse does not ship GitHub Copilot`);
 }
 if (fs.existsSync(path.join(appRoot, "extensions", "copilot"))) problems.push("extensions/copilot is in the app, but Synapse does not ship GitHub Copilot");
 
