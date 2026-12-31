@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import * as fs from "node:fs";
 import { createRequire } from "node:module";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SynapseClient } from "@synapse/client";
@@ -40,4 +42,38 @@ test("the CLI drives a mock agent end to end", () => {
   } finally {
     run("core", "stop");
   }
+});
+
+test("synapse init asks before it writes, and synapse doctor reports what it found", () => {
+  const repo = makeRepo({ "package.json": JSON.stringify({ scripts: { test: "node --test" } }) });
+  const run = (...args: string[]) => execFileSync(process.execPath, [cli, "-w", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const local = path.join(repo, ".synapse", "config.json");
+  try {
+    // No terminal to ask in and no --yes: it shows the plan and writes nothing.
+    assert.throws(() => run("init"), (e: { status: number; stdout: string }) => e.status === 1 && /npm test/.test(e.stdout) && /--yes/.test(e.stdout));
+    assert.ok(!fs.existsSync(local));
+    assert.match(run("init", "--yes"), /Wrote \.synapse\/config\.json/);
+    assert.equal(JSON.parse(fs.readFileSync(local, "utf8")).testCommand, "npm test");
+    assert.match(run("init"), /Already set up/);
+
+    const report = JSON.parse(run("doctor", "--json")) as { checks: { id: string; status: string; title: string }[] };
+    const by = (id: string) => report.checks.find((c) => c.id === id);
+    assert.equal(by("node")?.status, "ok");
+    assert.equal(by("tests")?.title, "test command: npm test");
+    assert.ok(by("preset:claude"), "each agent preset is checked");
+  } finally {
+    run("core", "stop");
+  }
+});
+
+test("synapse doctor still answers outside a repository", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "synapse-norepo-"));
+  let out = "";
+  try {
+    execFileSync(process.execPath, [cli, "-w", dir, "doctor"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    out = (e as { stdout: string }).stdout;
+  }
+  assert.match(out, /\[xx\] .* is not inside a git repository/);
+  assert.match(out, /git init/);
 });

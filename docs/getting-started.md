@@ -26,22 +26,36 @@ walkthrough the first time.
 
 ## 2. Prepare a repository
 
-Any git repository with a branch checked out works. Add a
-`synapse.config.json` at its root so the combined review can test the merged
-result:
+Any git repository with a branch checked out works. In it, run:
 
-```json
-{
-  "testCommand": "npm test",
-  "decisionLogPath": "docs/decisions.md"
-}
+```bash
+synapse init
 ```
 
-Commands in a repository's config (`testCommand`, `setupCommand`, preset
-commands) run on your computer, so Synapse runs them only once you trust them:
-**Synapse: Trust This Repository's Commands** in the editor, or `synapse
-trust`. If they change, it asks again. Commands in your own
-`.synapse/config.json` (not committed) need no trust.
+It finds how the repository runs its tests (package.json, Cargo.toml, go.mod,
+pyproject.toml, Gradle, Maven, a Makefile `test` target…), shows the test
+and setup commands it found, and asks before it writes them to your own
+`.synapse/config.json` (not committed). Those commands run on your computer:
+after an agent's turn and when you review its work. Pick the command
+yourself with `--test "<command>"`; write `synapse.config.json` for the
+whole team to commit with `--shared`.
+
+A repository that already has a `synapse.config.json` keeps its own
+commands, and Synapse runs them only once you trust them: **Synapse: Trust
+This Repository's Commands** in the editor, or `synapse trust`. If they
+change, it asks again. `synapse init` tells you when that is needed.
+
+Then check what each agent needs:
+
+```bash
+synapse doctor
+```
+
+It checks git, the config, the sandbox, and each agent's command and API
+key, says what to do about anything missing, and ends with the agents you
+can add right away. Keys are checked in synapse-core's environment, which
+is what agents get: if you set a key after the core started, `doctor` says
+so (`synapse core stop`, then run your command again).
 
 No repository at hand? Copy [examples/shop-js](../examples/shop-js).
 
@@ -70,7 +84,11 @@ Each agent gets its own git worktree (`.synapse/worktrees/<id>`) and branch
 
 See [agent terms](agent-terms.md) for why.
 
-No credentials? `synapse agent add mock --start` adds a scripted agent, and
+No API key, but the Claude CLI signed in? `synapse agent add claude-cli`,
+then `synapse agent terminal claude-cli` runs your own `claude` in that
+terminal with its own sign-in, while Synapse follows its edits.
+
+No credentials at all? `synapse agent add mock --start` adds a scripted agent, and
 `npm run demo` (in the Synapse repo) plays a full scenario.
 
 ## 4. Give them work

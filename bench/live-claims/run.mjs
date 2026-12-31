@@ -20,7 +20,8 @@
 // Needs `npm run build`, and for --agent gemini (default) Gemini CLI on PATH
 // and a Gemini API key the environment supplies (GEMINI_API_KEY, or a proxy
 // that adds it); for --agent claude, ANTHROPIC_API_KEY, the Claude CLI on
-// PATH for the "none" arm, and npx (the Claude preset runs its ACP adapter).
+// PATH for the "none" arm (on Windows the native claude.exe, not an npm
+// claude.cmd), and npx (the Claude preset runs its ACP adapter).
 // Models: E2_MODEL_A, E2_MODEL_B.
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -31,6 +32,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const { SynapseCore } = await import(path.join(root, "packages/core/dist/src/index.js"));
 const { makeRepo, trustRepo } = await import(path.join(root, "packages/core/dist/src/testing.js"));
 const { hiddenChecks } = await import(path.join(root, "bench/live-claims/checks.mjs"));
+const { findOnPath } = await import(path.join(root, "packages/core/dist/src/setup.js"));
 
 const args = process.argv.slice(2);
 const opt = (name, def) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : def);
@@ -69,6 +71,25 @@ const TASKS = {
 const AGENT = opt("agent", "gemini");
 if (!["gemini", "claude"].includes(AGENT)) throw new Error(`--agent must be gemini or claude, not ${AGENT}`);
 if (AGENT === "claude" && !process.env.ANTHROPIC_API_KEY) throw new Error("--agent claude needs ANTHROPIC_API_KEY");
+// The "none" arm runs the Claude CLI itself, with the prompt as an argument: check for it before
+// any run. On Windows that has to be the native claude.exe; Node cannot pass arguments to an
+// npm-installed claude.cmd without a shell.
+const CLAUDE_BIN = AGENT === "claude" && modes.includes("none") ? claudeBinary() : "claude";
+function claudeBinary() {
+  if (process.platform !== "win32") {
+    const p = findOnPath("claude");
+    if (!p) throw new Error("the none arm needs the Claude CLI on PATH: curl -fsSL https://claude.ai/install.sh | bash");
+    return p;
+  }
+  const exe = findOnPath("claude.exe");
+  if (exe) return exe;
+  const shim = findOnPath("claude.cmd");
+  throw new Error(
+    shim
+      ? `the none arm needs the native claude.exe; ${shim} (npm) cannot be started without a shell. Install it with: irm https://claude.ai/install.ps1 | iex`
+      : "the none arm needs the Claude CLI on PATH. Install it with: irm https://claude.ai/install.ps1 | iex",
+  );
+}
 const KEY = process.env.GEMINI_API_KEY || "AIzaSyPLACEHOLDER-the-proxy-adds-the-key";
 // Separate models: on a free key each model has its own per-minute quota.
 const MODEL =
@@ -93,7 +114,7 @@ async function runNone(i) {
       const prompt = `${TASKS[id].title}. ${TASKS[id].description}`;
       const child =
         AGENT === "claude"
-          ? spawn("claude", ["-p", prompt, "--model", models[id], "--dangerously-skip-permissions", "--output-format", "json"], { cwd: repo, env: { ...process.env, ...CLAUDE_ENV }, stdio: ["ignore", "pipe", "pipe"] })
+          ? spawn(CLAUDE_BIN, ["-p", prompt, "--model", models[id], "--dangerously-skip-permissions", "--output-format", "json"], { cwd: repo, env: { ...process.env, ...CLAUDE_ENV }, stdio: ["ignore", "pipe", "pipe"] })
           : spawn("gemini", ["-m", models[id], "--skip-trust", "--yolo", "--output-format", "json", "-p", prompt], { cwd: repo, env: { ...process.env, GEMINI_API_KEY: KEY }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       let err = "";

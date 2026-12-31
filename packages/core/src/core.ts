@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AgentMethods, AgentPolicy, AgentState, Conflict, CoreEvent, CoreMethods, CoreMethodName } from "@synapse/protocol";
+import type { AgentMethods, AgentPolicy, AgentState, Conflict, CoreEvent, CoreMethods, CoreMethodName, InitPlan, ParamsOf } from "@synapse/protocol";
 import { CORE_API_VERSION, ErrorCodes, RpcError } from "@synapse/protocol";
 import type { AcpMcpServerStdio } from "./acp.js";
 import { AgentManager, type AcpDiffContent, type EditVerdict } from "./agents.js";
@@ -21,6 +21,7 @@ import { currentBranch, ensureLocalExclude, repoRootOf, revParse, runGit } from 
 import { OwnershipService } from "./ownership.js";
 import { listPresets } from "./presets.js";
 import { ReviewService } from "./review.js";
+import { detectProject, diagnose } from "./setup.js";
 import { StateStore } from "./store.js";
 import { TranscriptStore } from "./transcripts.js";
 import { tellAboutConflict } from "./conflict-help.js";
@@ -283,6 +284,64 @@ export class SynapseCore {
     return { commands: untrusted.commands };
   }
 
+  /**
+   * config.init: what the repository's files say about its tests, and (with
+   * `write`) recording it. It never overwrites a config the repository
+   * carries, and leaves a test command the person already set unless `force`.
+   */
+  private async initRepo(p: Exclude<ParamsOf<"config.init">, void>): Promise<InitPlan> {
+    this.config = await loadConfig(this.repoRoot);
+    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    const repoFile = path.join(this.repoRoot, "synapse.config.json");
+    const localFile = path.join(this.repoRoot, ".synapse", "config.json");
+    const readJson = (f: string): Record<string, unknown> | undefined => {
+      try {
+        return JSON.parse(fs.readFileSync(f, "utf8")) as Record<string, unknown>;
+      } catch {
+        return undefined;
+      }
+    };
+    const file = p.shared ? "synapse.config.json" : ".synapse/config.json";
+    const untrusted = this.config.untrustedCommands;
+
+    const repoCfg = readJson(repoFile);
+    if (repoCfg?.testCommand !== undefined) {
+      // The repository chose its own commands; init does not rewrite them.
+      return { file, existing: { file: "synapse.config.json", testCommand: str(repoCfg.testCommand), setupCommand: str(repoCfg.setupCommand) }, untrusted, written: false };
+    }
+    const localCfg = readJson(localFile);
+    if (!p.shared && localCfg?.testCommand !== undefined && !p.force && !str(p.testCommand)) {
+      return { file, existing: { file: ".synapse/config.json", testCommand: str(localCfg.testCommand), setupCommand: str(localCfg.setupCommand) }, untrusted, written: false };
+    }
+
+    const found = detectProject(this.repoRoot);
+    const testCommand = str(p.testCommand) ?? found.testCommand;
+    const setupCommand = str(p.setupCommand) ?? (str(p.testCommand) ? undefined : found.setupCommand);
+    const plan: InitPlan = { file, testCommand, setupCommand, detectedFrom: str(p.testCommand) ? "given" : found.detectedFrom, untrusted, written: false };
+    if (!p.write || !testCommand) return plan;
+
+    const keys: Record<string, unknown> = { testCommand, ...(setupCommand ? { setupCommand } : {}) };
+    if (p.shared) {
+      fs.writeFileSync(repoFile, JSON.stringify({ ...(repoCfg ?? {}), ...keys }, null, 2) + "\n");
+      // The person chose these commands just now (they were shown before writing), so they are
+      // trusted; but only when they are all the repository's config names: other commands already
+      // in it (agent presets) still need the person's own look.
+      const after = await loadConfig(this.repoRoot);
+      const ours = new Set(Object.entries(keys).map(([k, v]) => `${k}: ${JSON.stringify(v)}`));
+      if (after.untrustedCommands && after.untrustedCommands.commands.every((x) => ours.has(x))) await this.trustRepoCommands(after.untrustedCommands.fingerprint);
+    } else {
+      const tracked = (await runGit(this.repoRoot, ["ls-files", "--error-unmatch", "--", ".synapse/config.json"])).code === 0;
+      if (tracked) throw new RpcError(ErrorCodes.Conflict, "This repository commits its own .synapse/config.json. Use --shared, or set testCommand in synapse.config.json.");
+      const next: Record<string, unknown> = { ...(localCfg ?? {}), ...keys };
+      if (p.force && !setupCommand) delete next.setupCommand;
+      fs.mkdirSync(path.dirname(localFile), { recursive: true });
+      fs.writeFileSync(localFile, JSON.stringify(next, null, 2) + "\n");
+    }
+    await this.reloadConfig();
+    this.log(`init: ${file} now runs tests with: ${testCommand}${setupCommand ? ` (setup: ${setupCommand})` : ""}`);
+    return { ...plan, untrusted: this.config.untrustedCommands, written: true };
+  }
+
   /** Merges keys into the person's own .synapse/config.json. */
   private writeLocalConfig(patch: Record<string, unknown>): void {
     const file = path.join(this.repoRoot, ".synapse", "config.json");
@@ -493,6 +552,7 @@ export class SynapseCore {
         return this.config.untrustedCommands ?? null;
       },
       "config.trustRepoCommands": (p) => this.trustRepoCommands(String(p?.fingerprint ?? "")),
+      "config.init": (p) => this.initRepo(p ?? {}),
       "team.leave": () => this.team.leave(),
       "team.adopt": async (p) => {
         if (this.team.role() !== "editor") throw new RpcError(ErrorCodes.Unauthorized, "Viewers in team mode cannot continue teammates' work");
@@ -598,6 +658,11 @@ export class SynapseCore {
       "core.shutdown": () => {
         setImmediate(() => this.emitShutdown());
         return null;
+      },
+      "core.diagnose": async (p) => {
+        this.config = await loadConfig(this.repoRoot);
+        const clientEnv = Array.isArray(p?.clientEnv) ? p.clientEnv.filter((k): k is string => typeof k === "string") : undefined;
+        return { checks: await diagnose({ repoRoot: this.repoRoot, baseRef: this.store.baseRef, config: this.config, presets: listPresets(this.config), clientEnv }) };
       },
     };
   }

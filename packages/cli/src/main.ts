@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import {
   SynapseClient,
@@ -12,6 +13,8 @@ import {
   type TeamState,
   type Approval,
   type Conflict,
+  type DoctorCheck,
+  type InitPlan,
   type CoreEvent,
   type Review,
   type Task,
@@ -20,6 +23,12 @@ import {
 const HELP = `synapse — direct several AI agents in one workspace
 
 Usage: synapse <command> [options]
+
+Start here
+  init [--test CMD] [--setup CMD] [--shared] [--force] [--yes]
+                                     find this repository's test command and set Synapse up for it
+                                     (--shared: write synapse.config.json, to commit, instead of .synapse/config.json)
+  doctor                             check what Synapse needs here: git, config, sandbox, each agent's command and key
 
 Core
   core start [--foreground]          start synapse-core for this repository
@@ -143,6 +152,10 @@ async function main(argv: string[]): Promise<number> {
       tags: { type: "string" },
       set: { type: "string" },
       limit: { type: "string" },
+      test: { type: "string" },
+      setup: { type: "string" },
+      shared: { type: "boolean" },
+      yes: { type: "boolean", short: "y" },
     },
   });
   const [cmd, sub, ...rest] = positionals;
@@ -187,6 +200,8 @@ async function main(argv: string[]): Promise<number> {
     }
     throw new Error(`Unknown: core ${sub ?? ""}`);
   }
+
+  if (cmd === "doctor") return await doctor(workspace, json);
 
   const client = await SynapseClient.connectOrStart({ workspace, coreMain: coreMain(), clientName: "synapse-cli" });
   try {
@@ -465,6 +480,8 @@ async function run(c: SynapseClient, cmd: string, sub: string | undefined, rest:
       return 0;
     }
 
+    case "init":
+      return await init(c, v, out);
     case "trust": {
       // Shown first; trusted only with the fingerprint of what was shown.
       const u = await c.call("config.untrustedCommands");
@@ -749,4 +766,111 @@ function teamLines(t: TeamState): string[] {
     for (const a of p.agents) lines.push(`    ${a.id.padEnd(24)} ${a.status.padEnd(10)} ${a.task ?? ""}${a.files.length ? `  ${a.files.length} file(s)` : ""}${a.claimedBy ? `  (continued by ${a.claimedBy})` : ""}`);
   }
   return lines;
+}
+
+/** `synapse init`: shows what it found, asks, then writes the config. */
+async function init(c: SynapseClient, v: Values, out: Out): Promise<number> {
+  const opts = {
+    shared: !!v.shared,
+    force: !!v.force,
+    testCommand: v.test as string | undefined,
+    setupCommand: v.setup as string | undefined,
+  };
+  const plan = await c.call("config.init", { ...opts, write: false });
+  const trustLines = (u: InitPlan["untrusted"]) =>
+    u ? ["The repository's config names commands that do not run until you trust them:", ...u.commands.map((x) => `  ${x}`), `Look at them; if you trust them: synapse trust ${u.fingerprint}`] : [];
+  if (plan.existing) {
+    out(plan, () =>
+      [
+        `Already set up: ${plan.existing!.file} runs tests with ${plan.existing!.testCommand ? `\`${plan.existing!.testCommand}\`` : "(no test command)"}${plan.existing!.setupCommand ? ` (setup: \`${plan.existing!.setupCommand}\`)` : ""}.`,
+        ...(plan.existing!.file === ".synapse/config.json" ? ["To replace it: synapse init --force (or --test CMD)."] : []),
+        ...trustLines(plan.untrusted),
+        "Next: synapse doctor",
+      ].join("\n"),
+    );
+    return 0;
+  }
+  if (!plan.testCommand) {
+    out(plan, () => "Found no test command in this repository. Give one: synapse init --test \"<command>\"");
+    return 1;
+  }
+  const summary = [
+    `Test command:  ${plan.testCommand}`,
+    ...(plan.setupCommand ? [`Setup command: ${plan.setupCommand}`] : []),
+    `Found in:      ${plan.detectedFrom ?? "-"}`,
+    `Writes:        ${plan.file}${plan.file === ".synapse/config.json" ? " (yours, not committed)" : " (to commit)"}`,
+    "These run on this computer: after an agent's turn and when you review its work.",
+  ];
+  if (!v.yes) {
+    if (!process.stdin.isTTY || v.json) {
+      out({ ...plan, written: false }, () => [...summary, "Not written. Run again with --yes to write it."].join("\n"));
+      return 1;
+    }
+    process.stdout.write(summary.join("\n") + "\n");
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = (await rl.question("Write it? [Y/n] ")).trim().toLowerCase();
+    rl.close();
+    if (answer && answer !== "y" && answer !== "yes") {
+      process.stdout.write("Nothing written.\n");
+      return 1;
+    }
+  } else if (!v.json) process.stdout.write(summary.join("\n") + "\n");
+  const done = await c.call("config.init", { ...opts, write: true });
+  out(done, () =>
+    [
+      `Wrote ${done.file}.${done.file === "synapse.config.json" ? " Commit it so everyone on the repository gets it." : ""}`,
+      ...trustLines(done.untrusted),
+      "Next: synapse doctor   (checks your agents' commands and keys)",
+    ].join("\n"),
+  );
+  return 0;
+}
+
+/** `synapse doctor`: this machine's side first, so it still says something when the core cannot start. */
+async function doctor(workspace: string, json: boolean): Promise<number> {
+  // Plain ASCII: Windows consoles on a legacy code page garble check marks.
+  const MARK = { ok: "[ok]", warn: "[!!]", fail: "[xx]" } as const;
+  const checks: DoctorCheck[] = [];
+  const major = Number(process.versions.node.split(".")[0]);
+  checks.push(
+    major >= 22
+      ? { id: "node", status: "ok", title: `Node.js ${process.versions.node}` }
+      : { id: "node", status: "fail", title: `Node.js ${process.versions.node}: Synapse needs 22 or later`, fix: "Install Node.js 22 or later (https://nodejs.org)." },
+  );
+  const repoRoot = findRepoRoot(workspace);
+  if (!repoRoot) {
+    checks.push({ id: "repo", status: "fail", title: `${workspace} is not inside a git repository`, fix: "cd into your repository, or: git init" });
+  } else {
+    checks.push({ id: "repo", status: "ok", title: `repository: ${repoRoot}` });
+    try {
+      const c = await SynapseClient.connectOrStart({ workspace: repoRoot, coreMain: coreMain(), clientName: "synapse-cli" });
+      try {
+        // Only the names of the keys agents need, never values: so the core can tell a key set after it started.
+        const wanted = new Set((await c.call("agents.presets")).flatMap((p) => p.requiresEnv?.anyOf ?? []));
+        const clientEnv = Object.keys(process.env).filter((k) => wanted.has(k) && process.env[k]);
+        checks.push(...(await c.call("core.diagnose", { clientEnv })).checks);
+      } finally {
+        c.close();
+      }
+    } catch (err) {
+      checks.push({ id: "core", status: "fail", title: "synapse-core did not start", detail: (err as Error).message });
+    }
+  }
+  if (json) process.stdout.write(JSON.stringify({ checks }, null, 2) + "\n");
+  else {
+    const lines: string[] = [];
+    for (const ch of checks) {
+      lines.push(`${MARK[ch.status]} ${ch.title}`);
+      if (ch.detail) for (const l of ch.detail.split("\n")) lines.push(`       ${l}`);
+      if (ch.fix) lines.push(`       -> ${ch.fix}`);
+    }
+    const ready = checks.filter((c) => c.id.startsWith("preset:") && c.status === "ok").map((c) => c.id.slice(7));
+    const terminal = checks.some((c) => c.id === "preset:claude-cli" && c.title.includes("terminal only"));
+    lines.push("");
+    if (ready.length) lines.push(`Ready to add: ${ready.map((id) => `synapse agent add ${id} --start`).join("  |  ")}`);
+    if (terminal) lines.push("With your own Claude CLI sign-in (no key): synapse agent add claude-cli, then synapse agent terminal claude-cli");
+    if (!ready.length && !terminal) lines.push("No agent is ready yet: see the lines above. To try Synapse without any key: synapse agent add mock --start");
+    process.stdout.write(lines.join("\n") + "\n");
+  }
+  return checks.some((c) => c.status === "fail") ? 1 : 0;
 }
