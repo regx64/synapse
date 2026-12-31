@@ -25,7 +25,6 @@ what happens next, not the calendar. Current state in detail:
 ## Next up
 
 - Measure the phase 2 criterion with real Claude and Codex sessions (needs API keys).
-- First upstream sync, overdue: the pin is 1.147.0, 1.151.1 is out, and patch 0002 no longer applies (`upstream-sync.yml` rehearses it daily).
 - Signed releases and auto-update (needs certificates and an update host).
 - Trademark search on "Synapse" before the public beta.
 - Gemini: Gemini CLI is being replaced by Antigravity CLI; follow with the preset.

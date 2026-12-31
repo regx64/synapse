@@ -20,13 +20,13 @@ app is written next to that folder (`../VSCode-<platform>-<arch>`).
 | 3 | `build/prepare.mjs` | merges [`product.json`](../product.json), adds the built-in extension with its bundled core, checks upstream license notices |
 | 4 | `build/build.mjs` | runs 1–3, then `pnpm install` and `gulp vscode-<platform>-<arch>-min` |
 
-Pinned upstream: **Code - OSS 1.147.0** (2026-11-18), which builds with Node
-24.22.1 and pnpm 12.16.0. Code - OSS packages every `extensions/*` folder;
+Pinned upstream: **Code - OSS 1.151.1** (2026-12-19), which builds with Node
+24.22.3 and pnpm 12.26.0. Code - OSS packages every `extensions/*` folder;
 because `synapse-collab` ships prebuilt and declares no production
 dependencies, upstream copies it as-is (`fromLocalNormal` in
 `build/lib/extensions.ts`).
 
-All four steps run against 1.147.0 in CI, on Linux, macOS and Windows
+All four steps run in CI, on Linux, macOS and Windows
 (`dev-build.yml` and `release.yml`; see [status](status.md)).
 
 ## Where features go
@@ -43,8 +43,8 @@ Current count: **6**:
   version info and the Windows installer take the publisher, copyright and
   URL from `product.json` instead of Microsoft's.
 - `0002-remove-builtin-copilot.patch` keeps the GitHub Copilot extension, the
-  Copilot CLI runtime and SDK packages and the `copilot` CLI shim out of the
-  desktop build, and makes `chat.disableAIFeatures` default to `true`, so the
+  Copilot CLI runtime and SDK packages (`@github/copilot*`, `@microsoft/copilot*` since
+  1.151) and the `copilot` CLI shim out of the desktop build, and makes `chat.disableAIFeatures` default to `true`, so the
   Copilot chat setup and the agent host (which needs the SDK) stay off. The
   server (`reh`) build still contains Copilot; Synapse does not ship a server
   yet.
@@ -72,7 +72,9 @@ and Synapse sets it to `false`.
   more than two weeks behind.
 - To move the pin: update `tag`, `commit`, `releasedAt`, `node` and
   `packageManager` in `build/upstream.json` (from the new tag's `.nvmrc` and
-  `package.json`), fix patches that no longer apply, run a dev build.
+  `package.json`), fix patches that no longer apply, type-check
+  the patched editor (`tsc -p src/tsconfig.json --noEmit --skipLibCheck` in
+  the clone; a patch can apply and still not compile), run a dev build.
 - Electron and Chromium security fixes arrive through these releases, so sync
   lag is a security risk, not only a feature gap.
 
@@ -187,7 +189,7 @@ VSX, or install a `.vsix` manually (risk L2).
 
 ## The built-in Copilot: removed
 
-Code - OSS 1.147 builds the GitHub Copilot extension and runtime into every
+Code - OSS builds the GitHub Copilot extension and runtime into every
 app (`extensions/copilot`, `build/lib/copilot.ts`). Synapse removes them with
 patch 0002 (see above), and `build/check-output-licenses.mjs` fails the build
 if any of it is still in the app. `product.json` keeps upstream's
