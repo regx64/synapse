@@ -1,7 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { ErrorCodes, JsonRpcPeer, RpcError } from "@synapse/protocol";
-import { installedNpxLaunch } from "./npx.js";
 
 /**
  * Client side of the Agent Client Protocol (https://agentclientprotocol.com),
@@ -74,6 +73,8 @@ export interface AcpClientHandlers {
 export interface AcpAgentOptions {
   command: string;
   args: string[];
+  /** `command` is a program, not a launcher script (on Windows those are .cmd files and need a shell, which would split paths with spaces). */
+  program?: boolean;
   cwd: string;
   env?: Record<string, string>;
   clientVersion: string;
@@ -110,15 +111,12 @@ export class AcpAgentProcess extends EventEmitter {
   }
 
   async start(mcpServers: AcpMcpServerStdio[] = []): Promise<{ sessionId: string; init: InitializeResult }> {
-    const env = { ...process.env, ...this.opts.env };
-    const direct = installedNpxLaunch(this.opts.command, this.opts.args, env);
-    const { command, args } = direct ?? this.opts;
+    const { command, args } = this.opts;
     const child = spawn(command, args, {
       cwd: this.opts.cwd,
-      env: { ...env, ...direct?.env },
+      env: { ...process.env, ...this.opts.env },
       stdio: ["pipe", "pipe", "pipe"],
-      // Launchers are .cmd files on Windows; node itself needs no shell (which would split paths with spaces).
-      shell: process.platform === "win32" && !direct,
+      shell: process.platform === "win32" && !this.opts.program,
       // Own process group, so stopping the agent also stops what its launcher
       // started (npx runs the real adapter binary as a child).
       detached: process.platform !== "win32",

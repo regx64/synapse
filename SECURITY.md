@@ -41,7 +41,7 @@ What the sandbox does not cover:
   `testCommand` and `setupCommand` on agents' work outside the sandbox, and so
   do you when you try the work. A git repository an agent makes inside its
   worktree counts too: git reads that repository's settings, which can name a
-  program to run.
+  program to run. The same goes for what it puts in `~/.npm` and `~/.cache`.
 - **On Linux, settings files that do not exist yet.** An agent can create
   `~/.claude/settings.json` if you have none; files and folders that exist
   when it starts are protected. macOS protects both.

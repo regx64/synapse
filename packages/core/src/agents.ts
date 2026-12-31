@@ -15,6 +15,7 @@ import { changedPart } from "./linediff.js";
 import { commandFromRawInput, evaluatePermission, isRisky, matchesAny, mergePolicy, pathFromRawInput, urlFromRawInput, validatePolicy } from "./policy.js";
 import { addSecret, redact } from "./redact.js";
 import { AGENT_SETTINGS } from "./config.js";
+import { installedNpxLaunch } from "./npx.js";
 import { sandboxCommand, sandboxMissingReason, type SandboxMode } from "./sandbox.js";
 
 const MAX_TOOL_CALLS = 30;
@@ -329,14 +330,17 @@ export class AgentManager {
       });
       proc = cli;
     } else {
-      const run = this.confined(id, agent.command, agent.args);
+      // Looked up before the sandbox wraps the command: after that it is no longer `npx …`.
+      const direct = installedNpxLaunch(agent.command, agent.args, { ...process.env, ...env });
+      const run = this.confined(id, direct?.command ?? agent.command, direct?.args ?? agent.args);
       this.store.updateAgent(id, { status: "starting", error: undefined, payer: payerOf(agent.preset, env) });
       proc = new AcpAgentProcess(
         {
           command: run.command,
           args: run.args,
+          program: !!direct,
           cwd: agent.worktree.path,
-          env,
+          env: { ...env, ...direct?.env },
           clientVersion: CORE_API_VERSION,
           label: agent.name,
           sessionMeta,
