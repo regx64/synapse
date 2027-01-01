@@ -11,7 +11,7 @@ import { matchesAny } from "./policy.js";
 import { parseSource } from "./symbols.js";
 import { redact } from "./redact.js";
 import type { StateStore } from "./store.js";
-import { isInside, nowIso, randomId, realpathLoose, toPosix as toPosixPath } from "./util.js";
+import { isInside, nowIso, randomId, realpathLoose, toPosix as toPosixPath, truncateTail } from "./util.js";
 
 /**
  * Phase 3 collaboration features:
@@ -66,7 +66,7 @@ function cleanNames(list: unknown, max: number): string[] {
 }
 
 /** Characters of the agent's message kept as its plan. */
-const PLAN_LIMIT = 6000;
+const PLAN_LIMIT = 20_000;
 
 export interface CollabDeps {
   store: StateStore;
@@ -278,7 +278,7 @@ export class CollabService {
       this.planSnapshots.delete(t.id);
       const a = this.store.getAgent(agentId);
       const entries = a?.plan ?? [];
-      const text = entries.length ? entries.map((e, i) => `${i + 1}. ${e.content}`).join("\n") : (a?.lastMessage ?? "").trim().slice(-PLAN_LIMIT);
+      const text = entries.length ? entries.map((e, i) => `${i + 1}. ${e.content}`).join("\n") : truncateTail(this.deps.agents.reply(agentId).trim(), PLAN_LIMIT);
       if (error || stopReason === "refusal" || stopReason === "cancelled") {
         this.store.putTask({ ...t, status: stopReason === "cancelled" ? "todo" : "failed", plan: { ...t.plan, state: "drafting" }, endedAt: nowIso() });
       } else {

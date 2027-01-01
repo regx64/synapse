@@ -47,7 +47,7 @@ export class GoalService {
       return;
     }
     try {
-      const tasks = parseProposal(this.deps.store.getAgent(agentId)?.lastMessage ?? "", new Set(this.deps.store.listAgents().map((a) => a.id)));
+      const tasks = parseProposal(this.deps.agents.reply(agentId), new Set(this.deps.store.listAgents().map((a) => a.id)));
       this.deps.store.putGoal({ ...g, status: "proposed", tasks });
     } catch (err) {
       this.deps.store.putGoal({ ...g, status: "failed", error: (err as Error).message });
