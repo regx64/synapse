@@ -20,7 +20,30 @@ import {
   type Task,
 } from "@synapse/client";
 
+/** What `synapse` and `synapse --help` show: the commands a first session needs. */
 const HELP = `synapse — direct several AI agents in one workspace
+
+Start here
+  init                               set this repository up: finds its test command, asks before writing
+  doctor                             check git, the config, the sandbox and each agent's command and key
+
+Every day
+  agent add <preset> --start         add an agent and start it (presets: claude, claude-cli, codex, mock)
+  agent prompt <id> <text...> --wait give it work and wait for its answer
+  status                             agents, approvals and conflicts on one screen
+  review                             combine the agents' work, run your tests, show one diff
+  merge <review-id>                  merge that review into your branch
+
+When an agent needs you
+  approvals                          what agents are asking to do; approve <id> or reject <id>
+  agent terminal <id>                claude-cli agents: your own CLI sign-in, in this terminal
+
+Every command (tasks, messages, decisions, policies, team mode…): synapse help all
+One command in full: synapse <command> --help
+`;
+
+/** Every command: \`synapse help all\`. */
+const HELP_ALL = `synapse — direct several AI agents in one workspace
 
 Usage: synapse <command> [options]
 
@@ -156,11 +179,13 @@ async function main(argv: string[]): Promise<number> {
       setup: { type: "string" },
       shared: { type: "boolean" },
       yes: { type: "boolean", short: "y" },
+      all: { type: "boolean" },
     },
   });
   const [cmd, sub, ...rest] = positionals;
-  if (values.help || !cmd) {
-    process.stdout.write(HELP);
+  if (cmd === "help" || values.help || !cmd) {
+    const topic = cmd === "help" ? sub : cmd;
+    process.stdout.write(topic === "all" || values.all ? HELP_ALL : topic ? (helpFor(topic) ?? HELP) : HELP);
     return cmd ? 0 : 1;
   }
   const workspace = path.resolve(values.workspace ?? process.cwd());
@@ -766,6 +791,19 @@ function teamLines(t: TeamState): string[] {
     for (const a of p.agents) lines.push(`    ${a.id.padEnd(24)} ${a.status.padEnd(10)} ${a.task ?? ""}${a.files.length ? `  ${a.files.length} file(s)` : ""}${a.claimedBy ? `  (continued by ${a.claimedBy})` : ""}`);
   }
   return lines;
+}
+
+/** The lines of the full help about one command (its entry and the lines that continue it). */
+function helpFor(command: string): string | undefined {
+  const lines = HELP_ALL.split("\n");
+  const picked: string[] = [];
+  let taking = false;
+  for (const line of lines) {
+    if (/^  \S/.test(line)) taking = line.trim().split(/\s+/)[0] === command;
+    else if (!/^ {3,}\S/.test(line)) taking = false;
+    if (taking) picked.push(line);
+  }
+  return picked.length ? `synapse ${command}\n\n${picked.join("\n")}\n\nGlobal options: --workspace DIR (default: cwd), --json\n` : undefined;
 }
 
 /** `synapse init`: shows what it found, asks, then writes the config. */

@@ -77,3 +77,23 @@ test("synapse doctor still answers outside a repository", () => {
   assert.match(out, /\[xx\] .* is not inside a git repository/);
   assert.match(out, /git init/);
 });
+
+test("synapse help shows the everyday commands; help all and <command> --help show the rest", () => {
+  const help = (...args: string[]) => {
+    try {
+      return execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    } catch (e) {
+      return (e as { stdout: string }).stdout; // bare `synapse` exits 1 after printing
+    }
+  };
+  const short = help();
+  for (const cmd of ["init", "doctor", "agent add", "agent prompt", "status", "review", "merge"]) assert.match(short, new RegExp(`\\n  ${cmd}`), cmd);
+  assert.doesNotMatch(short, /team adopt|decision pin/, "the rest waits for help all");
+  assert.equal(help("help"), short);
+  assert.match(help("help", "all"), /team adopt/);
+  assert.equal(help("--help", "--all"), help("help", "all"));
+  const review = help("review", "--help");
+  assert.match(review, /review diff <review-id>/);
+  assert.doesNotMatch(review, /team adopt|agent add/);
+  assert.match(help("agent", "--help"), /agent steer/);
+});
