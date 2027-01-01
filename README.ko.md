@@ -108,7 +108,18 @@ npm run demo
 
 ### 실제 에이전트로 (CLI)
 
-브랜치가 체크아웃된 git 저장소 안에서:
+브랜치가 체크아웃된 git 저장소 안에서 먼저 설정하고, 에이전트마다 필요한 것을
+점검합니다:
+
+```bash
+npx synapse init
+```
+
+```bash
+npx synapse doctor
+```
+
+그다음:
 
 ```bash
 npx synapse agent add claude --start
@@ -134,7 +145,7 @@ npx synapse status
 npx synapse review
 ```
 
-전체 명령은 `synapse --help`로 볼 수 있습니다. Claude는 `ANTHROPIC_API_KEY`
+자주 쓰는 명령은 `synapse help`, 전체 명령은 `synapse help all`로 볼 수 있습니다. Claude는 `ANTHROPIC_API_KEY`
 (또는 Bedrock / Vertex AI 자격 증명)가 필요합니다. Anthropic 약관상 Agent SDK로
 만든 도구는 Claude 구독 로그인을 제공할 수 없기 때문입니다. Codex는
 `OPENAI_API_KEY`(또는 `CODEX_API_KEY`)가 필요합니다. OpenAI 약관은 다른 앱이

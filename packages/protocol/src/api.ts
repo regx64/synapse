@@ -936,6 +936,31 @@ export interface PresetInfo {
   /** With transport "claude-cli": requiresEnv applies to the chat mode only; the terminal uses the CLI's own sign-in. */
 }
 
+/** One line of `core.diagnose`: what was checked, how it stands, and what to do about it. */
+export interface DoctorCheck {
+  id: string;
+  status: "ok" | "warn" | "fail";
+  title: string;
+  detail?: string;
+  /** A command or step that fixes it. */
+  fix?: string;
+}
+
+/** What `config.init` found in the repository and would write (or wrote). */
+export interface InitPlan {
+  /** Where it writes: the person's own `.synapse/config.json`, or `synapse.config.json` with `shared`. */
+  file: ".synapse/config.json" | "synapse.config.json";
+  testCommand?: string;
+  setupCommand?: string;
+  /** How the commands were found, e.g. "package.json scripts.test, package-lock.json". */
+  detectedFrom?: string;
+  /** Nothing to write: the repository or the person already set a test command. */
+  existing?: { file: string; testCommand?: string; setupCommand?: string };
+  /** The repository's own config names commands that are not trusted yet. */
+  untrusted?: { fingerprint: string; commands: string[] };
+  written: boolean;
+}
+
 export type AgentMode = "chat" | "terminal";
 
 /** How to start an agent's CLI in an editor terminal (agents.openTerminal). */
@@ -1015,6 +1040,20 @@ export interface CoreMethods {
   "config.untrustedCommands": { params: void; result: { fingerprint: string; commands: string[] } | null };
   /** Trusts those commands as they are now; `fingerprint` is the one shown with them. Recorded in the person's own `.synapse/config.json`. */
   "config.trustRepoCommands": { params: { fingerprint: string }; result: { commands: string[] } };
+  /**
+   * Sets the repository up for Synapse: finds its test and setup commands
+   * (package.json, Cargo.toml, go.mod, pyproject.toml…) and, with `write`,
+   * records them. Without `write` it only reports what it would do. By
+   * default it writes the person's own `.synapse/config.json`; `shared`
+   * writes `synapse.config.json` (meant to be committed) and trusts those
+   * commands, since the person just chose them. `testCommand` and
+   * `setupCommand` replace what was detected; `force` replaces a test command
+   * already in the person's own config.
+   */
+  "config.init": {
+    params: { write?: boolean; shared?: boolean; force?: boolean; testCommand?: string; setupCommand?: string } | void;
+    result: InitPlan;
+  };
   "team.sync": { params: void; result: TeamState };
   /** Removes everything this person published from the remote. */
   "team.leave": { params: void; result: TeamState };
@@ -1124,6 +1163,15 @@ export interface CoreMethods {
   "decisions.repin": { params: { id: string }; result: Decision };
 
   "core.shutdown": { params: void; result: null };
+  /**
+   * Checks what Synapse needs on this machine, as the core sees it: git, the
+   * repository's config and trust, the sandbox, and each agent preset's
+   * command and credentials. Credentials are checked in the core's own
+   * environment, which is what agents get; `clientEnv` (variable names only,
+   * never values) lets it point out keys set in the caller's shell after the
+   * core started.
+   */
+  "core.diagnose": { params: { clientEnv?: string[] } | void; result: { checks: DoctorCheck[] } };
 }
 
 export type CoreMethodName = keyof CoreMethods;

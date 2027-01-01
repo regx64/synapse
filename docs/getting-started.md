@@ -1,8 +1,8 @@
 # Getting started
 
 Synapse runs several AI coding agents in one repository and keeps them from
-breaking each other's work. This page gets two agents working in about ten
-minutes.
+breaking each other's work. Three steps get two agents working and their
+work merged.
 
 ## 1. Install
 
@@ -21,31 +21,36 @@ npm link -w packages/cli
 ```
 
 That puts `synapse` on your PATH. The Synapse IDE build (`node build/build.mjs`)
-includes the same features in the editor (agents, home tab, agent detail); the IDE opens a
-walkthrough the first time.
+has the same features in the editor; it opens a walkthrough the first time.
 
-## 2. Prepare a repository
+## 2. Set up your repository
 
-Any git repository with a branch checked out works. Add a
-`synapse.config.json` at its root so the combined review can test the merged
-result:
+In any git repository with a branch checked out:
 
-```json
-{
-  "testCommand": "npm test",
-  "decisionLogPath": "docs/decisions.md"
-}
+```bash
+synapse init
 ```
 
-Commands in a repository's config (`testCommand`, `setupCommand`, preset
-commands) run on your computer, so Synapse runs them only once you trust them:
-**Synapse: Trust This Repository's Commands** in the editor, or `synapse
-trust`. If they change, it asks again. Commands in your own
-`.synapse/config.json` (not committed) need no trust.
+It finds how the repository runs its tests (package.json, Cargo.toml, go.mod,
+pyproject.toml, Gradle, Maven, a Makefile `test` target…), shows the
+commands, and asks before writing them to your own `.synapse/config.json`
+(not committed). They run on your computer, after an agent's turn and when
+you review. `--test "<command>"` picks the command yourself; `--shared`
+writes `synapse.config.json` for the whole team to commit.
+
+```bash
+synapse doctor
+```
+
+It checks git, the config, the sandbox, and each agent's command and API
+key, says how to fix what is missing, and ends with the agents you can add
+now.
 
 No repository at hand? Copy [examples/shop-js](../examples/shop-js).
 
-## 3. Add two agents
+## 3. Run two agents and merge their work
+
+Add two agents (any that `doctor` listed as ready) and give each a job:
 
 ```bash
 synapse agent add claude --start
@@ -55,77 +60,57 @@ synapse agent add claude --start
 synapse agent add codex --start
 ```
 
-Each agent gets its own git worktree (`.synapse/worktrees/<id>`) and branch
-(`synapse/<id>`). They use your own credentials:
-
-- **Claude** needs `ANTHROPIC_API_KEY` (from the Claude Console), or Amazon
-  Bedrock / Google Vertex AI credentials. Anthropic's terms do not allow
-  tools built on the Claude Agent SDK to use a Claude subscription login, so
-  Synapse does not offer one.
-- **Codex** needs `OPENAI_API_KEY` (or `CODEX_API_KEY`). OpenAI's terms do
-  not say a third-party app may use a ChatGPT sign-in through Codex, so
-  Synapse uses the API key only. Codex runs with a home of its own under
-  `~/.synapse/agents`, so your own `~/.codex`, and a ChatGPT sign-in in it,
-  are not used or changed.
-
-See [agent terms](agent-terms.md) for why.
-
-No credentials? `synapse agent add mock --start` adds a scripted agent, and
-`npm run demo` (in the Synapse repo) plays a full scenario.
-
-## 4. Give them work
-
-Directly:
-
 ```bash
 synapse agent prompt claude --wait "Add input validation to the signup form"
 ```
 
-Or as tasks with dependencies, so finished work is handed to the next agent:
-
 ```bash
-synapse task add API endpoint --agent claude --scope "src/api/**"
+synapse agent prompt codex --wait "Show a friendly message when signup fails"
 ```
 
-```bash
-synapse task add Client for the endpoint --agent codex --after t-1 --auto
-```
+Each agent works in its own git worktree (`.synapse/worktrees/<id>`) on its
+own branch (`synapse/<id>`). While they work, `synapse status` shows their
+state, what they ask permission for, and **conflicts**: the same function
+edited by both, a signature one agent changed while the other calls it the
+old way, or changes that will not merge.
 
-```bash
-synapse task start t-1
-```
-
-When Claude finishes, `t-1` waits for your review. `synapse task done t-1`
-hands off to Codex (with the files and symbols Claude changed) and starts
-`t-2` automatically.
-
-## 5. Watch
-
-```bash
-synapse status
-```
-
-Shows each agent's state, pending approvals and **conflicts**: the same
-symbol edited by both, a signature change one agent made while the other
-calls the old signature, or changes that will not merge.
-
-## 6. Review and merge in one pass
+When both are done, review and merge in one pass:
 
 ```bash
 synapse review
 ```
 
 ```bash
-synapse review diff <review-id>
-```
-
-```bash
 synapse merge <review-id> --reset-agents
 ```
 
-The review merges every agent's work in a scratch worktree, runs your
-`testCommand` there, and merging is refused while tests fail or conflicts
-remain.
+The review merges every agent's work in a scratch worktree, runs your test
+command there and shows one diff (`synapse review diff <review-id>`).
+Merging is refused while tests fail or conflicts remain.
 
-Next: the [user guide](user-guide.md) covers permissions, messages and the
-decision log.
+## Which agents, with which keys
+
+- **Claude** (`claude`) needs `ANTHROPIC_API_KEY` from the Claude Console, or
+  Amazon Bedrock / Google Vertex AI credentials. Anthropic's terms do not
+  allow tools built on its Agent SDK to use a Claude subscription login.
+- **Your own Claude CLI** (`claude-cli`) without a key: `synapse agent add
+  claude-cli`, then `synapse agent terminal claude-cli` runs your `claude` in
+  that terminal with its own sign-in, while Synapse follows its edits.
+- **Codex** (`codex`) needs `OPENAI_API_KEY` (or `CODEX_API_KEY`); not a
+  ChatGPT sign-in, which OpenAI's terms do not cover for third-party apps.
+  It gets a Codex home of its own, so your `~/.codex` is left alone.
+- **Two of the same kind** work too: `synapse agent add claude --id claude-2 --start`.
+- **No key at all:** `synapse agent add mock --start` adds a scripted agent,
+  and `npm run demo` (in the Synapse repo) plays a full scenario.
+
+Why each one works this way: [agent terms](agent-terms.md).
+
+## Next
+
+- Split a goal into tasks with dependencies, so finished work is handed to
+  the next agent: [tasks](user-guide.md#tasks).
+- A repository with its own `synapse.config.json` runs its commands only
+  once you trust them (`synapse trust`, or **Synapse: Trust This
+  Repository's Commands** in the editor); `synapse init` tells you when.
+- Every command: `synapse help all`. The [user guide](user-guide.md) covers
+  permissions, messages between agents and the decision log.

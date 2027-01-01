@@ -116,7 +116,18 @@ npm run demo
 
 ### With real agents (CLI)
 
-Inside any git repository on a branch:
+Inside any git repository on a branch, set it up and check what each agent
+needs:
+
+```bash
+npx synapse init
+```
+
+```bash
+npx synapse doctor
+```
+
+Then:
 
 ```bash
 npx synapse agent add claude --start
@@ -138,7 +149,7 @@ npx synapse status
 npx synapse review
 ```
 
-`synapse --help` lists every command. Claude needs `ANTHROPIC_API_KEY` (or
+`synapse help` shows the everyday commands, `synapse help all` every one. Claude needs `ANTHROPIC_API_KEY` (or
 Bedrock / Vertex AI credentials): Anthropic's terms do not let tools built on
 its Agent SDK offer a Claude subscription login. Codex needs `OPENAI_API_KEY`
 (or `CODEX_API_KEY`): OpenAI's terms do not say a third-party app may use a

@@ -83,6 +83,8 @@ failing tests), `-32004` not found.
 | `decisions.pin` | `{ id, path, symbol?, line? }` | `Decision`. Fingerprints the file or symbol on the base branch; with `line` and no `symbol`, pins the innermost symbol at that line of the file in the main checkout |
 | `decisions.unpin` | `{ id, path, symbol? }` | `Decision` |
 | `decisions.repin` | `{ id }` | `Decision`. The person confirms the decision still holds: re-fingerprints every anchor |
+| `config.init` | `{ write?, shared?, force?, testCommand?, setupCommand? }` | `InitPlan`. Finds the repository's test and setup commands from its manifest files; with `write`, records them in the person's own `.synapse/config.json` (or, with `shared`, in `synapse.config.json`, trusting only the commands it wrote). Never rewrites a repository's own test command |
+| `core.diagnose` | `{ clientEnv? }` (variable names only) | `{ checks: DoctorCheck[] }`: git, config and trust, sandbox, and each preset's command and key, checked in the core's own environment |
 | `core.shutdown` | – | `null` (stops agents, then the process) |
 
 ## Events
