@@ -5,7 +5,7 @@
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
   const UI = /** @type {any} */ (window).SynapseUI;
-  const { t, h, icon, button, dot, statusOf, statusEl, taskOf, lastLine, optionLabel, trText, trBlock, toAgents, useTranslation, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender } = UI;
+  const { t, h, icon, button, dot, statusOf, statusEl, taskOf, lastLine, optionLabel, trText, trBlock, toAgents, useTranslation, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, forget } = UI;
   const root = /** @type {HTMLElement} */ (document.getElementById("root"));
   const saved = vscode.getState() || {};
   let section = saved.section || "overview";
@@ -21,6 +21,12 @@
     if (!r) return false;
     post(type, { ...data, ...r.fields, originals: r.originals });
     return true;
+  };
+  /** A form's fields, posted; once they are, the form (its `data-keep` prefix) starts over. */
+  const submit = async (form, type, data, fields) => {
+    if (!(await postToAgents(type, data, fields))) return;
+    forget(form);
+    update(true);
   };
   const cmd = (command, ...args) => vscode.postMessage({ type: "command", command, args });
   const go = (s) => {
@@ -439,11 +445,11 @@
 
   /** Split a goal with an agent: the form, then each proposal to edit and accept. */
   function renderGoals(page, state) {
-    const goal = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: 2, placeholder: t("goal.ph"), "aria-label": t("goal.label") }));
+    const goal = /** @type {HTMLTextAreaElement} */ (h("textarea", { "data-keep": "goal:text", rows: 2, placeholder: t("goal.ph"), "aria-label": t("goal.label") }));
     const running = state.agents.filter((a) => a.status === "idle");
-    const who = /** @type {HTMLSelectElement} */ (h("select", { "aria-label": t("goal.agent") }, running.map((a) => h("option", { value: a.id }, [a.name]))));
+    const who = /** @type {HTMLSelectElement} */ (h("select", { "data-keep": "goal:agent", "aria-label": t("goal.agent") }, running.map((a) => h("option", { value: a.id }, [a.name]))));
     page.append(
-      h("details", { class: "card card-pad form", open: (state.goals || []).some((g) => g.status === "proposed") || undefined }, [
+      h("details", { class: "card card-pad form", "data-keep": "goal:form", open: (state.goals || []).some((g) => g.status === "proposed") || undefined }, [
         h("summary", { class: "strong" }, [t("goal.title")]),
         h("div", { class: "col" }, [
           h("p", { class: "small fg2" }, [t("goal.intro")]),
@@ -451,7 +457,7 @@
           h("div", { class: "row wrap" }, [
             h("span", { class: "small muted" }, [t("goal.agent")]),
             running.length ? h("div", { style: { width: "180px" } }, [who]) : h("span", { class: "small muted" }, [t("goal.noIdle")]),
-            button(t("goal.split"), () => (goal.value.trim() && who.value ? postToAgents("splitGoal", { goal: goal.value, agentId: who.value }, ["goal"]) : goal.focus()), "primary", { disabled: !running.length || undefined }),
+            button(t("goal.split"), () => (goal.value.trim() && who.value ? submit("goal:", "splitGoal", { goal: goal.value, agentId: who.value }, ["goal"]) : goal.focus()), "primary", { "data-keep": "goal:send", disabled: !running.length || undefined }),
           ]),
         ]),
       ]),
@@ -464,10 +470,11 @@
     if (g.status === "splitting") return h("div", { class: "card card-pad col" }, [head, h("div", { class: "row small muted" }, [h("span", { class: "dot sm pulse", style: { background: "var(--sy-working)" } }), t("goal.splitting", nameOf(state, g.agentId))])]);
     if (g.status === "failed") return h("div", { class: "card card-pad col" }, [head, h("div", { class: "small error-text" }, [t("goal.failed", g.error || "")])]);
     const rows = g.tasks.map((x) => {
-      const keep = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", checked: true, "aria-label": t("goal.keep") }));
+      const key = `split:${g.id}:${x.key}`;
+      const keep = /** @type {HTMLInputElement} */ (h("input", { "data-keep": `${key}:keep`, type: "checkbox", checked: true, "aria-label": t("goal.keep") }));
       const shownTitle = trText(x.title);
-      const title = /** @type {HTMLInputElement} */ (h("input", { value: shownTitle, "aria-label": t("task.title") }));
-      const agent = /** @type {HTMLSelectElement} */ (h("select", { "aria-label": t("agent") }, [h("option", { value: "" }, [t("tasks.unassigned")]), ...state.agents.map((a) => h("option", { value: a.id, selected: a.id === x.agentId || undefined }, [a.name]))]));
+      const title = /** @type {HTMLInputElement} */ (h("input", { "data-keep": `${key}:title`, value: shownTitle, "aria-label": t("task.title") }));
+      const agent = /** @type {HTMLSelectElement} */ (h("select", { "data-keep": `${key}:agent`, "aria-label": t("agent") }, [h("option", { value: "" }, [t("tasks.unassigned")]), ...state.agents.map((a) => h("option", { value: a.id, selected: a.id === x.agentId || undefined }, [a.name]))]));
       const el = h("div", { class: "goal-row" }, [
         keep,
         h("div", { class: "col tight grow" }, [
@@ -480,8 +487,8 @@
       // Unchanged titles go back as the agent wrote them; changed ones are the person's text.
       return { el, value: () => (keep.checked ? { ...x, title: title.value.trim() && title.value !== shownTitle ? title.value.trim() : x.title, agentId: agent.value || undefined } : undefined) };
     });
-    const auto = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: `auto-${g.id}` }));
-    const planFirst = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: `plan-${g.id}` }));
+    const auto = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: `auto-${g.id}`, "data-keep": `split:${g.id}:auto` }));
+    const planFirst = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: `plan-${g.id}`, "data-keep": `split:${g.id}:plan` }));
     return h("div", { class: "card card-pad col goal" }, [
       head,
       h("div", { class: "small st-needs" }, [t("goal.proposed", nameOf(state, g.agentId), g.tasks.length)]),
@@ -496,22 +503,23 @@
           const titles = await toAgents(Object.fromEntries(tasks.map((x) => [x.key, x.title])));
           if (!titles) return;
           post("acceptGoal", { id: g.id, tasks: tasks.map((x) => ({ ...x, title: titles.fields[x.key] || x.title, dependsOn: x.dependsOn.filter((d) => kept.has(d)) })), autoStart: auto.checked, planFirst: planFirst.checked });
-        }, "primary"),
+          forget(`split:${g.id}:`);
+        }, "primary", { "data-keep": `split:${g.id}:send` }),
       ]),
     ]);
   }
 
   function renderTasks(page, state) {
     renderGoals(page, state);
-    const title = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("task.titlePh"), "aria-label": t("task.title") }));
-    const desc = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: 2, placeholder: t("task.descPh"), "aria-label": t("task.desc") }));
-    const agent = /** @type {HTMLSelectElement} */ (h("select", { "aria-label": t("agent") }, [h("option", { value: "" }, [t("tasks.unassigned")]), ...state.agents.map((a) => h("option", { value: a.id }, [a.name]))]));
-    const deps = /** @type {HTMLSelectElement} */ (h("select", { multiple: true, size: Math.min(4, Math.max(2, state.tasks.length)), "aria-label": t("task.dependsOn") }, state.tasks.map((x) => h("option", { value: x.id }, [`${x.id} ${x.title}`]))));
-    const scope = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("task.scopePh"), "aria-label": t("task.scope") }));
-    const auto = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: "auto" }));
-    const planFirst = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: "planFirst" }));
+    const title = /** @type {HTMLInputElement} */ (h("input", { "data-keep": "task:title", placeholder: t("task.titlePh"), "aria-label": t("task.title") }));
+    const desc = /** @type {HTMLTextAreaElement} */ (h("textarea", { "data-keep": "task:desc", rows: 2, placeholder: t("task.descPh"), "aria-label": t("task.desc") }));
+    const agent = /** @type {HTMLSelectElement} */ (h("select", { "data-keep": "task:agent", "aria-label": t("agent") }, [h("option", { value: "" }, [t("tasks.unassigned")]), ...state.agents.map((a) => h("option", { value: a.id }, [a.name]))]));
+    const deps = /** @type {HTMLSelectElement} */ (h("select", { "data-keep": "task:deps", multiple: true, size: Math.min(4, Math.max(2, state.tasks.length)), "aria-label": t("task.dependsOn") }, state.tasks.map((x) => h("option", { value: x.id }, [`${x.id} ${x.title}`]))));
+    const scope = /** @type {HTMLInputElement} */ (h("input", { "data-keep": "task:scope", placeholder: t("task.scopePh"), "aria-label": t("task.scope") }));
+    const auto = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: "auto", "data-keep": "task:auto" }));
+    const planFirst = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", id: "planFirst", "data-keep": "task:plan" }));
     page.append(
-      h("details", { class: "card card-pad form", open: state.tasks.length === 0 || undefined }, [
+      h("details", { class: "card card-pad form", "data-keep": "task:form", open: state.tasks.length === 0 || undefined }, [
         h("summary", { class: "strong" }, [t("task.new")]),
         h("div", { class: "col" }, [
           title,
@@ -524,12 +532,10 @@
               t("task.create"),
               async () => {
                 if (!title.value.trim()) return title.focus();
-                const sent = await postToAgents("createTask", { title: title.value, description: desc.value, agentId: agent.value || undefined, dependsOn: [...deps.selectedOptions].map((o) => o.value), scope: scope.value.split(",").map((x) => x.trim()).filter(Boolean), autoStart: auto.checked, planFirst: planFirst.checked || undefined }, ["title", "description"]);
-                if (!sent) return;
-                title.value = "";
-                desc.value = "";
+                await submit("task:", "createTask", { title: title.value, description: desc.value, agentId: agent.value || undefined, dependsOn: [...deps.selectedOptions].map((o) => o.value), scope: scope.value.split(",").map((x) => x.trim()).filter(Boolean), autoStart: auto.checked, planFirst: planFirst.checked || undefined }, ["title", "description"]);
               },
               "primary",
+              { "data-keep": "task:send" },
             ),
           ]),
         ]),
@@ -562,7 +568,7 @@
           x.description ? h("div", { class: "small pre fg2" }, [trText(x.description)]) : null,
           x.outOfScope && x.outOfScope.length ? h("div", { class: "small error-text" }, [t("task.outOfScope", x.outOfScope.join(", "))]) : null,
           planBlock(x),
-          x.summary ? h("details", {}, [h("summary", { class: "small" }, [t("task.summary")]), h("div", { class: "small pre" }, [x.summary])]) : null,
+          x.summary ? h("details", { "data-keep": `summary:${x.id}` }, [h("summary", { class: "small" }, [t("task.summary")]), h("div", { class: "small pre" }, [x.summary])]) : null,
           actions.length ? h("div", { class: "row wrap" }, actions) : null,
         ]),
       );
@@ -575,20 +581,21 @@
     const p = x.plan;
     if (!p) return x.planFirst ? h("div", { class: "tiny muted" }, [t("plan.firstNote")]) : null;
     if (p.state === "drafting") return h("div", { class: "row small muted" }, [h("span", { class: "dot sm pulse", style: { background: "var(--sy-working)" } }), t("plan.drafting")]);
-    if (p.state === "approved") return h("details", {}, [h("summary", { class: "small" }, [t("plan.approved")]), trBlock(p.text || "", (shown) => h("div", { class: "small pre fg2" }, [shown]))]);
+    if (p.state === "approved") return h("details", { "data-keep": `approved:${x.id}` }, [h("summary", { class: "small" }, [t("plan.approved")]), trBlock(p.text || "", (shown) => h("div", { class: "small pre fg2" }, [shown]))]);
     const shownPlan = trText(p.text || "");
-    const text = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: Math.min(10, shownPlan.split("\n").length + 1), "aria-label": t("plan.edit") }));
-    text.value = shownPlan;
-    const feedback = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("plan.feedbackPh"), "aria-label": t("plan.feedback") }));
+    // By round: an edit of one plan is not put into the next.
+    const key = `plan:${x.id}:${p.rounds}`;
+    const text = /** @type {HTMLTextAreaElement} */ (h("textarea", { "data-keep": `${key}:text`, rows: Math.min(10, shownPlan.split("\n").length + 1), "aria-label": t("plan.edit") }, [shownPlan]));
+    const feedback = /** @type {HTMLInputElement} */ (h("input", { "data-keep": `${key}:feedback`, placeholder: t("plan.feedbackPh"), "aria-label": t("plan.feedback") }));
     return h("div", { class: "plan-review col" }, [
       h("div", { class: "row small strong st-needs" }, [icon("task", 14), p.rounds > 1 ? t("plan.proposedAgain", p.rounds) : t("plan.proposed")]),
       p.changedFiles ? h("div", { class: "small error-text" }, [t("plan.changedFiles")]) : null,
       text,
       h("div", { class: "row wrap" }, [
         // Unchanged, the plan goes back as the agent wrote it; edited, it is the person's text.
-        button(t("plan.approve"), () => (text.value === shownPlan ? post("approvePlan", { id: x.id }) : postToAgents("approvePlan", { id: x.id, plan: text.value }, ["plan"])), "primary sm"),
+        button(t("plan.approve"), () => (text.value === shownPlan ? post("approvePlan", { id: x.id }) : postToAgents("approvePlan", { id: x.id, plan: text.value }, ["plan"])), "primary sm", { "data-keep": `${key}:approve` }),
         h("div", { class: "grow", style: { minWidth: "200px" } }, [feedback]),
-        button(t("plan.revise"), () => feedback.value.trim() ? postToAgents("revisePlan", { id: x.id, feedback: feedback.value }, ["feedback"]) : feedback.focus(), "sm"),
+        button(t("plan.revise"), () => feedback.value.trim() ? postToAgents("revisePlan", { id: x.id, feedback: feedback.value }, ["feedback"]) : feedback.focus(), "sm", { "data-keep": `${key}:revise` }),
       ]),
     ]);
   }
@@ -597,12 +604,12 @@
   // Decisions
 
   function renderDecisions(page, state) {
-    const title = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("dec.titlePh"), "aria-label": t("dec.title") }));
-    const decision = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: 2, placeholder: t("dec.textPh"), "aria-label": t("dec.text") }));
-    const rationale = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("dec.whyPh"), "aria-label": t("dec.why") }));
-    const pins = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("dec.pinsPh"), "aria-label": t("dec.pins") }));
+    const title = /** @type {HTMLInputElement} */ (h("input", { "data-keep": "dec:title", placeholder: t("dec.titlePh"), "aria-label": t("dec.title") }));
+    const decision = /** @type {HTMLTextAreaElement} */ (h("textarea", { "data-keep": "dec:text", rows: 2, placeholder: t("dec.textPh"), "aria-label": t("dec.text") }));
+    const rationale = /** @type {HTMLInputElement} */ (h("input", { "data-keep": "dec:why", placeholder: t("dec.whyPh"), "aria-label": t("dec.why") }));
+    const pins = /** @type {HTMLInputElement} */ (h("input", { "data-keep": "dec:pins", placeholder: t("dec.pinsPh"), "aria-label": t("dec.pins") }));
     page.append(
-      h("details", { class: "card card-pad form", open: state.decisions.length === 0 || undefined }, [
+      h("details", { class: "card card-pad form", "data-keep": "dec:form", open: state.decisions.length === 0 || undefined }, [
         h("summary", { class: "strong" }, [t("dec.new")]),
         h("div", { class: "col" }, [
           title,
@@ -610,7 +617,7 @@
           rationale,
           pins,
           h("p", { class: "tiny muted" }, [t("dec.pinHint")]),
-          h("div", {}, [button(t("dec.add"), () => title.value.trim() && decision.value.trim() && postToAgents("addDecision", { title: title.value, decision: decision.value, rationale: rationale.value, pins: pins.value }, ["title", "decision", "rationale"]), "primary")]),
+          h("div", {}, [button(t("dec.add"), () => title.value.trim() && decision.value.trim() && submit("dec:", "addDecision", { title: title.value, decision: decision.value, rationale: rationale.value, pins: pins.value }, ["title", "decision", "rationale"]), "primary", { "data-keep": "dec:send" })]),
         ]),
       ]),
     );
@@ -646,13 +653,13 @@
   // Messages
 
   function renderMessages(page, state) {
-    const to = /** @type {HTMLSelectElement} */ (h("select", { "aria-label": t("msg.to") }, [h("option", { value: "all" }, [t("allAgents")]), ...state.agents.map((a) => h("option", { value: a.id }, [a.name]))]));
-    const subject = /** @type {HTMLInputElement} */ (h("input", { placeholder: t("msg.subjectPh"), "aria-label": t("msg.subject") }));
-    const body = /** @type {HTMLTextAreaElement} */ (h("textarea", { rows: 2, placeholder: t("msg.bodyPh"), "aria-label": t("msg.body") }));
+    const to = /** @type {HTMLSelectElement} */ (h("select", { "data-keep": "msg:to", "aria-label": t("msg.to") }, [h("option", { value: "all" }, [t("allAgents")]), ...state.agents.map((a) => h("option", { value: a.id }, [a.name]))]));
+    const subject = /** @type {HTMLInputElement} */ (h("input", { "data-keep": "msg:subject", placeholder: t("msg.subjectPh"), "aria-label": t("msg.subject") }));
+    const body = /** @type {HTMLTextAreaElement} */ (h("textarea", { "data-keep": "msg:body", rows: 2, placeholder: t("msg.bodyPh"), "aria-label": t("msg.body") }));
     page.append(
-      h("details", { class: "card card-pad form" }, [
+      h("details", { class: "card card-pad form", "data-keep": "msg:form" }, [
         h("summary", { class: "strong" }, [t("msg.new")]),
-        h("div", { class: "col" }, [h("div", { style: { width: "220px" } }, [to]), subject, body, h("div", {}, [button(t("detail.send"), () => subject.value.trim() && postToAgents("sendMessage", { to: to.value, kind: "note", subject: subject.value, body: body.value }, ["subject", "body"]), "primary")])]),
+        h("div", { class: "col" }, [h("div", { style: { width: "220px" } }, [to]), subject, body, h("div", {}, [button(t("detail.send"), () => subject.value.trim() && submit("msg:", "sendMessage", { to: to.value, kind: "note", subject: subject.value, body: body.value }, ["subject", "body"]), "primary", { "data-keep": "msg:send" })])]),
       ]),
     );
     const list = [...state.messages].sort((a, b) => (a.status === "held" ? -1 : 0) - (b.status === "held" ? -1 : 0) || b.createdAt.localeCompare(a.createdAt));

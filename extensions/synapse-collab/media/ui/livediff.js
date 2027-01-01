@@ -12,6 +12,8 @@
   let data = null;
   /** @type {{ path: string, line: number } | null} */
   let form = null;
+  /** The form was just opened: the cursor goes to it once, not on every update. */
+  let focusForm = false;
   const post = (m) => vscode.postMessage(m);
 
   function render() {
@@ -53,7 +55,8 @@
     for (const f of diff.files) page.append(fileBlock(f, comments.filter((c) => c.path === f.path)));
     root.append(page);
     const ta = /** @type {HTMLTextAreaElement|null} */ (document.getElementById("ctext"));
-    if (ta) ta.focus();
+    if (ta && focusForm) ta.focus();
+    focusForm = false;
   }
 
   function fileBlock(f, comments) {
@@ -86,7 +89,7 @@
   function lineNo(f, no, isNew) {
     if (!no) return h("span", { class: "no" }, [""]);
     if (!isNew) return h("span", { class: "no" }, [String(no)]);
-    return h("button", { class: "no lno", "aria-label": t("live.commentOn", `${f.path}:${no}`), title: t("live.commentHere"), onclick: () => ((form = { path: f.path, line: no }), render()) }, [String(no)]);
+    return h("button", { class: "no lno", "aria-label": t("live.commentOn", `${f.path}:${no}`), title: t("live.commentHere"), onclick: () => ((form = { path: f.path, line: no }), (focusForm = true), render()) }, [String(no)]);
   }
 
   function unifiedRows(body, f, hk, comments) {

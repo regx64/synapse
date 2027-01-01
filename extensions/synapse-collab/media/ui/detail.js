@@ -18,19 +18,28 @@
   let stickToBottom = true;
   const post = (m) => vscode.postMessage(m);
   const cmd = (command, ...args) => post({ type: "command", command, args });
+  /**
+   * The message box. It stays in the page while the rest is rebuilt: taking a
+   * field out, even for a moment, breaks what an input method is composing.
+   * @type {{ id: string, el: HTMLElement, update: (a: any, busy: boolean) => void } | null}
+   */
+  let composer = null;
   const remember = () => vscode.setState({ ...(vscode.getState() || {}), tab, steerMode });
 
   function render() {
     const scroller = root.querySelector(".body");
     const prevScroll = scroller ? scroller.scrollTop : 0;
-    root.replaceChildren();
-    root.className = "detail";
     const { state, connected, selected } = msg;
+    const shown = state && (connected || msg.starting) ? state.agents.find((x) => x.id === selected) : undefined;
+    const running = !!shown && shown.status !== "stopped" && shown.status !== "error";
+    if (!running || composer?.id !== shown.id) composer = null;
+    for (const el of [...root.children]) if (el !== composer?.el) el.remove();
+    root.className = "detail";
     if (!state || (!connected && !msg.starting)) {
       root.append(h("div", { class: "empty" }, [h("p", { class: msg.starting ? "muted" : "", role: "status" }, [msg.starting ? t("core.starting") : t("core.notRunning")])]));
       return;
     }
-    const a = state.agents.find((x) => x.id === selected);
+    const a = shown;
     if (!a) {
       root.append(
         h("div", { class: "empty" }, [
@@ -42,13 +51,19 @@
     }
     const st = statusOf(a, state);
     const busy = a.status === "working" || a.status === "awaiting-approval";
-    const running = a.status !== "stopped" && a.status !== "error";
     const { title } = taskOf(a, state);
     const plan = planOf(a);
     const { files } = filesOf(a, state);
 
+    if (running) {
+      composer ??= newComposer(a);
+      composer.update(a, busy);
+    }
+    const foot = composer ? composer.el : startFooter(a);
+    if (!foot.isConnected) root.append(foot);
+
     // Header
-    root.append(
+    foot.before(
       h("header", { class: "head" }, [
         h("div", { class: "row" }, [
           dot(a, "lg"),
@@ -87,8 +102,7 @@
     if (tab === "plan") renderPlan(body, a);
     else if (tab === "changes") renderChanges(body, a, files, state);
     else renderConversation(body, a, state);
-    root.append(body);
-    root.append(renderComposer(a, busy, running));
+    foot.before(body);
     if (tab === "conversation" && stickToBottom) body.scrollTop = body.scrollHeight;
     else body.scrollTop = prevScroll;
   }
@@ -164,7 +178,7 @@
           return h("div", { class: "agent-msg" }, [dot(a, "sm"), h("div", { class: "text" }, parts)]);
         }
       case "thought":
-        return h("details", { class: "thought" }, [h("summary", { class: "tiny muted" }, [t("detail.thinking")]), h("div", { class: "small fg2 pre" }, [e.text])]);
+        return h("details", { class: "thought", "data-keep": `thought:${a.id}:${e.n}` }, [h("summary", { class: "tiny muted" }, [t("detail.thinking")]), h("div", { class: "small fg2 pre" }, [e.text])]);
       case "tool": {
         const failed = e.status === "failed";
         const done = e.status === "completed";
@@ -206,7 +220,7 @@
     return h("div", { class: "you" }, [
       h("span", { class: "tiny muted" }, [meta, at ? ` · ${ago(at)}` : ""]),
       long
-        ? h("details", { class: "bubble" }, [h("summary", {}, [text.slice(0, 240).trim() + "…"]), h("div", { class: "pre small" }, [text])])
+        ? h("details", { class: "bubble", "data-keep": `bubble:${at}` }, [h("summary", {}, [text.slice(0, 240).trim() + "…"]), h("div", { class: "pre small" }, [text])])
         : h("div", { class: "bubble pre" }, [text]),
     ]);
   }
@@ -268,7 +282,7 @@
     const r = a.tests;
     const run = h("button", { class: "btn sm", onclick: () => post({ type: "runTests", id: a.id }), disabled: (r && r.status === "running") || undefined }, [icon("play", 10), r ? t("tests.runAgain") : t("tests.run")]);
     if (!r) return h("div", { class: "row tests" }, [h("span", { class: "tiny muted grow" }, [t("tests.none")]), run]);
-    return h("details", { class: "tests", open: r.status === "failed" || undefined }, [
+    return h("details", { class: "tests", "data-keep": `tests:${a.id}:${r.status}`, open: r.status === "failed" || undefined }, [
       h("summary", { class: "row" }, [testsEl(a), h("code", { class: "tiny muted ell grow" }, [r.command]), r.durationMs ? h("span", { class: "tiny muted" }, [`${(r.durationMs / 1000).toFixed(1)} s`]) : null, run]),
       r.output ? h("pre", { class: "code-block output" }, [r.output]) : null,
     ]);
@@ -310,14 +324,14 @@
     );
   }
 
-  function renderComposer(a, busy, running) {
-    const foot = h("footer", { class: "foot" }, []);
-    if (!running) {
-      foot.append(h("button", { class: "btn primary", onclick: () => cmd("synapse.startAgent", a.id) }, [icon("play", 12), t("detail.start")]));
-      return foot;
-    }
-    const placeholder = busy ? t("detail.guidancePh", a.name) : t("detail.messagePh", a.name);
-    const area = draftArea(vscode, a.id, { rows: 2, placeholder, id: "composer-text" });
+  const startFooter = (a) => h("footer", { class: "foot" }, [h("button", { class: "btn primary", onclick: () => cmd("synapse.startAgent", a.id) }, [icon("play", 12), t("detail.start")])]);
+
+  function newComposer(a) {
+    let busy = false;
+    let shownAs = "";
+    const area = draftArea(vscode, a.id, { rows: 2, id: "composer-text" });
+    const label = h("label", { class: "sr", for: "composer-text" }, []);
+    const row = h("div", { class: "row" }, []);
     const send = async () => {
       const text = area.el.value.trim();
       if (!text) return;
@@ -335,33 +349,41 @@
         send();
       }
     });
-    foot.append(
-      h("div", { class: "composer" }, [
-        h("label", { class: "sr", for: "composer-text" }, [placeholder]),
-        area.el,
-        h("div", { class: "row" }, [
-          busy
-            ? segmented(
-                [
-                  { id: "next", label: t("detail.afterTurn") },
-                  { id: "now", label: t("detail.now") },
-                ],
-                steerMode,
-                (id) => ((steerMode = id), remember(), render()),
-                t("detail.when"),
-              )
-            : null,
-          h("span", { class: "spacer" }),
-          h("span", { class: "mono tiny muted", "aria-hidden": "true" }, [navigator.platform.startsWith("Mac") ? "⌘↵" : "Ctrl+↵"]),
-          h("button", { class: "btn primary sm", onclick: send }, [t("detail.send")]),
-        ]),
-      ]),
-    );
-    return foot;
+    const when = h("div", {}, []);
+    row.append(when, h("span", { class: "spacer" }), h("span", { class: "mono tiny muted", "aria-hidden": "true" }, [navigator.platform.startsWith("Mac") ? "⌘↵" : "Ctrl+↵"]), h("button", { class: "btn primary sm", onclick: send }, [t("detail.send")]));
+    return {
+      id: a.id,
+      el: h("footer", { class: "foot" }, [h("div", { class: "composer" }, [label, area.el, row])]),
+      /** What the box says follows the agent: a message when it is idle, guidance (and when to give it) in a turn. */
+      update(a, nowBusy) {
+        busy = nowBusy;
+        const as = [a.name, busy, steerMode].join("\n");
+        if (as === shownAs) return;
+        shownAs = as;
+        const placeholder = busy ? t("detail.guidancePh", a.name) : t("detail.messagePh", a.name);
+        area.el.placeholder = placeholder;
+        label.textContent = placeholder;
+        when.replaceChildren();
+        if (!busy) return;
+        when.append(
+          segmented(
+            [
+              { id: "next", label: t("detail.afterTurn") },
+              { id: "now", label: t("detail.now") },
+            ],
+            steerMode,
+            (id) => ((steerMode = id), remember(), render()),
+            t("detail.when"),
+          ),
+        );
+      },
+    };
   }
 
   const update = guardedRender(root, render);
-  useTranslation(post, () => update(true));
+  /** The conversation keeps streaming while the person types guidance. */
+  const refresh = () => (document.activeElement?.id === "composer-text" ? renderKeepingFocus() : update(true));
+  useTranslation(post, refresh);
   window.addEventListener("message", (e) => {
     const d = e.data;
     if (d?.type === "state") {
@@ -380,23 +402,14 @@
     } else if (d?.type === "transcript") {
       transcript = { id: d.id, entries: d.entries || [] };
     } else return;
-    // The conversation keeps streaming while the person types guidance.
-    const a = document.activeElement;
-    if (a && a.id === "composer-text") renderKeepingFocus();
-    else update();
+    refresh();
   });
 
-  /** Re-renders, then puts the cursor back where it was in the composer. */
+  /** Re-renders with the cursor in the message box: the same box, or another agent's. */
   function renderKeepingFocus() {
-    const ta = /** @type {HTMLTextAreaElement|null} */ (document.getElementById("composer-text"));
-    const start = ta?.selectionStart ?? 0;
-    const end = ta?.selectionEnd ?? 0;
     render();
-    const again = /** @type {HTMLTextAreaElement|null} */ (document.getElementById("composer-text"));
-    if (again) {
-      again.focus();
-      again.setSelectionRange(start, end);
-    }
+    const ta = document.getElementById("composer-text");
+    if (ta && document.activeElement !== ta) ta.focus();
   }
   setInterval(() => update(), 30000);
   post({ type: "ready" });

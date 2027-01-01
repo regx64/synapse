@@ -60,6 +60,7 @@
       else el.setAttribute(k, v === true ? "" : String(v));
     }
     append(el, children);
+    if (el.dataset.keep) restore(el, el.dataset.keep);
     return el;
   }
   /** @param {Node} el @param {any} children */
@@ -70,6 +71,40 @@
       else el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
     }
   }
+
+  // Views rebuild their DOM on every update. What the person put into an element
+  // marked `data-keep` (a key, unique in its view) is kept here and put back
+  // when the element is built again: a field's value, whether a <details> is open.
+  /** @type {Map<string, any>} */
+  const kept = new Map();
+  const keepKey = (/** @type {any} */ el) => (el && el.dataset && el.dataset.keep) || "";
+  /** @param {any} el @param {string} key */
+  function restore(el, key) {
+    if (!kept.has(key)) return;
+    const v = kept.get(key);
+    if (el.tagName === "DETAILS") el.open = v;
+    else if (el.type === "checkbox") el.checked = v;
+    else if (el.multiple) for (const o of el.options) o.selected = v.includes(o.value);
+    else if (el.tagName !== "SELECT" || [...el.options].some((o) => o.value === v)) el.value = v;
+  }
+  /** Forgets what was put into the elements whose key starts with `prefix` (it was sent). @param {string} prefix */
+  function forget(prefix) {
+    for (const k of [...kept.keys()]) if (k.startsWith(prefix)) kept.delete(k);
+  }
+  for (const type of ["input", "change"]) {
+    document.addEventListener(type, (e) => {
+      const el = /** @type {any} */ (e.target);
+      const key = keepKey(el);
+      if (key) kept.set(key, el.type === "checkbox" ? el.checked : el.multiple ? [...el.selectedOptions].map((o) => o.value) : el.value);
+    });
+  }
+  // The person's own click, not the "toggle" event: that also tells of a <details> built open.
+  document.addEventListener("click", (e) => {
+    const at = /** @type {Element} */ (e.target);
+    const summary = at.closest("summary");
+    const key = summary && !e.defaultPrevented && !at.closest("button, a, input") && keepKey(summary.parentElement);
+    if (key) kept.set(key, !(/** @type {HTMLDetailsElement} */ (summary.parentElement).open));
+  });
 
   // Stroke icons (24×24), drawn to match codicons' weight at 16px.
   /** @type {Record<string, string>} */
@@ -320,22 +355,51 @@
     return t("time.d", Math.round(s / 86400));
   }
 
-  /** Re-render unless the person is typing; then wait until they leave the field. */
-  function guardedRender(root, render) {
+  /**
+   * Re-render unless the person is typing or pressing something; then wait
+   * until they leave the field, or let go (a button replaced while it is
+   * pressed is never clicked).
+   */
+  function guardedRender(root, draw) {
     let pending = false;
+    let pressed = false;
+    let composing = false;
+    const render = () => {
+      const key = keepKey(document.activeElement);
+      draw();
+      if (!key || root.contains(document.activeElement)) return;
+      const again = [...root.querySelectorAll("[data-keep]")].find((el) => keepKey(el) === key);
+      if (again) again.focus({ preventScroll: true });
+    };
     const typing = () => {
       const a = document.activeElement;
       return !!a && root.contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT");
     };
-    document.addEventListener("focusout", () =>
+    const flush = () =>
       setTimeout(() => {
-        if (pending && !typing()) {
+        if (pending && !pressed && !composing && !typing()) {
           pending = false;
           render();
         }
-      }, 0),
-    );
+      }, 0);
+    document.addEventListener("focusout", flush);
+    document.addEventListener("pointerdown", () => (pressed = true), true);
+    const released = () => {
+      if (!pressed) return;
+      pressed = false;
+      flush(); // after the click, which comes in the same task
+    };
+    for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, released, true);
+    window.addEventListener("blur", released);
+    // Let go outside the view, or over a scrollbar: no pointerup comes.
+    document.addEventListener("pointermove", (e) => e.buttons === 0 && released(), true);
+    document.addEventListener("compositionstart", () => (composing = true));
+    document.addEventListener("compositionend", () => ((composing = false), flush()));
     return (force = false) => {
+      if (pressed || composing) {
+        pending = true;
+        return;
+      }
       if (typing()) {
         // A field with an id can be put back as it was (text, cursor, focus); others wait for the person to leave them.
         const a = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (document.activeElement);
@@ -522,5 +586,5 @@
     });
   }
 
-  /** @type {any} */ (window).SynapseUI = { t, lang, h, append, icon, iconButton, button, segmented, dot, statusOf, statusLabel, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, draftArea, useTranslation, trText, trBlock, toAgents };
+  /** @type {any} */ (window).SynapseUI = { t, lang, h, append, icon, iconButton, button, segmented, dot, statusOf, statusLabel, statusEl, taskOf, lastLine, optionLabel, planOf, progress, filesOf, fileCount, approvalText, conflictText, testsEl, diffstat, ago, guardedRender, forget, draftArea, useTranslation, trText, trBlock, toAgents };
 })();
