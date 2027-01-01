@@ -47,3 +47,21 @@ test("a plan-first task waits for the person to approve (or revise) the plan bef
     await core.close();
   }
 });
+
+test("a long plan written as text reaches the person from its beginning", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    const plan = ["FIRST STEP: read the code.", ...Array.from({ length: 80 }, (_, i) => `${i + 2}. Change file number ${i}, for the reasons given in the task, and run the tests again after it.`)].join("\n");
+    assert.ok(plan.length > 6000);
+    const script = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "synapse-plan-")), "s.json");
+    fs.writeFileSync(script, JSON.stringify({ turns: [{ steps: [{ stream: plan }] }] }));
+    await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha", args: [...mock.args, "--script", script], start: true });
+    const h = core.handlers();
+    const t = await h["tasks.create"]({ title: "Big change", agentId: "alpha", planFirst: true });
+    await h["tasks.start"]({ id: t.id });
+    await waitFor(() => (core.store.getTask(t.id)!.plan?.state === "proposed" ? true : undefined), "plan proposed");
+    assert.equal(core.store.getTask(t.id)!.plan!.text, plan);
+  } finally {
+    await core.close();
+  }
+});

@@ -21,6 +21,8 @@ import { sandboxCommand, sandboxMissingReason, type SandboxMode } from "./sandbo
 const MAX_TOOL_CALLS = 30;
 const MAX_GUIDANCE = 4000;
 const MAX_MESSAGE_TAIL = 4000;
+/** What is kept of one reply, for what Synapse reads from it (a goal's tasks, a review, a plan). */
+const MAX_REPLY = 200_000;
 
 /** Checkpoints kept per agent (one per turn). */
 export const CHECKPOINTS_KEPT = 30;
@@ -154,6 +156,8 @@ export class AgentManager {
   private readonly editsAllowed = new Set<string>();
   /** Agents that ran a tool since their last message text (the next text starts a new paragraph). */
   private readonly afterTool = new Set<string>();
+  /** The last message whole: the state has only its tail (`lastMessage`), as it goes to every view. */
+  private readonly replies = new Map<string, string>();
   /** The end of each agent's stderr during its current turn. */
   private readonly stderrTail = new Map<string, string>();
   /** The session's cost when each agent's current turn began. */
@@ -232,6 +236,7 @@ export class AgentManager {
     for (const ref of refs) await git(this.store.repoRoot, ["update-ref", "-d", ref]).catch(() => {});
     // The agent CLI's own home (Codex keeps the API key login and its state there).
     fs.rmSync(agentHome(this.store.repoRoot, id), { recursive: true, force: true });
+    this.replies.delete(id);
     this.store.removeAgent(id);
   }
 
@@ -436,6 +441,11 @@ export class AgentManager {
     return this.start(id);
   }
 
+  /** What the agent said in its current or last turn, whole (`lastMessage` is only its tail). */
+  reply(id: string): string {
+    return this.replies.get(id) ?? this.store.getAgent(id)?.lastMessage ?? "";
+  }
+
   /** @param purpose why Synapse sends this prompt (absent: the person's own) */
   prompt(id: string, text: string, purpose?: TurnPurpose, by?: Guidance["by"]): void {
     const agent = this.require(id);
@@ -449,6 +459,7 @@ export class AgentManager {
     const pending = agent.guidance ?? [];
     const full = pending.length ? `${text}\n\n${guidanceBlock(pending)}` : text;
     this.afterTool.delete(id);
+    this.replies.delete(id);
     this.stderrTail.delete(id);
     this.costAtTurnStart.set(id, agent.usage?.cost);
     this.store.updateAgent(id, { status: "working", turn: { prompt: full, startedAt: nowIso(), purpose }, guidance: undefined, lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
@@ -864,6 +875,7 @@ export class AgentManager {
   private beginTerminalTurn(id: string, prompt: string, purpose?: TurnPurpose, by?: Guidance["by"], guidanceGiven = false): void {
     const agent = this.require(id);
     this.afterTool.delete(id);
+    this.replies.delete(id);
     this.costAtTurnStart.set(id, agent.usage?.cost);
     this.store.updateAgent(id, { status: "working", turn: { prompt, startedAt: nowIso(), purpose }, ...(guidanceGiven ? { guidance: undefined } : {}), lastMessage: "", plan: undefined, error: undefined, usageLimit: undefined });
     this.store.emitEvent("agent.output", { agentId: id, kind: "turn", phase: "prompt", text: `> ${prompt}`, ...(by ? { by } : {}) });
@@ -926,6 +938,7 @@ export class AgentManager {
         if (tp && isInside(path.join(os.homedir(), ".claude"), realpathLoose(tp))) {
           const said = lastAssistantText(tp);
           if (said) {
+            this.replies.set(id, truncateTail(said, MAX_REPLY));
             this.store.updateAgent(id, { lastMessage: truncateTail(said, MAX_MESSAGE_TAIL) });
             this.store.emitEvent("agent.output", { agentId: id, kind: "message", text: said });
           }
@@ -1244,9 +1257,11 @@ export class AgentManager {
         this.store.emitEvent("agent.output", { agentId, kind, text });
         if (kind === "message") {
           // Real agents stream one text across tool calls: keep each stretch its own paragraph.
-          const before = agent.lastMessage ?? "";
+          const before = this.reply(agentId);
           const sep = this.afterTool.delete(agentId) && before && !before.endsWith("\n") ? "\n\n" : "";
-          this.patchQuietly(agentId, { lastMessage: truncateTail(before + sep + text, MAX_MESSAGE_TAIL) });
+          const reply = truncateTail(before + sep + text, MAX_REPLY);
+          this.replies.set(agentId, reply);
+          this.patchQuietly(agentId, { lastMessage: truncateTail(reply, MAX_MESSAGE_TAIL) });
         }
         return;
       }

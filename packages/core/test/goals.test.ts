@@ -49,6 +49,24 @@ test("an agent splits a goal into tasks; the person edits and accepts; tasks are
   }
 });
 
+test("a split longer than the board's last message is read whole", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    const tasks = Array.from({ length: 12 }, (_, i) => ({ key: `k${i}`, title: `Task ${i}`, description: "What to change and why. ".repeat(20), dependsOn: [], scope: [`src/${i}/**`] }));
+    const script = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "synapse-goal-")), "s.json");
+    fs.writeFileSync(script, JSON.stringify({ turns: [{ steps: [{ stream: "```json\n" + JSON.stringify({ tasks }) + "\n```" }] }] }));
+    await core.agents.add({ preset: "mock", id: "planner", name: "Planner", args: [...mock.args, "--script", script], start: true });
+    const g = await core.handlers()["goals.split"]({ goal: "A large goal", agentId: "planner" });
+    await waitFor(() => (core.store.getGoal(g.id)!.status !== "splitting" ? true : undefined), "the split to end");
+    const done = core.store.getGoal(g.id)!;
+    assert.equal(done.error, undefined);
+    assert.deepEqual(done.tasks.map((t) => t.title), tasks.map((t) => t.title));
+    assert.ok(core.store.getAgent("planner")!.lastMessage!.length <= 4000, "the board still gets only the tail");
+  } finally {
+    await core.close();
+  }
+});
+
 test("a proposal is data: validated, capped, cycles and unknown agents dropped", () => {
   const ids = new Set(["alpha"]);
   assert.throws(() => parseProposal("I would rather not.", ids), /no task list/);

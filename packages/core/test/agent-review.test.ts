@@ -58,6 +58,25 @@ test("one agent reviews another's changes and its comments land on the reviewed 
   }
 });
 
+test("a review longer than the board's last message is read whole", async () => {
+  const core = await SynapseCore.open({ workspace: makeRepo(SHOP), ephemeral: true });
+  try {
+    const comments = Array.from({ length: 15 }, (_, i) => ({ path: "src/pricing.ts", line: 2, severity: "suggestion", text: `Point ${i}: ${"explain the problem and the fix. ".repeat(12)}` }));
+    const script = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "synapse-rev-")), "s.json");
+    fs.writeFileSync(script, JSON.stringify({ turns: [{ steps: [{ stream: "```json\n" + JSON.stringify({ summary: "Many points.", comments }) + "\n```" }] }] }));
+    const a = await core.agents.add({ preset: "mock", id: "alpha", name: "Alpha" });
+    await core.agents.add({ preset: "mock", id: "rev", name: "Reviewer", args: [...mock.args, "--script", script], start: true });
+    write(a.worktree.path, "src/pricing.ts", SHOP["src/pricing.ts"].replace("/ 100;", "/ 100 + 0;"));
+    const h = core.handlers();
+    await h["agents.review"]({ reviewerId: "rev", targetId: "alpha" });
+    const t = await waitFor(async () => (await h["agents.transcript"]({ id: "alpha" })).find((e) => e.kind === "review"), "review in the conversation");
+    assert.equal(t.error, undefined);
+    assert.equal(t.comments, comments.length);
+  } finally {
+    await core.close();
+  }
+});
+
 test("a review reply is data: bad entries dropped, capped", () => {
   assert.equal(parseReview("no json here"), undefined);
   const r = parseReview('{"comments":[{"path":"a.ts","line":"3","text":"x"},{"path":"","line":1,"text":"y"},{"path":"b.ts","line":0,"text":"z"}]}')!;

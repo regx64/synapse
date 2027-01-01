@@ -78,7 +78,7 @@ export class AgentReviewService {
       this.store.emitEvent("agent.reviewed", { ...event, error: error ?? `the review turn ended: ${stopReason}` });
       return;
     }
-    const parsed = parseReview(this.store.getAgent(reviewerId)?.lastMessage ?? "");
+    const parsed = parseReview(this.agents.reply(reviewerId));
     if (!parsed) {
       this.store.emitEvent("agent.reviewed", { ...event, error: "The reviewer's reply had no comments in JSON" });
       return;
